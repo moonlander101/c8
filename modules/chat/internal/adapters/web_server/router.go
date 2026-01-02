@@ -1,13 +1,13 @@
 package web_server
 
 import (
-	"c8/modules/chat/internal/ports"
+	"c8/modules/chat/api"
 	"encoding/json"
 	"net/http"
 )
 
 type ChatRouteBuilder struct {
-	chatService ports.ChatService
+	chatService api.ChatService
 }
 
 func (cr ChatRouteBuilder) Build() http.Handler {
@@ -31,7 +31,7 @@ func (cr ChatRouteBuilder) ListChats(w http.ResponseWriter, r *http.Request) {
 	w.Write(b)
 }
 
-func NewRouteBuilder(chatService ports.ChatService) ChatRouteBuilder {
+func NewRouteBuilder(chatService api.ChatService) ChatRouteBuilder {
 	return ChatRouteBuilder{
 		chatService: chatService,
 	}

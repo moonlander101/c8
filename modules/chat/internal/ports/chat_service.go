@@ -6,5 +6,5 @@ import (
 )
 
 type ChatService interface {
-	ListChats(ctx context.Context) ([]domain.ChatChannelSummary, error)
+	ListChats(ctx context.Context) ([]domain.ChatChannel, error)
 }

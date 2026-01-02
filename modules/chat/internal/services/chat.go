@@ -8,23 +8,22 @@ import (
 
 type chatService struct {
 	repo ports.ChatRepository
+	auth ports.AuthProvider
 }
 
-func (cs chatService) ListChats(ctx context.Context) ([]domain.ChatChannelSummary, error) {
+func (cs chatService) ListChats(ctx context.Context) ([]domain.ChatChannel, error) {
+	user, err := cs.auth.Verify(ctx, "1234")
+	if err != nil {
+		return nil, err
+	}
+	println("Authenticated token: ", user.ID)
 	res, err := cs.repo.ListChats(ctx)
 	if err != nil {
 		return nil, err
 	}
-	chatSummary := []domain.ChatChannelSummary{}
-	for _, cc := range res {
-		chatSummary = append(chatSummary, domain.ChatChannelSummary{
-			Name: cc.Name,
-			ID:   cc.ID,
-		})
-	}
-	return chatSummary, nil
+	return res, nil
 }
 
-func NewChatService(repo ports.ChatRepository) ports.ChatService {
-	return &chatService{repo: repo}
+func NewChatService(repo ports.ChatRepository, auth ports.AuthProvider) ports.ChatService {
+	return &chatService{repo: repo, auth: auth}
 }
