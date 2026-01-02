@@ -1,7 +1,7 @@
 package web_server
 
 import (
-	"c8/internal/chat/ports"
+	"c8/modules/chat/internal/ports"
 	"encoding/json"
 	"net/http"
 )

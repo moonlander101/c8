@@ -1,9 +1,9 @@
 package app
 
 import (
-	"c8/internal/chat/adapters/memory"
-	"c8/internal/chat/adapters/web_server"
-	"c8/internal/chat/services"
+	"c8/modules/chat/internal/adapters/memory"
+	"c8/modules/chat/internal/adapters/web_server"
+	"c8/modules/chat/internal/services"
 	"net/http"
 )
 

@@ -1,7 +1,7 @@
 package main
 
 import (
-	"c8/internal/app"
+	"c8/modules/chat/app"
 	"net/http"
 )
 

@@ -1,7 +1,7 @@
 package memory
 
 import (
-	"c8/internal/chat/domain"
+	"c8/modules/chat/internal/domain"
 	"context"
 )
 
