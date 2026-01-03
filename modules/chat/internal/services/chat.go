@@ -2,7 +2,7 @@ package services
 
 import (
 	"c8/modules/chat/internal/domain"
-	"c8/modules/chat/internal/ports"
+	"c8/modules/chat/ports"
 	"context"
 	"errors"
 )

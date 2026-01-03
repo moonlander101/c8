@@ -1,4 +1,4 @@
-package api
+package web_server
 
 type ChatChannel struct {
 	ID   string

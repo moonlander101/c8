@@ -2,27 +2,26 @@ package chat
 
 import (
 	"c8/modules/auth"
-	"c8/modules/chat/api"
 	"c8/modules/chat/internal/adapters"
 	"c8/modules/chat/internal/adapters/db/memory"
 	"c8/modules/chat/internal/adapters/web_server"
 	"c8/modules/chat/internal/services"
+	"c8/modules/chat/ports"
 	"net/http"
 )
 
-func BuildModule() api.ChatService {
+func BuildModule() ports.ChatService {
 	db := memory.NewInMemoryDB()
 	authClient := auth.BuildModule()
 	authProvider := adapters.NewAuthProvider(authClient)
-	internalService := services.NewChatService(db, authProvider)
-	publicService := adapters.NewPublicChatService(internalService)
-	return publicService
+	chatService := services.NewChatService(db, authProvider)
+	return chatService
 }
 
-func BuildHandler(publicService api.ChatService) http.Handler {
+func BuildHandler(chatService ports.ChatService) http.Handler {
 	mux := http.NewServeMux()
 
-	chatRouteBuilder := web_server.NewRouteBuilder(publicService)
+	chatRouteBuilder := web_server.NewRouteBuilder(chatService)
 
 	mux.Handle("/", chatRouteBuilder.Build())
 	return mux

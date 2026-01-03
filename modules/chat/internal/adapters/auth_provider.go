@@ -1,27 +1,27 @@
 package adapters
 
 import (
-	"c8/modules/auth/api"
-	"c8/modules/chat/internal/ports"
+	authPorts "c8/modules/auth/ports"
+	chatPorts "c8/modules/chat/ports"
 	"context"
 )
 
 type AuthProvider struct {
-	client api.AuthService
+	client authPorts.AuthService
 }
 
-func (ap AuthProvider) Verify(ctx context.Context, token string) (ports.TokenValue, error) {
+func (ap AuthProvider) Verify(ctx context.Context, token string) (chatPorts.TokenValue, error) {
 	res, err := ap.client.Verify(ctx, token)
 	if err != nil {
-		return ports.TokenValue{}, err
+		return chatPorts.TokenValue{}, err
 	}
 
-	return ports.TokenValue{
-		ID: res.ID,
+	return chatPorts.TokenValue{
+		ID: res.UserID,
 	}, nil
 }
 
-func NewAuthProvider(client api.AuthService) ports.AuthProvider {
+func NewAuthProvider(client authPorts.AuthService) chatPorts.AuthProvider {
 	return AuthProvider{
 		client: client,
 	}

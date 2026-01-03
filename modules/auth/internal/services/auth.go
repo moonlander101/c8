@@ -2,7 +2,7 @@ package services
 
 import (
 	"c8/modules/auth/internal/domain"
-	"c8/modules/auth/internal/ports"
+	"c8/modules/auth/ports"
 	"context"
 )
 

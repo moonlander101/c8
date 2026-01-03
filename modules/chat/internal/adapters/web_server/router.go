@@ -1,13 +1,13 @@
 package web_server
 
 import (
-	"c8/modules/chat/api"
+	"c8/modules/chat/ports"
 	"encoding/json"
 	"net/http"
 )
 
 type ChatRouteBuilder struct {
-	chatService api.ChatService
+	chatService ports.ChatService
 }
 
 func (cr ChatRouteBuilder) Build() http.Handler {
@@ -33,7 +33,7 @@ func (cr ChatRouteBuilder) ListChats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (cr ChatRouteBuilder) SendMessage(w http.ResponseWriter, r *http.Request) {
-	var body api.SendMessageRequest
+	var body SendMessageRequest
 	err := json.NewDecoder(r.Body).Decode(&body)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -46,13 +46,13 @@ func (cr ChatRouteBuilder) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	res, err := json.Marshal(api.SuccessResponse{
+	res, err := json.Marshal(SuccessResponse{
 		Message: "Message sent successfully",
 	})
 	w.Write(res)
 }
 
-func NewRouteBuilder(chatService api.ChatService) ChatRouteBuilder {
+func NewRouteBuilder(chatService ports.ChatService) ChatRouteBuilder {
 	return ChatRouteBuilder{
 		chatService: chatService,
 	}
