@@ -7,4 +7,5 @@ import (
 
 type ChatService interface {
 	ListChats(ctx context.Context) ([]domain.ChatChannel, error)
+	SendMessage(ctx context.Context, channelID string, typeOf string, content string) error
 }
