@@ -1,10 +1,7 @@
 package ports
 
-import (
-	"c8/modules/auth/internal/domain"
-	"context"
-)
+import "context"
 
 type AuthService interface {
-	Verify(ctx context.Context, token string) (domain.Token, error)
+	Verify(ctx context.Context, token string) (Token, error)
 }

@@ -10,9 +10,13 @@ type authService struct {
 	repo ports.AuthRepository
 }
 
-func (as authService) Verify(ctx context.Context, token string) (domain.Token, error) {
-	return domain.Token{
+func (as authService) Verify(ctx context.Context, token string) (ports.Token, error) {
+	domainToken := domain.Token{
 		UserID: "1",
+	}
+
+	return ports.Token{
+		UserID: domainToken.UserID,
 	}, nil
 }
 
