@@ -30,3 +30,7 @@ func (p *PublicChatService) ListChats(ctx context.Context) ([]api.ChatChannel, e
 
 	return publicChannels, nil
 }
+
+func (p *PublicChatService) SendMessage(ctx context.Context, channelID string, typeOf string, content string) error {
+	return p.internal.SendMessage(ctx, channelID, typeOf, content)
+}
