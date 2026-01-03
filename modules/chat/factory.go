@@ -11,7 +11,7 @@ import (
 )
 
 func BuildModule() api.ChatService {
-	db := memory.InMemoryDB{}
+	db := memory.NewInMemoryDB()
 	authClient := auth.BuildModule()
 	authProvider := adapters.NewAuthProvider(authClient)
 	internalService := services.NewChatService(db, authProvider)

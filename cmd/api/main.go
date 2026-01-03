@@ -12,8 +12,9 @@ func main() {
 	chatService := chat.BuildModule()
 
 	// Build HTTP handler
-	handler := chat.BuildHandler(chatService)
+	mux := http.NewServeMux()
+	mux.Handle("/chat/", http.StripPrefix("/chat", chat.BuildHandler(chatService)))
 
-	err := http.ListenAndServe(":8080", handler)
+	err := http.ListenAndServe(":8080", mux)
 	println("Server Stopped: ", err)
 }
