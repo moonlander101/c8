@@ -1,5 +1,5 @@
 package domain
 
-type Token struct {
+type TokenClaims struct {
 	UserID string
 }

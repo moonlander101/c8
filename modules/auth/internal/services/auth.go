@@ -7,21 +7,32 @@ import (
 )
 
 type authService struct {
-	repo ports.AuthRepository
+	repo          ports.AuthRepository
+	tokenProvider ports.TokenProvider
 }
 
-func (as authService) Verify(ctx context.Context, token string) (ports.Token, error) {
-	domainToken := domain.Token{
-		UserID: "1",
+func (as authService) Verify(ctx context.Context, token string) (ports.TokenClaims, error) {
+	verifiedToken, err := as.tokenProvider.Verify(ctx, token)
+	if err != nil {
+		return ports.TokenClaims{}, err
 	}
 
-	return ports.Token{
+	domainToken := domain.TokenClaims{
+		UserID: verifiedToken.UserID,
+	}
+
+	return ports.TokenClaims{
 		UserID: domainToken.UserID,
 	}, nil
 }
 
-func NewAuthService(repo ports.AuthRepository) ports.AuthService {
+func (as authService) Login(ctx context.Context, req ports.LoginRequest) (string, error) {
+	return "123", nil
+}
+
+func NewAuthService(repo ports.AuthRepository, tokenProvider ports.TokenProvider) ports.AuthService {
 	return authService{
-		repo: repo,
+		repo:          repo,
+		tokenProvider: tokenProvider,
 	}
 }
