@@ -6,14 +6,13 @@ import (
 	"c8/modules/auth/ports"
 	"context"
 	"errors"
-
-	"golang.org/x/crypto/argon2"
 )
 
 type authService struct {
-	repo          ports.AuthRepository
-	tokenProvider ports.TokenProvider
-	config        config.Settings
+	repo             ports.AuthRepository
+	tokenProvider    ports.TokenProvider
+	config           config.Settings
+	passwordProvider ports.PasswordProvider
 }
 
 func (as authService) Verify(ctx context.Context, req ports.VerifyRequest) (ports.Token, error) {
@@ -36,11 +35,25 @@ func (as authService) Login(ctx context.Context, req ports.LoginRequest) (ports.
 
 	user := as.repo.GetUserByUsername(username)
 
-	hashedPassword := argon2.IDKey([]byte(password), []byte(as.config.Salt), 1, 64*1024, 4, 32)
-
-	if user.Username != username || user.Password != string(hashedPassword) {
-		return ports.Token{}, errors.New("Missing Required Fields")
+	hashedPassword, err := as.passwordProvider.HashPassword(password)
+	if err != nil {
+		return ports.Token{}, err
 	}
+
+	println("hasedh pass : ", hashedPassword)
+	println("Stored pass : ", user.Password)
+	if user.Username != username {
+		return ports.Token{}, errors.New("Invalid Credentials")
+	}
+
+	isValid, err := as.passwordProvider.VerifyPassword(password, user.Password)
+	if err != nil {
+		return ports.Token{}, err
+	}
+	if !isValid {
+		return ports.Token{}, errors.New("Invalid Credentials")
+	}
+
 	claims := ports.TokenClaims{
 		TokenClaims: domain.TokenClaims{
 			UserID: user.ID,
@@ -59,14 +72,17 @@ func (as authService) Register(ctx context.Context, req ports.RegisterRequest) (
 	username := req.Username
 	password := req.Password
 
-	hashedPassword := argon2.IDKey([]byte(password), []byte(as.config.Salt), 1, 64*1024, 4, 32)
-
 	user := as.repo.GetUserByUsername(username)
 	if user.ID != "" {
-		return ports.Token{}, nil
+		return ports.Token{}, errors.New("User Already Registered")
 	}
 
-	newUser := domain.NewUser(username, string(hashedPassword))
+	hashedPassword, err := as.passwordProvider.HashPassword(password)
+	if err != nil {
+		return ports.Token{}, err
+	}
+
+	newUser := domain.NewUser(username, hashedPassword)
 
 	createdUser := as.repo.CreateUser(ports.User{
 		User: domain.User{
@@ -90,9 +106,10 @@ func (as authService) Register(ctx context.Context, req ports.RegisterRequest) (
 	return token, nil
 }
 
-func NewAuthService(repo ports.AuthRepository, tokenProvider ports.TokenProvider) ports.AuthService {
+func NewAuthService(repo ports.AuthRepository, tokenProvider ports.TokenProvider, passwordProvider ports.PasswordProvider) ports.AuthService {
 	return authService{
-		repo:          repo,
-		tokenProvider: tokenProvider,
+		repo:             repo,
+		tokenProvider:    tokenProvider,
+		passwordProvider: passwordProvider,
 	}
 }

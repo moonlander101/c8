@@ -18,7 +18,7 @@ func BuildModule() ports.ChatService {
 	return chatService
 }
 
-func BuildHandler(chatService ports.ChatService) http.Handler {
+func BuildRouter(chatService ports.ChatService) http.Handler {
 	mux := http.NewServeMux()
 
 	chatRouteBuilder := web_server.NewRouteBuilder(chatService)

@@ -5,10 +5,10 @@ import (
 )
 
 type InMemoryDB struct {
-	users map[string]ports.User
+	users []ports.User
 }
 
-func (db InMemoryDB) GetUserByID(userId string) ports.User {
+func (db *InMemoryDB) GetUserByID(userId string) ports.User {
 	for _, u := range db.users {
 		if u.ID == userId {
 			return u
@@ -18,7 +18,7 @@ func (db InMemoryDB) GetUserByID(userId string) ports.User {
 	return ports.User{}
 }
 
-func (db InMemoryDB) GetUserByUsername(username string) ports.User {
+func (db *InMemoryDB) GetUserByUsername(username string) ports.User {
 	for _, u := range db.users {
 		if u.Username == username {
 			return u
@@ -28,14 +28,14 @@ func (db InMemoryDB) GetUserByUsername(username string) ports.User {
 	return ports.User{}
 }
 
-func (db InMemoryDB) CreateUser(user ports.User) ports.User {
+func (db *InMemoryDB) CreateUser(user ports.User) ports.User {
 	if db.users == nil {
-		db.users = make(map[string]ports.User)
+		db.users = make([]ports.User, 0)
 	}
-	db.users[user.ID] = user
+	db.users = append(db.users, user)
 	return user
 }
 
 func NewDB() ports.AuthRepository {
-	return InMemoryDB{}
+	return &InMemoryDB{}
 }
