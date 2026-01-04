@@ -1,38 +1,39 @@
 package db
 
 import (
-	"c8/modules/auth/internal/domain"
 	"c8/modules/auth/ports"
 )
 
-type InMemoryDB struct{}
-
-func (db InMemoryDB) ByID(userId string) ports.User {
-	domainUser := domain.User{
-		ID:       "1",
-		Username: "moonlander101",
-		Password: "b187923ufd",
-	}
-
-	return ports.User{
-		ID:       domainUser.ID,
-		Username: domainUser.Username,
-		Password: domainUser.Password,
-	}
+type InMemoryDB struct {
+	users map[string]ports.User
 }
 
-func (db InMemoryDB) Create(user ports.User) ports.User {
-	domainUser := domain.User{
-		ID:       user.ID,
-		Username: user.Username,
-		Password: user.Password,
+func (db InMemoryDB) GetUserByID(userId string) ports.User {
+	for _, u := range db.users {
+		if u.ID == userId {
+			return u
+		}
 	}
 
-	return ports.User{
-		ID:       domainUser.ID,
-		Username: domainUser.Username,
-		Password: domainUser.Password,
+	return ports.User{}
+}
+
+func (db InMemoryDB) GetUserByUsername(username string) ports.User {
+	for _, u := range db.users {
+		if u.Username == username {
+			return u
+		}
 	}
+
+	return ports.User{}
+}
+
+func (db InMemoryDB) CreateUser(user ports.User) ports.User {
+	if db.users == nil {
+		db.users = make(map[string]ports.User)
+	}
+	db.users[user.ID] = user
+	return user
 }
 
 func NewDB() ports.AuthRepository {

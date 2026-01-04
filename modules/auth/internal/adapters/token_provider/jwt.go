@@ -1,6 +1,7 @@
-package token
+package token_provider
 
 import (
+	"c8/modules/auth/internal/domain"
 	"c8/modules/auth/ports"
 	"context"
 	"errors"
@@ -28,7 +29,7 @@ func NewJWTProvider(secretKey, issuer string, ttl time.Duration) *JWTProvider {
 	}
 }
 
-func (p *JWTProvider) Generate(ctx context.Context, claims ports.TokenClaims) (string, error) {
+func (p *JWTProvider) Generate(ctx context.Context, claims ports.TokenClaims) (ports.Token, error) {
 	jwtClaims := jwtClaims{
 		UserID: claims.UserID,
 		RegisteredClaims: jwt.RegisteredClaims{
@@ -43,10 +44,15 @@ func (p *JWTProvider) Generate(ctx context.Context, claims ports.TokenClaims) (s
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwtClaims)
 	tokenString, err := token.SignedString([]byte(p.secretKey))
 	if err != nil {
-		return "", err
+		return ports.Token{}, err
 	}
 
-	return tokenString, nil
+	return ports.Token{Token: domain.Token{
+		EncryptedToken: tokenString,
+		TokenClaims: domain.TokenClaims{
+			UserID: claims.UserID,
+		},
+	}}, nil
 }
 
 func (p *JWTProvider) Verify(ctx context.Context, tokenString string) (ports.TokenClaims, error) {
@@ -63,7 +69,9 @@ func (p *JWTProvider) Verify(ctx context.Context, tokenString string) (ports.Tok
 
 	if claims, ok := token.Claims.(*jwtClaims); ok && token.Valid {
 		return ports.TokenClaims{
-			UserID: claims.UserID,
+			TokenClaims: domain.TokenClaims{
+				UserID: claims.UserID,
+			},
 		}, nil
 	}
 

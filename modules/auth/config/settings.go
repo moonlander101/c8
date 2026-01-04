@@ -11,6 +11,8 @@ import (
 type Settings struct {
 	JWTSecret   string
 	JWTDuration time.Duration
+	SaltRounds  int
+	Salt        string
 }
 
 func LoadFromEnv() Settings {

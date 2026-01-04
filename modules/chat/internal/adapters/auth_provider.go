@@ -11,7 +11,7 @@ type AuthProvider struct {
 }
 
 func (ap AuthProvider) Verify(ctx context.Context, token string) (chatPorts.TokenValue, error) {
-	res, err := ap.client.Verify(ctx, token)
+	res, err := ap.client.Verify(ctx, authPorts.VerifyRequest{Token: token})
 	if err != nil {
 		return chatPorts.TokenValue{}, err
 	}
