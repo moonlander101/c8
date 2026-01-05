@@ -17,3 +17,18 @@ type Message struct {
 	Content   string
 	ChannelID string
 }
+
+type Principal struct {
+	ID string
+}
+
+type AuthenticatedCommand struct {
+	Token string
+}
+
+type SendMessageCommand struct {
+	ChannelID string
+	TypeOf    string
+	Content   string
+	AuthenticatedCommand
+}

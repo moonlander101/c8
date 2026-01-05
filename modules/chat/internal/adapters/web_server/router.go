@@ -4,6 +4,7 @@ import (
 	"c8/modules/chat/ports"
 	"encoding/json"
 	"net/http"
+	"strings"
 )
 
 type ChatRouteBuilder struct {
@@ -18,8 +19,11 @@ func (cr ChatRouteBuilder) Build() http.Handler {
 }
 
 func (cr ChatRouteBuilder) ListChats(w http.ResponseWriter, r *http.Request) {
-	res, err := cr.chatService.ListChats(r.Context())
+	res, err := cr.chatService.ListChats(r.Context(), ports.AuthenticatedCommand{
+		Token: normalizeAuthorizationToken(r.Header.Get("Authorization")),
+	})
 	if err != nil {
+		println(err.Error())
 		http.Error(w, "Something went wrong", http.StatusInternalServerError)
 		return
 	}
@@ -39,7 +43,16 @@ func (cr ChatRouteBuilder) SendMessage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	err = cr.chatService.SendMessage(r.Context(), body.ChannelID, body.TypeOf, body.Content)
+
+	err = cr.chatService.SendMessage(r.Context(), ports.SendMessageCommand{
+		ChannelID: body.ChannelID,
+		TypeOf:    body.TypeOf,
+		Content:   body.Content,
+		AuthenticatedCommand: ports.AuthenticatedCommand{
+			Token: normalizeAuthorizationToken(r.Header.Get("Authorization")),
+		},
+	})
+
 	if err != nil {
 		println(err.Error())
 		http.Error(w, "Something went wrong", http.StatusInternalServerError)
@@ -56,4 +69,18 @@ func NewRouteBuilder(chatService ports.ChatService) ChatRouteBuilder {
 	return ChatRouteBuilder{
 		chatService: chatService,
 	}
+}
+
+func normalizeAuthorizationToken(authorizationHeader string) string {
+	authorizationHeader = strings.TrimSpace(authorizationHeader)
+	if authorizationHeader == "" {
+		return ""
+	}
+
+	parts := strings.Fields(authorizationHeader)
+	if len(parts) >= 2 && strings.EqualFold(parts[0], "Bearer") {
+		return strings.Trim(parts[1], "\"")
+	}
+
+	return strings.Trim(authorizationHeader, "\"")
 }

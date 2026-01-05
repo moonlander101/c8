@@ -10,13 +10,13 @@ type AuthProvider struct {
 	client authPorts.AuthService
 }
 
-func (ap AuthProvider) Verify(ctx context.Context, token string) (chatPorts.TokenValue, error) {
+func (ap AuthProvider) Verify(ctx context.Context, token string) (chatPorts.Principal, error) {
 	res, err := ap.client.Verify(ctx, authPorts.VerifyRequest{Token: token})
 	if err != nil {
-		return chatPorts.TokenValue{}, err
+		return chatPorts.Principal{}, err
 	}
 
-	return chatPorts.TokenValue{
+	return chatPorts.Principal{
 		ID: res.UserID,
 	}, nil
 }

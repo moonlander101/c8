@@ -12,8 +12,8 @@ type chatService struct {
 	auth ports.AuthProvider
 }
 
-func (cs chatService) ListChats(ctx context.Context) ([]ports.ChatChannel, error) {
-	user, err := cs.auth.Verify(ctx, "1234")
+func (cs chatService) ListChats(ctx context.Context, req ports.AuthenticatedCommand) ([]ports.ChatChannel, error) {
+	user, err := cs.auth.Verify(ctx, req.Token)
 	if err != nil {
 		return nil, err
 	}
@@ -27,19 +27,19 @@ func (cs chatService) ListChats(ctx context.Context) ([]ports.ChatChannel, error
 	return channels, nil
 }
 
-func (cs chatService) SendMessage(ctx context.Context, channelID string, typeOf string, content string) error {
-	user, err := cs.auth.Verify(ctx, "1234")
+func (cs chatService) SendMessage(ctx context.Context, req ports.SendMessageCommand) error {
+	user, err := cs.auth.Verify(ctx, req.Token)
 	if err != nil {
 		return err
 	}
 	println("Authenticated token: ", user.ID)
 
-	_, err = cs.repo.GetChannelByID(ctx, channelID)
+	_, err = cs.repo.GetChannelByID(ctx, req.ChannelID)
 	if err != nil {
 		return err
 	}
 
-	domainMsg, err := domain.NewMessage(user.ID, typeOf, content, channelID)
+	domainMsg, err := domain.NewMessage(user.ID, req.TypeOf, req.Content, req.ChannelID)
 	if err != nil {
 		return err
 	}
@@ -48,12 +48,12 @@ func (cs chatService) SendMessage(ctx context.Context, channelID string, typeOf 
 		ID:        domainMsg.ID,
 		CreatedAt: domainMsg.CreatedAt,
 		UserID:    domainMsg.UserID,
-		Type:      typeOf,
-		Content:   content,
-		ChannelID: channelID,
+		Type:      req.TypeOf,
+		Content:   req.Content,
+		ChannelID: req.ChannelID,
 	}
 
-	err = cs.repo.SaveMessage(ctx, channelID, portMsg)
+	err = cs.repo.SaveMessage(ctx, req.ChannelID, portMsg)
 	if err != nil {
 		return errors.New("Could not create a new message in the database")
 	}

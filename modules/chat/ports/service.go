@@ -3,6 +3,6 @@ package ports
 import "context"
 
 type ChatService interface {
-	ListChats(ctx context.Context) ([]ChatChannel, error)
-	SendMessage(ctx context.Context, channelID string, typeOf string, content string) error
+	ListChats(ctx context.Context, req AuthenticatedCommand) ([]ChatChannel, error)
+	SendMessage(ctx context.Context, req SendMessageCommand) error
 }
