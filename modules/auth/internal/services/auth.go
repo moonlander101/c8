@@ -35,13 +35,6 @@ func (as authService) Login(ctx context.Context, req ports.LoginRequest) (ports.
 
 	user := as.repo.GetUserByUsername(username)
 
-	hashedPassword, err := as.passwordProvider.HashPassword(password)
-	if err != nil {
-		return ports.Token{}, err
-	}
-
-	println("hasedh pass : ", hashedPassword)
-	println("Stored pass : ", user.Password)
 	if user.Username != username {
 		return ports.Token{}, errors.New("Invalid Credentials")
 	}
