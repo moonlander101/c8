@@ -8,33 +8,61 @@ import (
 )
 
 type chatService struct {
-	repo ports.ChatRepository
-	auth ports.AuthProvider
+	repo               ports.ChatRepository
+	auth               ports.AuthProvider
+	permissionsService PermissionService
 }
 
-func (cs chatService) ListChats(ctx context.Context, req ports.AuthenticatedCommand) ([]ports.ChatChannel, error) {
-	user, err := cs.auth.Verify(ctx, req.Token)
-	if err != nil {
-		return nil, err
-	}
-	println("Authenticated token: ", user.ID)
-
-	channels, err := cs.repo.ListChats(ctx)
+func (service chatService) ListCatagoryChannels(ctx context.Context, req ports.ListCatagoryChannelsCommand) ([]ports.ChatChannel, error) {
+	user, err := service.auth.Verify(ctx, req.Token)
 	if err != nil {
 		return nil, err
 	}
 
-	return channels, nil
+	res := []ports.ChatChannel{}
+	println("Something")
+	canView, err := service.permissionsService.CanViewCatagory(ctx, user.ID, req.CatagoryID)
+	if err != nil {
+		return nil, err
+	}
+	if !canView {
+		return nil, errors.New("User does not have permission to view this category")
+	}
+
+	channels, err := service.repo.GetAllChannelsByCatagoryID(ctx, req.CatagoryID)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, channel := range channels {
+		canView, err := service.permissionsService.CanViewChannel(ctx, user.ID, channel.ID, channel.CatagoryID)
+		if err != nil {
+			return nil, err
+		}
+		if canView {
+			res = append(res, channel)
+		}
+	}
+
+	return res, nil
 }
 
-func (cs chatService) SendMessage(ctx context.Context, req ports.SendMessageCommand) error {
-	user, err := cs.auth.Verify(ctx, req.Token)
+func (service chatService) SendMessage(ctx context.Context, req ports.SendMessageCommand) error {
+	user, err := service.auth.Verify(ctx, req.Token)
 	if err != nil {
 		return err
 	}
-	println("Authenticated token: ", user.ID)
 
-	_, err = cs.repo.GetChannelByID(ctx, req.ChannelID)
+	canSend, err := service.permissionsService.CanSendChannelMessage(ctx, user.ID, req.ChannelID, req.CatagoryID)
+	if err != nil {
+		return err
+	}
+
+	if !canSend {
+		return errors.New("User does not have permission to send messages in this channel")
+	}
+
+	_, err = service.repo.GetChannelByID(ctx, req.ChannelID)
 	if err != nil {
 		return err
 	}
@@ -53,7 +81,7 @@ func (cs chatService) SendMessage(ctx context.Context, req ports.SendMessageComm
 		ChannelID: req.ChannelID,
 	}
 
-	err = cs.repo.SaveMessage(ctx, req.ChannelID, portMsg)
+	err = service.repo.SaveMessage(ctx, req.ChannelID, portMsg)
 	if err != nil {
 		return errors.New("Could not create a new message in the database")
 	}
@@ -61,5 +89,5 @@ func (cs chatService) SendMessage(ctx context.Context, req ports.SendMessageComm
 }
 
 func NewChatService(repo ports.ChatRepository, auth ports.AuthProvider) ports.ChatService {
-	return &chatService{repo: repo, auth: auth}
+	return &chatService{repo: repo, auth: auth, permissionsService: PermissionService{repo: repo}}
 }

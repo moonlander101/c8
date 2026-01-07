@@ -12,26 +12,29 @@ const (
 )
 
 type ChatChannel struct {
-	ID        string
-	Name      string
-	Type      string
-	CreatedAt time.Time
+	ID         string
+	CatagoryID string
+	Name       string
+	Type       string
+	CreatedAt  time.Time
 }
 
-func LoadChatChannel(id, name, channelType string, createdAt time.Time) *ChatChannel {
+func LoadChatChannel(id, catagoryId, name, channelType string, createdAt time.Time) *ChatChannel {
 	return &ChatChannel{
-		ID:        id,
-		Name:      name,
-		Type:      channelType,
-		CreatedAt: createdAt,
+		ID:         id,
+		CatagoryID: catagoryId,
+		Name:       name,
+		Type:       channelType,
+		CreatedAt:  createdAt,
 	}
 }
 
-func NewChatChannel(name, channelType string) *ChatChannel {
+func NewChatChannel(name, catagoryId string, channelType string) *ChatChannel {
 	if channelType != ChannelTypeText && channelType != ChannelTypeVoice {
 		return nil
 	}
-	if name == "" {
+
+	if name == "" || catagoryId == "" {
 		return nil
 	}
 	return &ChatChannel{

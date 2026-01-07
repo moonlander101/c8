@@ -9,20 +9,25 @@ import (
 )
 
 type InMemoryDB struct {
-	channels []domain.ChatChannel
-	messages []domain.Message
+	channels   []domain.ChatChannel
+	messages   []domain.Message
+	catagories []domain.ChatCatagory
 }
 
-func (db *InMemoryDB) ListChats(ctx context.Context) ([]ports.ChatChannel, error) {
+func (db *InMemoryDB) GetAllChannelsByCatagoryID(ctx context.Context, catagoryID string) ([]ports.ChatChannel, error) {
 	// Translate domain to port DTOs
-	portChannels := make([]ports.ChatChannel, len(db.channels))
-	for i, ch := range db.channels {
-		portChannels[i] = ports.ChatChannel{
-			ID:        ch.ID,
-			Name:      ch.Name,
-			Type:      ch.Type,
-			CreatedAt: ch.CreatedAt,
+	portChannels := []ports.ChatChannel{}
+	for _, ch := range db.channels {
+		if ch.CatagoryID != catagoryID {
+			continue
 		}
+		portChannels = append(portChannels, ports.ChatChannel{
+			ID:         ch.ID,
+			Name:       ch.Name,
+			Type:       ch.Type,
+			CreatedAt:  ch.CreatedAt,
+			CatagoryID: ch.CatagoryID,
+		})
 	}
 	return portChannels, nil
 }
@@ -56,12 +61,37 @@ func (db *InMemoryDB) SaveMessage(ctx context.Context, channelID string, message
 	return nil
 }
 
+func (db *InMemoryDB) GetUserChannelPermissions(ctx context.Context, userID string, channelID string) ([]domain.ChannelPermission, error) {
+	return []domain.ChannelPermission{
+		{
+			UserID:     userID,
+			ChannelID:  channelID,
+			Permission: "channel:view",
+		},
+	}, nil
+}
+
+func (db *InMemoryDB) GetUserCatagoryPermissions(ctx context.Context, userID string, catagoryID string) ([]domain.CatagoryPermission, error) {
+	return []domain.CatagoryPermission{
+		{
+			UserID:     "1",
+			CatagoryID: "catagory1",
+			Permission: "catagory:view",
+		},
+	}, nil
+}
+
 func NewInMemoryDB() *InMemoryDB {
 	return &InMemoryDB{
 		channels: []domain.ChatChannel{
-			{ID: "channel1", Name: "General"},
-			{ID: "channel2", Name: "Random"},
+			{ID: "channel1", Name: "General", Type: "text", CatagoryID: "1"},
+			{ID: "channel2", Name: "Random", Type: "text", CatagoryID: "1"},
+			{ID: "channel3", Name: "Announcements", Type: "text", CatagoryID: "2"},
 		},
 		messages: []domain.Message{},
+		catagories: []domain.ChatCatagory{
+			{ID: "1", Name: "Category One"},
+			{ID: "2", Name: "Category Two"},
+		},
 	}
 }

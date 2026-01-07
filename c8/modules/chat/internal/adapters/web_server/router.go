@@ -4,6 +4,7 @@ import (
 	"c8/modules/chat/ports"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -13,15 +14,31 @@ type ChatRouteBuilder struct {
 
 func (cr ChatRouteBuilder) Build() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /", cr.ListChats)
+	mux.HandleFunc("GET /", cr.ListCatagoryChannels)
 	mux.HandleFunc("POST /message", cr.SendMessage)
 	return mux
 }
 
-func (cr ChatRouteBuilder) ListChats(w http.ResponseWriter, r *http.Request) {
-	res, err := cr.chatService.ListChats(r.Context(), ports.AuthenticatedCommand{
-		Token: normalizeAuthorizationToken(r.Header.Get("Authorization")),
+func (cr ChatRouteBuilder) ListCatagoryChannels(w http.ResponseWriter, r *http.Request) {
+	params, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	CatagoryID := params.Get("catagory_id")
+	if CatagoryID == "" {
+		http.Error(w, "Missing parameters", http.StatusBadRequest)
+		return
+	}
+
+	res, err := cr.chatService.ListCatagoryChannels(r.Context(), ports.ListCatagoryChannelsCommand{
+		CatagoryID: CatagoryID,
+		AuthenticatedCommand: ports.AuthenticatedCommand{
+			Token: normalizeAuthorizationToken(r.Header.Get("Authorization")),
+		},
 	})
+
 	if err != nil {
 		println(err.Error())
 		http.Error(w, "Something went wrong", http.StatusInternalServerError)

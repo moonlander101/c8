@@ -3,10 +3,11 @@ package ports
 import "time"
 
 type ChatChannel struct {
-	ID        string
-	Name      string
-	Type      string
-	CreatedAt time.Time
+	ID         string
+	CatagoryID string
+	Name       string
+	Type       string
+	CreatedAt  time.Time
 }
 
 type Message struct {
@@ -27,8 +28,14 @@ type AuthenticatedCommand struct {
 }
 
 type SendMessageCommand struct {
-	ChannelID string
-	TypeOf    string
-	Content   string
+	ChannelID  string
+	CatagoryID string
+	TypeOf     string
+	Content    string
+	AuthenticatedCommand
+}
+
+type ListCatagoryChannelsCommand struct {
+	CatagoryID string
 	AuthenticatedCommand
 }
