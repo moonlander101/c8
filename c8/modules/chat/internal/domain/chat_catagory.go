@@ -6,15 +6,15 @@ import (
 	"github.com/google/uuid"
 )
 
-type ChatGroup struct {
+type ChatCatagory struct {
 	ID        string
 	Name      string
 	CreatedAt time.Time
 	ServerID  string
 }
 
-func LoadChatGroup(id, name, serverID string, createdAt time.Time) *ChatGroup {
-	return &ChatGroup{
+func LoadChatCatagory(id, name, serverID string, createdAt time.Time) *ChatCatagory {
+	return &ChatCatagory{
 		ID:        id,
 		Name:      name,
 		CreatedAt: createdAt,
@@ -22,8 +22,8 @@ func LoadChatGroup(id, name, serverID string, createdAt time.Time) *ChatGroup {
 	}
 }
 
-func NewChatGroup(name string, serverID string) *ChatGroup {
-	return &ChatGroup{
+func NewChatCatagory(name string, serverID string) *ChatCatagory {
+	return &ChatCatagory{
 		ID:        uuid.NewString(),
 		Name:      name,
 		CreatedAt: time.Now().Local(),
