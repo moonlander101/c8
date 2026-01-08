@@ -14,6 +14,23 @@ type InMemoryDB struct {
 	catagories []domain.ChatCatagory
 }
 
+func (db *InMemoryDB) GetAllCatagoriesByServerID(ctx context.Context, serverID string) ([]ports.ChatCatagory, error) {
+	// Translate domain to port DTOs
+	portCatagories := []ports.ChatCatagory{}
+	for _, cat := range db.catagories {
+		if cat.ServerID != serverID {
+			continue
+		}
+		portCatagories = append(portCatagories, ports.ChatCatagory{
+			ID:        cat.ID,
+			ServerID:  cat.ServerID,
+			Name:      cat.Name,
+			CreatedAt: cat.CreatedAt,
+		})
+	}
+	return portCatagories, nil
+}
+
 func (db *InMemoryDB) GetAllChannelsByCatagoryID(ctx context.Context, catagoryID string) ([]ports.ChatChannel, error) {
 	// Translate domain to port DTOs
 	portChannels := []ports.ChatChannel{}
@@ -37,10 +54,11 @@ func (db *InMemoryDB) GetChannelByID(ctx context.Context, channelID string) (por
 		if ch.ID == channelID {
 			// Translate domain to port DTO
 			return ports.ChatChannel{
-				ID:        ch.ID,
-				Name:      ch.Name,
-				Type:      ch.Type,
-				CreatedAt: ch.CreatedAt,
+				ID:         ch.ID,
+				Name:       ch.Name,
+				Type:       ch.Type,
+				CreatedAt:  ch.CreatedAt,
+				CatagoryID: ch.CatagoryID,
 			}, nil
 		}
 	}
@@ -49,23 +67,30 @@ func (db *InMemoryDB) GetChannelByID(ctx context.Context, channelID string) (por
 
 func (db *InMemoryDB) SaveMessage(ctx context.Context, channelID string, message ports.Message) error {
 	// Translate port DTO to domain
-	domainMsg := domain.Message{
-		ID:        message.ID,
-		CreatedAt: message.CreatedAt,
-		UserID:    message.UserID,
-	}
+	domainMsg := domain.LoadMessage(
+		message.ID,
+		message.UserID,
+		message.Type,
+		message.Content,
+		message.CreatedAt,
+		message.ChannelID,
+	)
 
 	fmt.Printf("Current Messages: %v", db.messages)
-	db.messages = append(db.messages, domainMsg)
+	db.messages = append(db.messages, *domainMsg)
 	println("Message saved to channel:", channelID, "Message ID:", message.ID)
 	return nil
 }
 
 func (db *InMemoryDB) GetUserChannelPermissions(ctx context.Context, userID string, channelID string) ([]domain.ChannelPermission, error) {
+	if channelID != "channel1" {
+		return []domain.ChannelPermission{}, nil
+	}
+
 	return []domain.ChannelPermission{
 		{
 			UserID:     userID,
-			ChannelID:  channelID,
+			ChannelID:  "channel1",
 			Permission: "channel:view",
 		},
 	}, nil
@@ -90,8 +115,8 @@ func NewInMemoryDB() *InMemoryDB {
 		},
 		messages: []domain.Message{},
 		catagories: []domain.ChatCatagory{
-			{ID: "1", Name: "Category One"},
-			{ID: "2", Name: "Category Two"},
+			{ID: "1", Name: "Category One", ServerID: "1"},
+			{ID: "2", Name: "Category Two", ServerID: "1"},
 		},
 	}
 }

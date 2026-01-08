@@ -14,9 +14,44 @@ type ChatRouteBuilder struct {
 
 func (cr ChatRouteBuilder) Build() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /", cr.ListCatagoryChannels)
+	mux.HandleFunc("GET /catagory", cr.ListServerCatagories)
+	mux.HandleFunc("GET /channel", cr.ListCatagoryChannels)
 	mux.HandleFunc("POST /message", cr.SendMessage)
 	return mux
+}
+
+func (cr ChatRouteBuilder) ListServerCatagories(w http.ResponseWriter, r *http.Request) {
+	params, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	ServerID := params.Get("server_id")
+	if ServerID == "" {
+		http.Error(w, "Missing parameters", http.StatusBadRequest)
+		return
+	}
+
+	res, err := cr.chatService.ListCatagories(r.Context(), ports.ListCatagoriesCommand{
+		ServerID: ServerID,
+		AuthenticatedCommand: ports.AuthenticatedCommand{
+			Token: normalizeAuthorizationToken(r.Header.Get("Authorization")),
+		},
+	})
+
+	if err != nil {
+		println(err.Error())
+		http.Error(w, "Something went wrong", http.StatusInternalServerError)
+		return
+	}
+	b, err := json.Marshal(res)
+	if err != nil {
+		http.Error(w, "Something went wrong", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Write(b)
 }
 
 func (cr ChatRouteBuilder) ListCatagoryChannels(w http.ResponseWriter, r *http.Request) {

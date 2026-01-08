@@ -13,6 +13,32 @@ type chatService struct {
 	permissionsService PermissionService
 }
 
+func (service chatService) ListCatagories(ctx context.Context, req ports.ListCatagoriesCommand) ([]ports.ChatCatagory, error) {
+	user, err := service.auth.Verify(ctx, req.Token)
+	if err != nil {
+		return nil, err
+	}
+
+	res := []ports.ChatCatagory{}
+
+	catagories, err := service.repo.GetAllCatagoriesByServerID(ctx, req.ServerID)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, catagory := range catagories {
+		canView, err := service.permissionsService.CanViewCatagory(ctx, user.ID, catagory.ID)
+		if err != nil {
+			return nil, err
+		}
+		if canView {
+			res = append(res, catagory)
+		}
+	}
+
+	return res, nil
+}
+
 func (service chatService) ListCatagoryChannels(ctx context.Context, req ports.ListCatagoryChannelsCommand) ([]ports.ChatChannel, error) {
 	user, err := service.auth.Verify(ctx, req.Token)
 	if err != nil {
