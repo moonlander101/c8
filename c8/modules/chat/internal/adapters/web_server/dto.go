@@ -14,3 +14,15 @@ type SendMessageRequest struct {
 type SuccessResponse struct {
 	Message string `json:"message"`
 }
+
+type GrantRevokeChannelPermissionRequest struct {
+	UserID       string `json:"user_id"`
+	ChannelID    string `json:"channel_id"`
+	PermissionID string `json:"permission_id"`
+}
+
+type GrantRevokeCategoryPermissionRequest struct {
+	UserID       string `json:"user_id"`
+	CategoryID   string `json:"category_id"`
+	PermissionID string `json:"permission_id"`
+}

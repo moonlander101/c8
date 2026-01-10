@@ -114,6 +114,6 @@ func (service chatService) SendMessage(ctx context.Context, req ports.SendMessag
 	return nil
 }
 
-func NewChatService(repo ports.ChatRepository, auth ports.AuthProvider) ports.ChatService {
-	return &chatService{repo: repo, auth: auth, permissionsService: PermissionService{repo: repo}}
+func NewChatService(repo ports.ChatRepository, auth ports.AuthProvider, permissionService PermissionService) ports.ChatService {
+	return &chatService{repo: repo, auth: auth, permissionsService: permissionService}
 }

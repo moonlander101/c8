@@ -52,14 +52,9 @@ type ListCatagoriesCommand struct {
 	AuthenticatedCommand
 }
 
-type GrantPermissionCommand struct {
-	TargetID     string
-	PermissionID string
-	AuthenticatedCommand
-}
-
-type RevokePermissionCommand struct {
-	TargetID     string
+type GrantRevokePermissionCommand struct {
+	SubjectID    string
+	ObjectID     string
 	PermissionID string
 	AuthenticatedCommand
 }

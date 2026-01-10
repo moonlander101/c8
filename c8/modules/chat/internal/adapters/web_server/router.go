@@ -9,15 +9,64 @@ import (
 )
 
 type ChatRouteBuilder struct {
-	chatService ports.ChatService
+	chatService       ports.ChatService
+	permissionService ports.PermissionService
 }
 
 func (cr ChatRouteBuilder) Build() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /catagory", cr.ListServerCatagories)
+	mux.HandleFunc("POST /category/permission/grant", cr.GrantCategoryPermission)
+	mux.HandleFunc("POST /category/permission/revoke", cr.RevokeCategoryPermission)
+
 	mux.HandleFunc("GET /channel", cr.ListCatagoryChannels)
+	mux.HandleFunc("POST /channel/permission/grant", cr.GrantChannelPermission)
+	mux.HandleFunc("POST /channel/permission/revoke", cr.RevokeChannelPermission)
+
 	mux.HandleFunc("POST /message", cr.SendMessage)
 	return mux
+}
+
+func (cr ChatRouteBuilder) GrantChannelPermission(w http.ResponseWriter, r *http.Request) {
+	var body GrantRevokeChannelPermissionRequest
+	err := json.NewDecoder(r.Body).Decode(&body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+}
+
+func (cr ChatRouteBuilder) RevokeChannelPermission(w http.ResponseWriter, r *http.Request) {
+	var body GrantRevokeChannelPermissionRequest
+	err := json.NewDecoder(r.Body).Decode(&body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	err = cr.permissionService.RevokeChannelPermission(r.Context(), ports.GrantRevokePermissionCommand{
+		SubjectID:    body.UserID,
+		ObjectID:     body.ChannelID,
+		PermissionID: body.PermissionID,
+	})
+	if err != nil {
+		println(err.Error())
+		http.Error(w, "Something went wrong", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	res, err := json.Marshal(SuccessResponse{
+		Message: "Permission revoked successfully",
+	})
+	w.Write(res)
+}
+
+func (cr ChatRouteBuilder) GrantCategoryPermission(w http.ResponseWriter, r *http.Request) {
+	// Implementation goes here
+}
+
+func (cr ChatRouteBuilder) RevokeCategoryPermission(w http.ResponseWriter, r *http.Request) {
+	// Implementation goes here
 }
 
 func (cr ChatRouteBuilder) ListServerCatagories(w http.ResponseWriter, r *http.Request) {

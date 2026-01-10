@@ -12,12 +12,12 @@ type PermissionService struct {
 	auth ports.AuthProvider
 }
 
-func (service *PermissionService) GrantChannelPermission(ctx context.Context, req ports.GrantPermissionCommand) error {
+func (service *PermissionService) GrantChannelPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
 	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
 	if err != nil {
 		return err
 	}
-	canGrant, err := service.CanManageCatagory(ctx, principle.ID, req.TargetID)
+	canGrant, err := service.CanManageCatagory(ctx, principle.ID, req.ObjectID)
 	if err != nil {
 		return err
 	}
@@ -25,19 +25,19 @@ func (service *PermissionService) GrantChannelPermission(ctx context.Context, re
 		return errors.New("User does not have enough permission")
 	}
 	permission := domain.ChannelPermission{
-		UserID:     req.TargetID,
-		ChannelID:  req.TargetID,
+		UserID:     req.SubjectID,
+		ChannelID:  req.ObjectID,
 		Permission: req.PermissionID,
 	}
 	return service.repo.GrantChannelPermission(ctx, permission)
 }
 
-func (service *PermissionService) GrantCategoryPermission(ctx context.Context, req ports.GrantPermissionCommand) error {
+func (service *PermissionService) GrantCategoryPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
 	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
 	if err != nil {
 		return err
 	}
-	canGrant, err := service.CanManageCatagory(ctx, principle.ID, req.TargetID)
+	canGrant, err := service.CanManageCatagory(ctx, principle.ID, req.ObjectID)
 	if err != nil {
 		return err
 	}
@@ -45,19 +45,19 @@ func (service *PermissionService) GrantCategoryPermission(ctx context.Context, r
 		return errors.New("User does not have enough permission")
 	}
 	permission := domain.CatagoryPermission{
-		UserID:     req.TargetID,
-		CatagoryID: req.TargetID,
+		UserID:     req.SubjectID,
+		CatagoryID: req.ObjectID,
 		Permission: req.PermissionID,
 	}
 	return service.repo.GrantCategoryPermission(ctx, permission)
 }
 
-func (service *PermissionService) RevokeChannelPermission(ctx context.Context, req ports.GrantPermissionCommand) error {
+func (service *PermissionService) RevokeChannelPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
 	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
 	if err != nil {
 		return err
 	}
-	canManage, err := service.CanManageCatagory(ctx, principle.ID, req.TargetID)
+	canManage, err := service.CanManageCatagory(ctx, principle.ID, req.ObjectID)
 	if err != nil {
 		return err
 	}
@@ -65,19 +65,19 @@ func (service *PermissionService) RevokeChannelPermission(ctx context.Context, r
 		return errors.New("User does not have enough permission")
 	}
 	permission := domain.ChannelPermission{
-		UserID:     req.TargetID,
-		ChannelID:  req.TargetID,
+		UserID:     req.SubjectID,
+		ChannelID:  req.ObjectID,
 		Permission: req.PermissionID,
 	}
 	return service.repo.RevokeChannelPermission(ctx, permission)
 }
 
-func (service *PermissionService) RevokeCategoryPermission(ctx context.Context, req ports.GrantPermissionCommand) error {
+func (service *PermissionService) RevokeCategoryPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
 	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
 	if err != nil {
 		return err
 	}
-	canManage, err := service.CanManageCatagory(ctx, principle.ID, req.TargetID)
+	canManage, err := service.CanManageCatagory(ctx, principle.ID, req.ObjectID)
 	if err != nil {
 		return err
 	}
@@ -85,8 +85,8 @@ func (service *PermissionService) RevokeCategoryPermission(ctx context.Context, 
 		return errors.New("User does not have enough permission")
 	}
 	permission := domain.CatagoryPermission{
-		UserID:     req.TargetID,
-		CatagoryID: req.TargetID,
+		UserID:     req.SubjectID,
+		CatagoryID: req.ObjectID,
 		Permission: req.PermissionID,
 	}
 	return service.repo.RevokeCategoryPermission(ctx, permission)
@@ -191,6 +191,6 @@ func (service *PermissionService) CanViewCatagory(ctx context.Context, userID, c
 	return false, nil
 }
 
-func NewPermissionService(repo ports.ChatRepository) *PermissionService {
-	return &PermissionService{repo: repo}
+func NewPermissionService(repo ports.ChatRepository) PermissionService {
+	return PermissionService{repo: repo}
 }

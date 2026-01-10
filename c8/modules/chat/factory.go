@@ -14,7 +14,8 @@ func BuildModule() ports.ChatService {
 	db := memory.NewInMemoryDB()
 	authClient := auth.BuildModule()
 	authProvider := adapters.NewAuthProvider(authClient)
-	chatService := services.NewChatService(db, authProvider)
+	chatPermissions := services.NewPermissionService(db)
+	chatService := services.NewChatService(db, authProvider, chatPermissions)
 	return chatService
 }
 
