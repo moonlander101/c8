@@ -51,3 +51,15 @@ type ListCatagoriesCommand struct {
 	ServerID string
 	AuthenticatedCommand
 }
+
+type GrantPermissionCommand struct {
+	TargetID     string
+	PermissionID string
+	AuthenticatedCommand
+}
+
+type RevokePermissionCommand struct {
+	TargetID     string
+	PermissionID string
+	AuthenticatedCommand
+}

@@ -4,10 +4,118 @@ import (
 	"c8/modules/chat/internal/domain"
 	"c8/modules/chat/ports"
 	"context"
+	"errors"
 )
 
 type PermissionService struct {
 	repo ports.ChatRepository
+	auth ports.AuthProvider
+}
+
+func (service *PermissionService) GrantChannelPermission(ctx context.Context, req ports.GrantPermissionCommand) error {
+	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
+	if err != nil {
+		return err
+	}
+	canGrant, err := service.CanManageCatagory(ctx, principle.ID, req.TargetID)
+	if err != nil {
+		return err
+	}
+	if !canGrant {
+		return errors.New("User does not have enough permission")
+	}
+	permission := domain.ChannelPermission{
+		UserID:     req.TargetID,
+		ChannelID:  req.TargetID,
+		Permission: req.PermissionID,
+	}
+	return service.repo.GrantChannelPermission(ctx, permission)
+}
+
+func (service *PermissionService) GrantCategoryPermission(ctx context.Context, req ports.GrantPermissionCommand) error {
+	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
+	if err != nil {
+		return err
+	}
+	canGrant, err := service.CanManageCatagory(ctx, principle.ID, req.TargetID)
+	if err != nil {
+		return err
+	}
+	if !canGrant {
+		return errors.New("User does not have enough permission")
+	}
+	permission := domain.CatagoryPermission{
+		UserID:     req.TargetID,
+		CatagoryID: req.TargetID,
+		Permission: req.PermissionID,
+	}
+	return service.repo.GrantCategoryPermission(ctx, permission)
+}
+
+func (service *PermissionService) RevokeChannelPermission(ctx context.Context, req ports.GrantPermissionCommand) error {
+	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
+	if err != nil {
+		return err
+	}
+	canManage, err := service.CanManageCatagory(ctx, principle.ID, req.TargetID)
+	if err != nil {
+		return err
+	}
+	if !canManage {
+		return errors.New("User does not have enough permission")
+	}
+	permission := domain.ChannelPermission{
+		UserID:     req.TargetID,
+		ChannelID:  req.TargetID,
+		Permission: req.PermissionID,
+	}
+	return service.repo.RevokeChannelPermission(ctx, permission)
+}
+
+func (service *PermissionService) RevokeCategoryPermission(ctx context.Context, req ports.GrantPermissionCommand) error {
+	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
+	if err != nil {
+		return err
+	}
+	canManage, err := service.CanManageCatagory(ctx, principle.ID, req.TargetID)
+	if err != nil {
+		return err
+	}
+	if !canManage {
+		return errors.New("User does not have enough permission")
+	}
+	permission := domain.CatagoryPermission{
+		UserID:     req.TargetID,
+		CatagoryID: req.TargetID,
+		Permission: req.PermissionID,
+	}
+	return service.repo.RevokeCategoryPermission(ctx, permission)
+}
+
+func (service *PermissionService) CanManageChannel(ctx context.Context, userID, channelID, catagoryID string) (bool, error) {
+	channelPerms, _, err := service.fetchChannelAndCatagoryPermissions(ctx, userID, channelID, catagoryID)
+	if err != nil {
+		return false, err
+	}
+	for _, perm := range channelPerms {
+		if perm.Permission == domain.ChannelPermissionManage || perm.Permission == domain.ChannelPermissionAll {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (service *PermissionService) CanManageCatagory(ctx context.Context, userID, catagoryID string) (bool, error) {
+	catagoryPerms, err := service.repo.GetUserCatagoryPermissions(ctx, userID, catagoryID)
+	if err != nil {
+		return false, err
+	}
+	for _, perm := range catagoryPerms {
+		if perm.Permission == domain.CatagoryPermissionManage || perm.Permission == domain.CatagoryPermissionAll {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (service *PermissionService) fetchChannelAndCatagoryPermissions(
