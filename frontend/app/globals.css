@@ -1,26 +1,145 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: 0 0% 100%;
+  --foreground: 180 29% 5%;
+  --card: 0 0% 100%;
+  --card-foreground: 180 29% 5%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 180 29% 5%;
+  --primary: 180 29% 25%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 163 31% 90%;
+  --secondary-foreground: 180 29% 5%;
+  --muted: 163 31% 90%;
+  --muted-foreground: 180 29% 45%;
+  --accent: 168 40% 90%;
+  --accent-foreground: 180 29% 5%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 168 40% 91%;
+  --input: 168 40% 91%;
+  --ring: 180 29% 25%;
+  --radius: 0.5rem;
+  --chart-1: 168 40% 70%;
+  --chart-2: 16 76% 61%;
+  --chart-3: 197 37% 24%;
+  --chart-4: 43 74% 66%;
+  --chart-5: 30 80% 55%;
+}
+
+.dark {
+  --background: 198 75% 6%;
+  --foreground: 168 40% 95%;
+  --card: 198 75% 6%;
+  --card-foreground: 168 40% 95%;
+  --popover: 198 75% 6%;
+  --popover-foreground: 168 40% 95%;
+  --primary: 180 29% 25%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 159 18% 44%;
+  --secondary-foreground: 168 40% 95%;
+  --muted: 159 18% 44%;
+  --muted-foreground: 168 40% 70%;
+  --accent: 180 29% 35%;
+  --accent-foreground: 168 40% 95%;
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 159 25% 30%;
+  --input: 159 25% 30%;
+  --ring: 180 29% 25%;
+  --chart-1: 220 70% 50%;
+  --chart-2: 160 60% 45%;
+  --chart-3: 30 80% 55%;
+  --chart-4: 280 65% 60%;
+  --chart-5: 340 75% 55%;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --font-sans: var(--font-rubik);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-primary-50: #d9f0e7;
+  --color-primary-100: #9EC8B9;
+  --color-primary-200: #65a28e;
+  --color-primary-300: #5C8374;
+  --color-primary-400: #395f51;
+  --color-primary-500: #2e5454;
+  --color-primary-600: #1B4242;
+  --color-primary-700: #203a4a;
+  --color-primary-800: #092635;
+  --color-primary-900: #061d28;
+  --color-primary-950: #04151c;
+
+  --color-success-50: #F0FDF4;
+  --color-success-100: #DCFCE7;
+  --color-success-200: #BBF7D0;
+  --color-success-300: #86EFAC;
+  --color-success-400: #4ADE80;
+  --color-success-500: #22C55E;
+  --color-success-600: #16A34A;
+  --color-success-700: #15803D;
+  --color-success-800: #166534;
+  --color-success-900: #14532D;
+
+  --color-warning-50: #FEFCE8;
+  --color-warning-100: #FEF9C3;
+  --color-warning-200: #FEF08A;
+  --color-warning-300: #FDE047;
+  --color-warning-400: #FACC15;
+  --color-warning-500: #EAB308;
+  --color-warning-600: #CA8A04;
+  --color-warning-700: #A16207;
+  --color-warning-800: #854D0E;
+  --color-warning-900: #713F12;
+
+  --color-error-50: #FEF2F2;
+  --color-error-100: #FEE2E2;
+  --color-error-200: #FECACA;
+  --color-error-300: #FCA5A5;
+  --color-error-400: #F87171;
+  --color-error-500: #EF4444;
+  --color-error-600: #DC2626;
+  --color-error-700: #B91C1C;
+  --color-error-800: #991B1B;
+  --color-error-900: #7F1D1D;
+
+  --color-gray-50: #F8FAFC;
+  --color-gray-100: #F1F5F9;
+  --color-gray-200: #E2E8F0;
+  --color-gray-300: #CBD5E1;
+  --color-gray-400: #94A3B8;
+  --color-gray-500: #64748B;
+  --color-gray-600: #475569;
+  --color-gray-700: #334155;
+  --color-gray-800: #1E293B;
+  --color-gray-900: #0F172A;
+  --color-gray-950: #020617;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+* {
+  @apply border-border;
 }
