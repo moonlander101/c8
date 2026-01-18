@@ -1,249 +1,112 @@
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Search } from "lucide-react";
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-background">
-      <nav className="flex items-center justify-between border-b border-border px-6 py-4">
-        <h1 className="text-xl font-bold text-primary">C8 Design System</h1>
-        <ThemeToggle />
+    <div className="min-h-screen relative overflow-hidden">
+      <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md bg-background/50">
+        <div className="max-w-7xl mx-auto px-6">
+          <div className="flex items-center justify-between h-16">
+            <h1 className="text-xl font-bold text-primary">C8</h1>
+            <ThemeToggle />
+          </div>
+        </div>
       </nav>
 
-      <main className="max-w-6xl mx-auto px-6 py-12 space-y-16">
-        <section className="space-y-4">
-          <h2 className="text-3xl font-bold text-foreground">Typography</h2>
-          <div className="space-y-4">
-            <h1 className="text-4xl font-bold text-foreground">Heading 1 - Bold 40px</h1>
-            <h2 className="text-3xl font-bold text-foreground">Heading 2 - Bold 32px</h2>
-            <h3 className="text-2xl font-medium text-foreground">Heading 3 - Medium 24px</h3>
-            <p className="text-base text-foreground">Body text - Regular 16px. This is how paragraph text looks in your design system. It should be legible and comfortable to read.</p>
-            <p className="text-sm text-muted-foreground">Small text - Regular 14px. Used for secondary information.</p>
-          </div>
-        </section>
 
-        <section className="space-y-4">
-          <h2 className="text-3xl font-bold text-foreground">Primary Color Palette</h2>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-            <div className="space-y-2">
-              <div className="h-20 rounded-md bg-primary-50 border border-border" />
-              <p className="text-sm text-muted-foreground">Primary 50</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-20 rounded-md bg-primary-100 border border-border" />
-              <p className="text-sm text-muted-foreground">Primary 100</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-20 rounded-md bg-primary-200 border border-border" />
-              <p className="text-sm text-muted-foreground">Primary 200</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-20 rounded-md bg-primary-300 border border-border" />
-              <p className="text-sm text-muted-foreground">Primary 300</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-20 rounded-md bg-primary-400 border border-border" />
-              <p className="text-sm text-muted-foreground">Primary 400</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-20 rounded-md bg-primary-500 border border-border" />
-              <p className="text-sm text-muted-foreground">Primary 500</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-20 rounded-md bg-primary-600 border border-border" />
-              <p className="text-sm text-muted-foreground">Primary 600</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-20 rounded-md bg-primary-700 border border-border" />
-              <p className="text-sm text-muted-foreground">Primary 700</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-20 rounded-md bg-primary-800 border border-border" />
-              <p className="text-sm text-muted-foreground">Primary 800</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-20 rounded-md bg-primary-900 border border-border" />
-              <p className="text-sm text-muted-foreground">Primary 900</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-20 rounded-md bg-primary-950 border border-border" />
-              <p className="text-sm text-muted-foreground">Primary 950</p>
-            </div>
-          </div>
-        </section>
-
-        <section className="space-y-4">
-          <h2 className="text-3xl font-bold text-foreground">Semantic Colors</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold text-foreground">Success</h3>
-              <div className="space-y-2">
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-success-100 border border-border" />
-                  <p className="text-xs text-muted-foreground">Success 100</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-success-300 border border-border" />
-                  <p className="text-xs text-muted-foreground">Success 300</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-success-500 border border-border" />
-                  <p className="text-xs text-muted-foreground">Success 500</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-success-700 border border-border" />
-                  <p className="text-xs text-muted-foreground">Success 700</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-success-900 border border-border" />
-                  <p className="text-xs text-muted-foreground">Success 900</p>
-                </div>
-              </div>
-            </div>
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold text-foreground">Warning</h3>
-              <div className="space-y-2">
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-warning-100 border border-border" />
-                  <p className="text-xs text-muted-foreground">Warning 100</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-warning-300 border border-border" />
-                  <p className="text-xs text-muted-foreground">Warning 300</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-warning-500 border border-border" />
-                  <p className="text-xs text-muted-foreground">Warning 500</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-warning-700 border border-border" />
-                  <p className="text-xs text-muted-foreground">Warning 700</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-warning-900 border border-border" />
-                  <p className="text-xs text-muted-foreground">Warning 900</p>
-                </div>
-              </div>
-            </div>
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold text-foreground">Error</h3>
-              <div className="space-y-2">
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-error-100 border border-border" />
-                  <p className="text-xs text-muted-foreground">Error 100</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-error-300 border border-border" />
-                  <p className="text-xs text-muted-foreground">Error 300</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-error-500 border border-border" />
-                  <p className="text-xs text-muted-foreground">Error 500</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-error-700 border border-border" />
-                  <p className="text-xs text-muted-foreground">Error 700</p>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-12 rounded-md bg-error-900 border border-border" />
-                  <p className="text-xs text-muted-foreground">Error 900</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="space-y-4">
-          <h2 className="text-3xl font-bold text-foreground">Gray Scale</h2>
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
-            <div className="space-y-2">
-              <div className="h-16 rounded-md bg-gray-50 border border-border" />
-              <p className="text-xs text-muted-foreground">Gray 50</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-16 rounded-md bg-gray-100 border border-border" />
-              <p className="text-xs text-muted-foreground">Gray 100</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-16 rounded-md bg-gray-200 border border-border" />
-              <p className="text-xs text-muted-foreground">Gray 200</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-16 rounded-md bg-gray-300 border border-border" />
-              <p className="text-xs text-muted-foreground">Gray 300</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-16 rounded-md bg-gray-400 border border-border" />
-              <p className="text-xs text-muted-foreground">Gray 400</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-16 rounded-md bg-gray-500 border border-border" />
-              <p className="text-xs text-muted-foreground">Gray 500</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-16 rounded-md bg-gray-600 border border-border" />
-              <p className="text-xs text-muted-foreground">Gray 600</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-16 rounded-md bg-gray-700 border border-border" />
-              <p className="text-xs text-muted-foreground">Gray 700</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-16 rounded-md bg-gray-800 border border-border" />
-              <p className="text-xs text-muted-foreground">Gray 800</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-16 rounded-md bg-gray-900 border border-border" />
-              <p className="text-xs text-muted-foreground">Gray 900</p>
-            </div>
-            <div className="space-y-2">
-              <div className="h-16 rounded-md bg-gray-950 border border-border" />
-              <p className="text-xs text-muted-foreground">Gray 950</p>
-            </div>
-          </div>
-        </section>
-
-        <section className="space-y-4">
-          <h2 className="text-3xl font-bold text-foreground">UI Components Examples</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="p-6 rounded-lg border border-border bg-card">
-              <h3 className="text-lg font-semibold text-foreground mb-4">Buttons</h3>
-              <div className="space-y-3">
-                <button className="w-full h-10 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary-600 transition-colors font-medium">
-                  Primary Button
+      <main className="min-h-screen flex items-center bg-linear-to-r bg-background dark:from-primary-900/10">
+        <div className="max-w-7xl mx-auto px-6 w-full">
+          <div className="flex flex-col md:flex-row gap-8 md:gap-16 items-center">
+            <div className="flex-1 flex flex-col justify-center">
+              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight mt-8">
+                <span className="text-primary">Collaboration</span>, <span className="font-normal">Made </span>
+                <span className="text-primary-200">Simple</span>
+              </h1>
+              
+              <div className="flex items-center gap-4 mt-8">
+                <button className="bg-primary text-primary-foreground hover:bg-primary/90 transition-colors rounded-lg px-4 py-2 font-medium text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+                  Browse <Search className="inline-block pb-0.5 h-5 w-5" />
                 </button>
-                <button className="w-full h-10 px-4 py-2 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80 transition-colors font-medium">
-                  Secondary Button
-                </button>
-                <button className="w-full h-10 px-4 py-2 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 transition-colors font-medium">
-                  Destructive Button
-                </button>
+                <span className="text-lg text-muted-foreground">from 1000+ servers</span>
               </div>
             </div>
 
-            <div className="p-6 rounded-lg border border-border bg-card space-y-4">
-              <h3 className="text-lg font-semibold text-foreground">Cards</h3>
-              <div className="p-4 rounded-md border border-border bg-background space-y-2">
-                <h4 className="text-lg font-semibold text-foreground">Card Title</h4>
-                <p className="text-sm text-muted-foreground">
-                  This is a card component with standard spacing and borders.
-                </p>
-              </div>
-              <div className="p-4 rounded-md border-2 border-primary bg-primary/5 space-y-2">
-                <h4 className="text-lg font-semibold text-primary">Highlighted Card</h4>
-                <p className="text-sm text-muted-foreground">
-                  A card with primary color accent.
-                </p>
-              </div>
+            <div className="flex-1 hidden md:block h-[600px] w-full relative">
+              <svg viewBox="0 0 600 600" className="w-full h-full" preserveAspectRatio="xMidYMid meet">
+                <defs>
+                  <linearGradient id="curve1" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#2e5454" stopOpacity="0.9" />
+                    <stop offset="100%" stopColor="#5C8374" stopOpacity="0.7" />
+                  </linearGradient>
+                  <linearGradient id="curve2" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#5C8374" stopOpacity="0.6" />
+                    <stop offset="100%" stopColor="#9EC8B9" stopOpacity="0.4" />
+                  </linearGradient>
+                  <linearGradient id="curve3" x1="50%" y1="0%" x2="50%" y2="100%">
+                    <stop offset="0%" stopColor="#395f51" stopOpacity="0.8" />
+                    <stop offset="100%" stopColor="#65a28e" stopOpacity="0.5" />
+                  </linearGradient>
+                  <linearGradient id="curve4" x1="100%" y1="50%" x2="0%" y2="50%">
+                    <stop offset="0%" stopColor="#9EC8B9" stopOpacity="0.5" />
+                    <stop offset="100%" stopColor="#d9f0e7" stopOpacity="0.3" />
+                  </linearGradient>
+                </defs>
+
+                <path
+                  d="M0,300 C100,200 200,400 300,300 C400,200 500,400 600,300 C500,250 400,350 300,300 C200,250 100,350 0,300 Z"
+                  stroke="url(#curve1)"
+                  strokeWidth="4"
+                  fill="none"
+                />
+
+                <path
+                  d="M0,250 C80,350 180,150 280,250 C380,350 480,150 580,250 C480,200 380,300 280,250 C180,200 80,300 0,250 Z"
+                  stroke="url(#curve2)"
+                  strokeWidth="3"
+                  fill="none"
+                />
+
+                <path
+                  d="M50,400 C150,300 250,500 350,400 C450,300 550,500 600,400"
+                  stroke="url(#curve3)"
+                  strokeWidth="5"
+                  fill="none"
+                />
+
+                <path
+                  d="M0,450 C100,380 200,520 300,450 C400,380 500,520 600,450"
+                  stroke="url(#curve4)"
+                  strokeWidth="2"
+                  fill="none"
+                />
+
+                <path
+                  d="M100,200 C200,100 300,300 400,200 C500,100 600,200 600,200"
+                  stroke="#2e5454"
+                  strokeWidth="3"
+                  fill="none"
+                  opacity="0.5"
+                />
+
+                <path
+                  d="M0,350 C120,280 240,420 360,350 C480,280 600,350 600,350"
+                  stroke="#5C8374"
+                  strokeWidth="2.5"
+                  fill="none"
+                  opacity="0.4"
+                />
+
+                <path
+                  d="M150,500 C250,400 350,550 450,500 C500,475 550,500 600,500"
+                  stroke="#395f51"
+                  strokeWidth="2"
+                  fill="none"
+                  opacity="0.6"
+                />
+              </svg>
             </div>
           </div>
-        </section>
-
-        <section className="space-y-4">
-          <h2 className="text-3xl font-bold text-foreground">Dark Mode Support</h2>
-          <p className="text-base text-muted-foreground">
-            Click the theme toggle in the navigation to switch between light and dark modes. 
-            All colors and components adapt automatically.
-          </p>
-        </section>
+        </div>
       </main>
     </div>
   );
