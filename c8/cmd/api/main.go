@@ -32,6 +32,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle("/auth/", http.StripPrefix("/auth", auth.BuildRouter(authService)))
 	mux.Handle("/chat/", http.StripPrefix("/chat", chat.BuildRouter(chatService)))
+	mux.Handle("/ws/", http.StripPrefix("/ws", chat.BuildWSClient(chatService)))
 
 	err := http.ListenAndServe("127.0.0.1:8080", corsMiddleware(mux))
 	println("Server Stopped: ", err)

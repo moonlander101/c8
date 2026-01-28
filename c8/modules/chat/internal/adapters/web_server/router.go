@@ -145,10 +145,16 @@ func (cr ChatRouteBuilder) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if (body.CatagoryID == "") || (body.ChannelID == "") || (body.TypeOf == "") || (body.Content == "") {
+		http.Error(w, "Missing parameters", http.StatusBadRequest)
+		return
+	}
+
 	err = cr.chatService.SendMessage(r.Context(), ports.SendMessageCommand{
-		ChannelID: body.ChannelID,
-		TypeOf:    body.TypeOf,
-		Content:   body.Content,
+		CatagoryID: body.CatagoryID,
+		ChannelID:  body.ChannelID,
+		TypeOf:     body.TypeOf,
+		Content:    body.Content,
 		AuthenticatedCommand: ports.AuthenticatedCommand{
 			Token: normalizeAuthorizationToken(r.Header.Get("Authorization")),
 		},

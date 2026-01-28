@@ -6,9 +6,10 @@ type ChatChannel struct {
 }
 
 type SendMessageRequest struct {
-	ChannelID string `json:"channel_id"`
-	TypeOf    string `json:"type"`
-	Content   string `json:"content"`
+	CatagoryID string `json:"catagory_id"`
+	ChannelID  string `json:"channel_id"`
+	TypeOf     string `json:"type"`
+	Content    string `json:"content"`
 }
 
 type SuccessResponse struct {

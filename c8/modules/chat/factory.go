@@ -27,3 +27,7 @@ func BuildRouter(chatService ports.ChatService) http.Handler {
 	mux.Handle("/", chatRouteBuilder.Build())
 	return mux
 }
+
+func BuildWSClient(chatService ports.ChatService) http.Handler {
+	return web_server.BuildWSClient(chatService)
+}
