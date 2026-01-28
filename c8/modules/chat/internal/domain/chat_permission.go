@@ -18,6 +18,7 @@ type ChannelPermission struct {
 	UserID     string
 	ChannelID  string
 	Permission string
+	RoleID     string
 }
 
 type CatagoryPermission struct {
@@ -25,4 +26,5 @@ type CatagoryPermission struct {
 	UserID     string
 	CatagoryID string
 	Permission string
+	RoleID     string
 }

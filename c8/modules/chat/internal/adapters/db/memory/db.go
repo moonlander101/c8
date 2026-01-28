@@ -96,6 +96,7 @@ func (db *InMemoryDB) GetUserChannelPermissions(ctx context.Context, userID stri
 			UserID:     userID,
 			ChannelID:  "channel1",
 			Permission: "channel:view",
+			RoleID:     "1",
 		},
 	}, nil
 }
