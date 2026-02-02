@@ -10,6 +10,14 @@ type TokenClaims struct {
 	domain.TokenClaims
 }
 
+type Ticket struct {
+	domain.Ticket
+}
+
+type TicketClaims struct {
+	domain.TicketClaims
+}
+
 type User struct {
 	domain.User
 }
@@ -25,5 +33,18 @@ type RegisterRequest struct {
 }
 
 type VerifyRequest struct {
-	Token string
+	EncryptedTokenToken string
+}
+
+type AuthenticatedCommand struct {
+	Token Token
+}
+
+type GenerateTokenCommand struct {
+	AuthenticatedCommand AuthenticatedCommand
+}
+
+type ClaimTicketCommand struct {
+	Ticket               Ticket
+	AuthenticatedCommand AuthenticatedCommand
 }
