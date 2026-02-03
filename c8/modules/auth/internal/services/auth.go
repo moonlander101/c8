@@ -16,7 +16,7 @@ type authService struct {
 }
 
 func (as authService) Verify(ctx context.Context, req ports.VerifyRequest) (ports.Token, error) {
-	token, err := as.tokenProvider.Verify(ctx, req.EncryptedTokenToken)
+	token, err := as.tokenProvider.Verify(ctx, req.EncryptedToken)
 	if err != nil {
 		return ports.Token{}, err
 	}
@@ -113,12 +113,12 @@ func (as authService) GenerateTicket(ctx context.Context, req ports.GenerateToke
 }
 
 func (as authService) ClaimTicket(ctx context.Context, req ports.ClaimTicketCommand) error {
-	claims, err := as.tokenProvider.Verify(ctx, req.AuthenticatedCommand.Token.EncryptedToken)
+	claims, err := as.tokenProvider.Verify(ctx, req.EncryptedToken)
 	if err != nil {
 		return err
 	}
 
-	verifiedTicket, err := as.tokenProvider.VerifyTicket(ctx, req.Ticket.SignedTicket)
+	verifiedTicket, err := as.tokenProvider.VerifyTicket(ctx, req.SignedTicket, req.EncryptedToken)
 	if err != nil {
 		return err
 	}

@@ -33,7 +33,7 @@ type RegisterRequest struct {
 }
 
 type VerifyRequest struct {
-	EncryptedTokenToken string
+	EncryptedToken string
 }
 
 type AuthenticatedCommand struct {
@@ -45,6 +45,6 @@ type GenerateTokenCommand struct {
 }
 
 type ClaimTicketCommand struct {
-	Ticket               Ticket
-	AuthenticatedCommand AuthenticatedCommand
+	SignedTicket   string
+	EncryptedToken string
 }

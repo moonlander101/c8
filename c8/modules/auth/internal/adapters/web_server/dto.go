@@ -23,7 +23,7 @@ type SuccessResponse struct {
 }
 
 type ClaimTicketRequest struct {
-	Ticket TicketRequest `json:"ticket"`
+	Ticket string `json:"ticket"`
 }
 
 type TicketRequest struct {

@@ -1,7 +1,6 @@
 package web_server
 
 import (
-	"c8/modules/auth/internal/domain"
 	"c8/modules/auth/ports"
 	"encoding/json"
 	"net/http"
@@ -89,7 +88,7 @@ func (ar AuthRouteBuilder) Verify(w http.ResponseWriter, r *http.Request) {
 	}
 
 	token, err := ar.authService.Verify(r.Context(), ports.VerifyRequest{
-		EncryptedTokenToken: body.Token,
+		EncryptedToken: body.Token,
 	})
 	if err != nil {
 		println(err.Error())
@@ -116,7 +115,7 @@ func (ar AuthRouteBuilder) GenerateTicket(w http.ResponseWriter, r *http.Request
 	}
 
 	token, err := ar.authService.Verify(r.Context(), ports.VerifyRequest{
-		EncryptedTokenToken: authToken,
+		EncryptedToken: authToken,
 	})
 	if err != nil {
 		println(err.Error())
@@ -164,7 +163,7 @@ func (ar AuthRouteBuilder) ClaimTicket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	token, err := ar.authService.Verify(r.Context(), ports.VerifyRequest{
-		EncryptedTokenToken: authToken,
+		EncryptedToken: authToken,
 	})
 	if err != nil {
 		println(err.Error())
@@ -173,15 +172,8 @@ func (ar AuthRouteBuilder) ClaimTicket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = ar.authService.ClaimTicket(r.Context(), ports.ClaimTicketCommand{
-		Ticket: ports.Ticket{
-			Ticket: domain.Ticket{
-				ID:           body.Ticket.ID,
-				SignedTicket: body.Ticket.SignedTicket,
-			},
-		},
-		AuthenticatedCommand: ports.AuthenticatedCommand{
-			Token: token,
-		},
+		SignedTicket:   body.Ticket,
+		EncryptedToken: token.EncryptedToken,
 	})
 	if err != nil {
 		println(err.Error())
