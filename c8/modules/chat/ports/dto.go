@@ -31,7 +31,7 @@ type Principal struct {
 }
 
 type AuthenticatedCommand struct {
-	Token string
+	Principal Principal
 }
 
 type SendMessageCommand struct {
@@ -56,5 +56,10 @@ type GrantRevokePermissionCommand struct {
 	SubjectID    string
 	ObjectID     string
 	PermissionID string
+	AuthenticatedCommand
+}
+
+type VerifyTicketCommand struct {
+	Ticket string
 	AuthenticatedCommand
 }

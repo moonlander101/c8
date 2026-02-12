@@ -26,13 +26,13 @@ func main() {
 	authService := auth.BuildModule()
 
 	// Build chat module
-	chatService := chat.BuildModule()
+	chatModule := chat.BuildModule()
 
 	// Build HTTP handler
 	mux := http.NewServeMux()
 	mux.Handle("/auth/", http.StripPrefix("/auth", auth.BuildRouter(authService)))
-	mux.Handle("/chat/", http.StripPrefix("/chat", chat.BuildRouter(chatService)))
-	mux.Handle("/ws/", http.StripPrefix("/ws", chat.BuildWSClient(chatService)))
+	mux.Handle("/chat/", http.StripPrefix("/chat", chat.BuildRouter(chatModule.ChatService, chatModule.AuthService, chatModule.PermissionService)))
+	mux.Handle("/ws/", http.StripPrefix("/ws", chat.BuildWSClient(chatModule.ChatService)))
 
 	err := http.ListenAndServe("127.0.0.1:8080", corsMiddleware(mux))
 	println("Server Stopped: ", err)

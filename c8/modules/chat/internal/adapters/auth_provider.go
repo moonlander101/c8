@@ -21,7 +21,7 @@ func (ap AuthProvider) Verify(ctx context.Context, token string) (chatPorts.Prin
 	}, nil
 }
 
-func (ap AuthProvider) VerifyTicket(ctx context.Context, ticket string, token string) error {
+func (ap AuthProvider) ClaimTicket(ctx context.Context, ticket string, token string) error {
 	err := ap.client.ClaimTicket(ctx, authPorts.ClaimTicketCommand{
 		SignedTicket:   ticket,
 		EncryptedToken: token,

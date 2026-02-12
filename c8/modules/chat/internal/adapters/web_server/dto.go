@@ -27,3 +27,7 @@ type GrantRevokeCategoryPermissionRequest struct {
 	CategoryID   string `json:"category_id"`
 	PermissionID string `json:"permission_id"`
 }
+
+type WebSocketConnectionRequest struct {
+	Ticket string `json:"ticket"`
+}

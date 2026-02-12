@@ -10,6 +10,7 @@ import (
 
 type ChatRouteBuilder struct {
 	chatService       ports.ChatService
+	authService       ports.AuthProvider
 	permissionService ports.PermissionService
 }
 
@@ -44,10 +45,19 @@ func (cr ChatRouteBuilder) RevokeChannelPermission(w http.ResponseWriter, r *htt
 		return
 	}
 
+	principal, err := cr.authService.Verify(r.Context(), normalizeAuthorizationToken(r.Header.Get("Authorization")))
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	err = cr.permissionService.RevokeChannelPermission(r.Context(), ports.GrantRevokePermissionCommand{
 		SubjectID:    body.UserID,
 		ObjectID:     body.ChannelID,
 		PermissionID: body.PermissionID,
+		AuthenticatedCommand: ports.AuthenticatedCommand{
+			Principal: principal,
+		},
 	})
 	if err != nil {
 		println(err.Error())
@@ -82,10 +92,16 @@ func (cr ChatRouteBuilder) ListServerCatagories(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	principal, err := cr.authService.Verify(r.Context(), normalizeAuthorizationToken(r.Header.Get("Authorization")))
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	res, err := cr.chatService.ListCatagories(r.Context(), ports.ListCatagoriesCommand{
 		ServerID: ServerID,
 		AuthenticatedCommand: ports.AuthenticatedCommand{
-			Token: normalizeAuthorizationToken(r.Header.Get("Authorization")),
+			Principal: principal,
 		},
 	})
 
@@ -116,10 +132,16 @@ func (cr ChatRouteBuilder) ListCatagoryChannels(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	principal, err := cr.authService.Verify(r.Context(), normalizeAuthorizationToken(r.Header.Get("Authorization")))
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	res, err := cr.chatService.ListCatagoryChannels(r.Context(), ports.ListCatagoryChannelsCommand{
 		CatagoryID: CatagoryID,
 		AuthenticatedCommand: ports.AuthenticatedCommand{
-			Token: normalizeAuthorizationToken(r.Header.Get("Authorization")),
+			Principal: principal,
 		},
 	})
 
@@ -150,13 +172,19 @@ func (cr ChatRouteBuilder) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	principal, err := cr.authService.Verify(r.Context(), normalizeAuthorizationToken(r.Header.Get("Authorization")))
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	err = cr.chatService.SendMessage(r.Context(), ports.SendMessageCommand{
 		CatagoryID: body.CatagoryID,
 		ChannelID:  body.ChannelID,
 		TypeOf:     body.TypeOf,
 		Content:    body.Content,
 		AuthenticatedCommand: ports.AuthenticatedCommand{
-			Token: normalizeAuthorizationToken(r.Header.Get("Authorization")),
+			Principal: principal,
 		},
 	})
 
@@ -172,9 +200,11 @@ func (cr ChatRouteBuilder) SendMessage(w http.ResponseWriter, r *http.Request) {
 	w.Write(res)
 }
 
-func NewRouteBuilder(chatService ports.ChatService) ChatRouteBuilder {
+func NewRouteBuilder(chatService ports.ChatService, authService ports.AuthProvider, permissionService ports.PermissionService) ChatRouteBuilder {
 	return ChatRouteBuilder{
-		chatService: chatService,
+		chatService:       chatService,
+		authService:       authService,
+		permissionService: permissionService,
 	}
 }
 

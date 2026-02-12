@@ -18,7 +18,36 @@ type ConState struct {
 	ports.AuthenticatedCommand
 }
 
+type message struct {
+	Event   string `json:"event"`
+	Content any    `json:"content"`
+}
+
+type ChatWSClient struct {
+	chatService ports.ChatService
+	authService ports.AuthProvider
+}
+
 func (client *ChatWSClient) handler(w http.ResponseWriter, r *http.Request) {
+	var reqBody WebSocketConnectionRequest
+	err := json.NewDecoder(r.Body).Decode(&reqBody)
+	if err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	principal, err := client.authService.Verify(r.Context(), normalizeAuthorizationToken(r.Header.Get("Authorization")))
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	err = client.authService.ClaimTicket(r.Context(), reqBody.Ticket, normalizeAuthorizationToken(r.Header.Get("Authorization")))
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	conn, err := upgrader.Upgrade(w, r, w.Header())
 	if err != nil {
 		println(err.Error())
@@ -33,20 +62,11 @@ func (client *ChatWSClient) handler(w http.ResponseWriter, r *http.Request) {
 
 	state := ConState{
 		ports.AuthenticatedCommand{
-			Token: normalizeAuthorizationToken(r.Header.Get("Authorization")),
+			Principal: principal,
 		},
 	}
 
 	client.handleWSLifecycle(connCtx, conn, state)
-}
-
-type message struct {
-	Event   string `json:"event"`
-	Content any    `json:"content"`
-}
-
-type ChatWSClient struct {
-	chatService ports.ChatService
 }
 
 func (client *ChatWSClient) handleWSLifecycle(ctx context.Context, conn *websocket.Conn, state ConState) {
@@ -129,11 +149,12 @@ func (client *ChatWSClient) handleWSLifecycle(ctx context.Context, conn *websock
 	conn.Close()
 }
 
-func BuildWSClient(chatService ports.ChatService) http.Handler {
+func BuildWSClient(chatService ports.ChatService, authService ports.AuthProvider) http.Handler {
 	client := ChatWSClient{
 		chatService: chatService,
+		authService: authService,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", client.handler)
+	mux.HandleFunc("POST /", client.handler)
 	return mux
 }

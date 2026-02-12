@@ -9,16 +9,10 @@ import (
 
 type chatService struct {
 	repo               ports.ChatRepository
-	auth               ports.AuthProvider
 	permissionsService PermissionService
 }
 
 func (service chatService) ListCatagories(ctx context.Context, req ports.ListCatagoriesCommand) ([]ports.ChatCatagory, error) {
-	user, err := service.auth.Verify(ctx, req.Token)
-	if err != nil {
-		return nil, err
-	}
-
 	res := []ports.ChatCatagory{}
 
 	catagories, err := service.repo.GetAllCatagoriesByServerID(ctx, req.ServerID)
@@ -27,7 +21,7 @@ func (service chatService) ListCatagories(ctx context.Context, req ports.ListCat
 	}
 
 	for _, catagory := range catagories {
-		canView, err := service.permissionsService.CanViewCatagory(ctx, user.ID, catagory.ID)
+		canView, err := service.permissionsService.CanViewCatagory(ctx, req.Principal.ID, catagory.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -40,14 +34,9 @@ func (service chatService) ListCatagories(ctx context.Context, req ports.ListCat
 }
 
 func (service chatService) ListCatagoryChannels(ctx context.Context, req ports.ListCatagoryChannelsCommand) ([]ports.ChatChannel, error) {
-	user, err := service.auth.Verify(ctx, req.Token)
-	if err != nil {
-		return nil, err
-	}
-
 	res := []ports.ChatChannel{}
 	println("Something")
-	canView, err := service.permissionsService.CanViewCatagory(ctx, user.ID, req.CatagoryID)
+	canView, err := service.permissionsService.CanViewCatagory(ctx, req.Principal.ID, req.CatagoryID)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +50,7 @@ func (service chatService) ListCatagoryChannels(ctx context.Context, req ports.L
 	}
 
 	for _, channel := range channels {
-		canView, err := service.permissionsService.CanViewChannel(ctx, user.ID, channel.ID, channel.CatagoryID)
+		canView, err := service.permissionsService.CanViewChannel(ctx, req.Principal.ID, channel.ID, channel.CatagoryID)
 		if err != nil {
 			return nil, err
 		}
@@ -74,12 +63,8 @@ func (service chatService) ListCatagoryChannels(ctx context.Context, req ports.L
 }
 
 func (service chatService) SendMessage(ctx context.Context, req ports.SendMessageCommand) error {
-	user, err := service.auth.Verify(ctx, req.Token)
-	if err != nil {
-		return err
-	}
 
-	canSend, err := service.permissionsService.CanSendChannelMessage(ctx, user.ID, req.ChannelID, req.CatagoryID)
+	canSend, err := service.permissionsService.CanSendChannelMessage(ctx, req.Principal.ID, req.ChannelID, req.CatagoryID)
 	if err != nil {
 		return err
 	}
@@ -93,7 +78,7 @@ func (service chatService) SendMessage(ctx context.Context, req ports.SendMessag
 		return err
 	}
 
-	domainMsg, err := domain.NewMessage(user.ID, req.TypeOf, req.Content, req.ChannelID)
+	domainMsg, err := domain.NewMessage(req.Principal.ID, req.TypeOf, req.Content, req.ChannelID)
 	if err != nil {
 		return err
 	}
@@ -114,6 +99,6 @@ func (service chatService) SendMessage(ctx context.Context, req ports.SendMessag
 	return nil
 }
 
-func NewChatService(repo ports.ChatRepository, auth ports.AuthProvider, permissionService PermissionService) ports.ChatService {
-	return &chatService{repo: repo, auth: auth, permissionsService: permissionService}
+func NewChatService(repo ports.ChatRepository, permissionService PermissionService) ports.ChatService {
+	return &chatService{repo: repo, permissionsService: permissionService}
 }
