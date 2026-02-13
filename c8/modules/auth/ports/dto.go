@@ -45,6 +45,5 @@ type GenerateTokenCommand struct {
 }
 
 type ClaimTicketCommand struct {
-	SignedTicket   string
-	EncryptedToken string
+	SignedTicket string
 }

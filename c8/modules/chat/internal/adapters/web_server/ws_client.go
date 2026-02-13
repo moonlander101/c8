@@ -15,6 +15,7 @@ var upgrader = websocket.Upgrader{
 }
 
 type ConState struct {
+	Authenticated bool
 	ports.AuthenticatedCommand
 }
 
@@ -29,20 +30,13 @@ type ChatWSClient struct {
 }
 
 func (client *ChatWSClient) handler(w http.ResponseWriter, r *http.Request) {
-	var reqBody WebSocketConnectionRequest
-	err := json.NewDecoder(r.Body).Decode(&reqBody)
-	if err != nil {
-		http.Error(w, "Invalid request body", http.StatusBadRequest)
+	ticket := r.URL.Query().Get("ticket")
+	if ticket == "" {
+		http.Error(w, "No ticket provided", http.StatusUnauthorized)
 		return
 	}
 
-	principal, err := client.authService.Verify(r.Context(), normalizeAuthorizationToken(r.Header.Get("Authorization")))
-	if err != nil {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
-	}
-
-	err = client.authService.ClaimTicket(r.Context(), reqBody.Ticket, normalizeAuthorizationToken(r.Header.Get("Authorization")))
+	err := client.authService.ClaimTicket(r.Context(), ticket)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -61,8 +55,9 @@ func (client *ChatWSClient) handler(w http.ResponseWriter, r *http.Request) {
 	})
 
 	state := ConState{
-		ports.AuthenticatedCommand{
-			Principal: principal,
+		Authenticated:        false,
+		AuthenticatedCommand: ports.AuthenticatedCommand{
+			// Principal: principal,
 		},
 	}
 
@@ -112,7 +107,7 @@ func (client *ChatWSClient) handleWSLifecycle(ctx context.Context, conn *websock
 			}
 			serviceError := client.chatService.SendMessage(ctx, command)
 			if serviceError != nil {
-				res, err := json.Marshal(SuccessResponse{
+				res, err := json.Marshal(BasicResponse{
 					Message: serviceError.Error(),
 				})
 				if err != nil {
@@ -126,7 +121,7 @@ func (client *ChatWSClient) handleWSLifecycle(ctx context.Context, conn *websock
 				}
 				return
 			} else {
-				res, err := json.Marshal(SuccessResponse{
+				res, err := json.Marshal(BasicResponse{
 					Message: "Message sent successfully",
 				})
 				if err != nil {
@@ -155,6 +150,6 @@ func BuildWSClient(chatService ports.ChatService, authService ports.AuthProvider
 		authService: authService,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /", client.handler)
+	mux.HandleFunc("GET /", client.handler)
 	return mux
 }

@@ -2,6 +2,8 @@ package db
 
 import (
 	"c8/modules/auth/ports"
+	"errors"
+	"fmt"
 )
 
 type InMemoryDB struct {
@@ -36,6 +38,7 @@ func (db *InMemoryDB) CreateUser(user ports.User) ports.User {
 
 func (db *InMemoryDB) CreateTicket(ticket ports.Ticket) error {
 	db.tickets = append(db.tickets, ticket)
+	fmt.Println(db.tickets)
 	return nil
 }
 
@@ -45,17 +48,19 @@ func (db *InMemoryDB) GetTicketByID(ID string) (ports.Ticket, error) {
 			return t, nil
 		}
 	}
-	return ports.Ticket{}, nil
+	return ports.Ticket{}, errors.New("Ticket not found")
 }
 
 func (db *InMemoryDB) ClaimTicket(ID string) (ports.Ticket, error) {
+	fmt.Println("Claiming ticket with ID:", ID)
 	for i, t := range db.tickets {
 		if t.ID == ID {
 			db.tickets[i].Claimed = true
 			return db.tickets[i], nil
 		}
 	}
-	return ports.Ticket{}, nil
+	fmt.Println("TIcklet not found")
+	return ports.Ticket{}, errors.New("Ticket not found")
 }
 
 func NewDB() ports.AuthRepository {

@@ -65,7 +65,7 @@ func (cr ChatRouteBuilder) RevokeChannelPermission(w http.ResponseWriter, r *htt
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	res, err := json.Marshal(SuccessResponse{
+	res, err := json.Marshal(BasicResponse{
 		Message: "Permission revoked successfully",
 	})
 	w.Write(res)
@@ -194,7 +194,7 @@ func (cr ChatRouteBuilder) SendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	res, err := json.Marshal(SuccessResponse{
+	res, err := json.Marshal(BasicResponse{
 		Message: "Message sent successfully",
 	})
 	w.Write(res)

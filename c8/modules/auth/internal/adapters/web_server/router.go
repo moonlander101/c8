@@ -162,18 +162,8 @@ func (ar AuthRouteBuilder) ClaimTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := ar.authService.Verify(r.Context(), ports.VerifyRequest{
-		EncryptedToken: authToken,
-	})
-	if err != nil {
-		println(err.Error())
-		http.Error(w, "Invalid or expired token", http.StatusUnauthorized)
-		return
-	}
-
 	err = ar.authService.ClaimTicket(r.Context(), ports.ClaimTicketCommand{
-		SignedTicket:   body.Ticket,
-		EncryptedToken: token.EncryptedToken,
+		SignedTicket: body.Ticket,
 	})
 	if err != nil {
 		println(err.Error())

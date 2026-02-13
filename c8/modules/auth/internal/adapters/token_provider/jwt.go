@@ -121,7 +121,7 @@ func (p *JWTProvider) GenerateTicket(ctx context.Context, claims ports.TicketCla
 	}}, nil
 }
 
-func (p *JWTProvider) VerifyTicket(ctx context.Context, tokenString string, ticketString string) (ports.Ticket, error) {
+func (p *JWTProvider) VerifyTicket(ctx context.Context, ticketString string) (ports.Ticket, error) {
 	ticket, err := jwt.ParseWithClaims(ticketString, &jwtTicketClaims{}, func(token *jwt.Token) (any, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, errors.New("unexpected signing method")

@@ -12,7 +12,7 @@ type SendMessageRequest struct {
 	Content    string `json:"content"`
 }
 
-type SuccessResponse struct {
+type BasicResponse struct {
 	Message string `json:"message"`
 }
 

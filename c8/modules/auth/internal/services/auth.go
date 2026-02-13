@@ -113,18 +113,9 @@ func (as authService) GenerateTicket(ctx context.Context, req ports.GenerateToke
 }
 
 func (as authService) ClaimTicket(ctx context.Context, req ports.ClaimTicketCommand) error {
-	claims, err := as.tokenProvider.Verify(ctx, req.EncryptedToken)
+	verifiedTicket, err := as.tokenProvider.VerifyTicket(ctx, req.SignedTicket)
 	if err != nil {
 		return err
-	}
-
-	verifiedTicket, err := as.tokenProvider.VerifyTicket(ctx, req.SignedTicket, req.EncryptedToken)
-	if err != nil {
-		return err
-	}
-
-	if claims.UserID != verifiedTicket.Claims.UserID {
-		return errors.New("Ticket does not belong to the user")
 	}
 
 	ticket, err := as.repo.GetTicketByID(verifiedTicket.ID)
