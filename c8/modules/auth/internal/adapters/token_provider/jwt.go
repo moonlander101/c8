@@ -14,7 +14,8 @@ import (
 type JWTProvider struct {
 	secretKey string
 	issuer    string
-	ttl       time.Duration
+	tokenTTL  time.Duration
+	ticketTTL time.Duration
 }
 
 type jwtClaims struct {
@@ -29,11 +30,12 @@ type jwtTicketClaims struct {
 	jwt.RegisteredClaims
 }
 
-func NewJWTProvider(secretKey, issuer string, ttl time.Duration) *JWTProvider {
+func NewJWTProvider(secretKey, issuer string, tokenTTL time.Duration, ticketTTL time.Duration) *JWTProvider {
 	return &JWTProvider{
 		secretKey: secretKey,
 		issuer:    issuer,
-		ttl:       ttl,
+		tokenTTL:  tokenTTL,
+		ticketTTL: ticketTTL,
 	}
 }
 
@@ -43,7 +45,7 @@ func (p *JWTProvider) Generate(ctx context.Context, claims ports.TokenClaims) (p
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    p.issuer,
 			Subject:   claims.UserID,
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(p.ttl)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(p.tokenTTL)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			NotBefore: jwt.NewNumericDate(time.Now()),
 		},
@@ -98,7 +100,7 @@ func (p *JWTProvider) GenerateTicket(ctx context.Context, claims ports.TicketCla
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    p.issuer,
 			Subject:   ticketId,
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(p.ttl)),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(p.ticketTTL)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			NotBefore: jwt.NewNumericDate(time.Now()),
 		},

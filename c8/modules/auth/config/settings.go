@@ -10,7 +10,8 @@ import (
 
 type Settings struct {
 	JWTSecret               string
-	JWTDuration             time.Duration
+	TokenTTL                time.Duration
+	TicketTTL               time.Duration
 	PasswordHashMemory      uint32
 	PasswordHashTime        uint32
 	PasswordHashParallelism uint8
@@ -23,16 +24,33 @@ func LoadFromEnv() Settings {
 	if err != nil {
 		panic(err)
 	}
-
-	duration := os.Getenv("JWT_DURATION")
-	numDuration, err := strconv.Atoi(duration)
+	tokenDuration := os.Getenv("TOKEN_TTL_MINUTES")
+	if tokenDuration == "" {
+		panic("TOKEN_TTL_MINUTES is not set")
+	}
+	numDuration, err := strconv.Atoi(tokenDuration)
 	if err != nil {
 		panic(err)
 	}
 
+	ticketDuration := os.Getenv("TICKET_TTL_MINUTES")
+	if ticketDuration == "" {
+		panic("TICKET_TTL_MINUTES is not set")
+	}
+	numTicketDuration, err := strconv.Atoi(ticketDuration)
+	if err != nil {
+		panic(err)
+	}
+
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		panic("JWT_SECRET is not set")
+	}
+
 	return Settings{
-		JWTSecret:               os.Getenv("JWT_SECRET"),
-		JWTDuration:             time.Duration(numDuration) * time.Minute,
+		JWTSecret:               jwtSecret,
+		TokenTTL:                time.Duration(numDuration) * time.Minute,
+		TicketTTL:               time.Duration(numTicketDuration) * time.Minute,
 		PasswordHashMemory:      64 * 1024,
 		PasswordHashTime:        2,
 		PasswordHashParallelism: 2,
