@@ -43,7 +43,9 @@ func (db *InMemoryDB) CreateTicket(ticket ports.Ticket) error {
 }
 
 func (db *InMemoryDB) GetTicketByID(ID string) (ports.Ticket, error) {
+	fmt.Println("Getting ticket with ID:", ID, "from tickets:", db.tickets)
 	for _, t := range db.tickets {
+		fmt.Println("Checking ticket with ID:", t.ID)
 		if t.ID == ID {
 			return t, nil
 		}
@@ -54,6 +56,7 @@ func (db *InMemoryDB) GetTicketByID(ID string) (ports.Ticket, error) {
 func (db *InMemoryDB) ClaimTicket(ID string) (ports.Ticket, error) {
 	fmt.Println("Claiming ticket with ID:", ID)
 	for i, t := range db.tickets {
+
 		if t.ID == ID {
 			db.tickets[i].Claimed = true
 			return db.tickets[i], nil

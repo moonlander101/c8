@@ -1,7 +1,7 @@
 package chat
 
 import (
-	"c8/modules/auth"
+	authPorts "c8/modules/auth/ports"
 	"c8/modules/chat/internal/adapters"
 	"c8/modules/chat/internal/adapters/db/memory"
 	"c8/modules/chat/internal/adapters/web_server"
@@ -16,11 +16,10 @@ type Module struct {
 	PermissionService ports.PermissionService
 }
 
-func BuildModule() Module {
+func BuildModule(authClient authPorts.AuthService) Module {
 	db := memory.NewInMemoryDB()
 	chatPermissions := services.NewPermissionService(db)
 	chatService := services.NewChatService(db, chatPermissions)
-	authClient := auth.BuildModule()
 	authProvider := adapters.NewAuthProvider(authClient)
 	return Module{
 		ChatService:       chatService,
@@ -38,8 +37,7 @@ func BuildRouter(chatService ports.ChatService, authService ports.AuthProvider, 
 	return mux
 }
 
-func BuildWSClient(chatService ports.ChatService) http.Handler {
-	authClient := auth.BuildModule()
+func BuildWSClient(chatService ports.ChatService, authClient authPorts.AuthService) http.Handler {
 	authProvider := adapters.NewAuthProvider(authClient)
 	return web_server.BuildWSClient(chatService, authProvider)
 }
