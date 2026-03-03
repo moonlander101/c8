@@ -12,12 +12,8 @@ type PermissionService struct {
 	auth ports.AuthProvider
 }
 
-func (service *PermissionService) GrantChannelPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
-	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
-	if err != nil {
-		return err
-	}
-	canGrant, err := service.CanManageCatagory(ctx, principle.ID, req.ObjectID)
+func (service PermissionService) GrantChannelPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
+	canGrant, err := service.CanManageCatagory(ctx, req.Principal.ID, req.ObjectID)
 	if err != nil {
 		return err
 	}
@@ -32,12 +28,8 @@ func (service *PermissionService) GrantChannelPermission(ctx context.Context, re
 	return service.repo.GrantChannelPermission(ctx, permission)
 }
 
-func (service *PermissionService) GrantCategoryPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
-	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
-	if err != nil {
-		return err
-	}
-	canGrant, err := service.CanManageCatagory(ctx, principle.ID, req.ObjectID)
+func (service PermissionService) GrantCategoryPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
+	canGrant, err := service.CanManageCatagory(ctx, req.Principal.ID, req.ObjectID)
 	if err != nil {
 		return err
 	}
@@ -52,12 +44,8 @@ func (service *PermissionService) GrantCategoryPermission(ctx context.Context, r
 	return service.repo.GrantCategoryPermission(ctx, permission)
 }
 
-func (service *PermissionService) RevokeChannelPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
-	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
-	if err != nil {
-		return err
-	}
-	canManage, err := service.CanManageCatagory(ctx, principle.ID, req.ObjectID)
+func (service PermissionService) RevokeChannelPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
+	canManage, err := service.CanManageCatagory(ctx, req.Principal.ID, req.ObjectID)
 	if err != nil {
 		return err
 	}
@@ -72,12 +60,8 @@ func (service *PermissionService) RevokeChannelPermission(ctx context.Context, r
 	return service.repo.RevokeChannelPermission(ctx, permission)
 }
 
-func (service *PermissionService) RevokeCategoryPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
-	principle, err := service.auth.Verify(ctx, req.AuthenticatedCommand.Token)
-	if err != nil {
-		return err
-	}
-	canManage, err := service.CanManageCatagory(ctx, principle.ID, req.ObjectID)
+func (service PermissionService) RevokeCategoryPermission(ctx context.Context, req ports.GrantRevokePermissionCommand) error {
+	canManage, err := service.CanManageCatagory(ctx, req.Principal.ID, req.ObjectID)
 	if err != nil {
 		return err
 	}

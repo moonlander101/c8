@@ -21,3 +21,21 @@ type TokenResponse struct {
 type SuccessResponse struct {
 	Message string `json:"message"`
 }
+
+type ClaimTicketRequest struct {
+	Ticket string `json:"ticket"`
+}
+
+type TicketRequest struct {
+	ID           string `json:"id"`
+	SignedTicket string `json:"signed_ticket"`
+	UserID       string `json:"user_id"`
+	Claimed      bool   `json:"claimed"`
+}
+
+type TicketResponse struct {
+	ID           string `json:"id"`
+	SignedTicket string `json:"signed_ticket"`
+	UserID       string `json:"user_id"`
+	Claimed      bool   `json:"claimed"`
+}

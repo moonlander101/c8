@@ -11,7 +11,7 @@ type AuthProvider struct {
 }
 
 func (ap AuthProvider) Verify(ctx context.Context, token string) (chatPorts.Principal, error) {
-	res, err := ap.client.Verify(ctx, authPorts.VerifyRequest{Token: token})
+	res, err := ap.client.Verify(ctx, authPorts.VerifyRequest{EncryptedToken: token})
 	if err != nil {
 		return chatPorts.Principal{}, err
 	}
@@ -19,6 +19,17 @@ func (ap AuthProvider) Verify(ctx context.Context, token string) (chatPorts.Prin
 	return chatPorts.Principal{
 		ID: res.UserID,
 	}, nil
+}
+
+func (ap AuthProvider) ClaimTicket(ctx context.Context, ticket string) error {
+	err := ap.client.ClaimTicket(ctx, authPorts.ClaimTicketCommand{
+		SignedTicket: ticket,
+	})
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 func NewAuthProvider(client authPorts.AuthService) chatPorts.AuthProvider {

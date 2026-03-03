@@ -1,0 +1,37 @@
+package domain
+
+import "time"
+
+type Catagory struct {
+	ID        string
+	Name      string
+	CreatedAt time.Time
+	ServerID  string
+}
+
+const (
+	ChannelTypeText  = "text"
+	ChannelTypeVoice = "voice"
+)
+
+type Channel struct {
+	ID         string
+	CatagoryID string
+	Name       string
+	Type       string
+	CreatedAt  time.Time
+}
+
+const (
+	MessageTypeText  = "text"
+	MessageTypeImage = "image"
+)
+
+type Message struct {
+	ID        string
+	CreatedAt time.Time
+	UserID    string
+	TypeOf    string
+	Content   string
+	ChannelID string
+}

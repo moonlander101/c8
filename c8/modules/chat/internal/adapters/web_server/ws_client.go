@@ -15,10 +15,33 @@ var upgrader = websocket.Upgrader{
 }
 
 type ConState struct {
+	Authenticated bool
 	ports.AuthenticatedCommand
 }
 
+type message struct {
+	Event   string `json:"event"`
+	Content any    `json:"content"`
+}
+
+type ChatWSClient struct {
+	chatService ports.ChatService
+	authService ports.AuthProvider
+}
+
 func (client *ChatWSClient) handler(w http.ResponseWriter, r *http.Request) {
+	ticket := r.URL.Query().Get("ticket")
+	if ticket == "" {
+		http.Error(w, "No ticket provided", http.StatusUnauthorized)
+		return
+	}
+
+	err := client.authService.ClaimTicket(r.Context(), ticket)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	conn, err := upgrader.Upgrade(w, r, w.Header())
 	if err != nil {
 		println(err.Error())
@@ -32,21 +55,13 @@ func (client *ChatWSClient) handler(w http.ResponseWriter, r *http.Request) {
 	})
 
 	state := ConState{
-		ports.AuthenticatedCommand{
-			Token: normalizeAuthorizationToken(r.Header.Get("Authorization")),
+		Authenticated:        false,
+		AuthenticatedCommand: ports.AuthenticatedCommand{
+			// Principal: principal,
 		},
 	}
 
 	client.handleWSLifecycle(connCtx, conn, state)
-}
-
-type message struct {
-	Event   string `json:"event"`
-	Content any    `json:"content"`
-}
-
-type ChatWSClient struct {
-	chatService ports.ChatService
 }
 
 func (client *ChatWSClient) handleWSLifecycle(ctx context.Context, conn *websocket.Conn, state ConState) {
@@ -92,7 +107,7 @@ func (client *ChatWSClient) handleWSLifecycle(ctx context.Context, conn *websock
 			}
 			serviceError := client.chatService.SendMessage(ctx, command)
 			if serviceError != nil {
-				res, err := json.Marshal(SuccessResponse{
+				res, err := json.Marshal(BasicResponse{
 					Message: serviceError.Error(),
 				})
 				if err != nil {
@@ -106,7 +121,7 @@ func (client *ChatWSClient) handleWSLifecycle(ctx context.Context, conn *websock
 				}
 				return
 			} else {
-				res, err := json.Marshal(SuccessResponse{
+				res, err := json.Marshal(BasicResponse{
 					Message: "Message sent successfully",
 				})
 				if err != nil {
@@ -129,11 +144,12 @@ func (client *ChatWSClient) handleWSLifecycle(ctx context.Context, conn *websock
 	conn.Close()
 }
 
-func BuildWSClient(chatService ports.ChatService) http.Handler {
+func BuildWSClient(chatService ports.ChatService, authService ports.AuthProvider) http.Handler {
 	client := ChatWSClient{
 		chatService: chatService,
+		authService: authService,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", client.handler)
+	mux.HandleFunc("GET /", client.handler)
 	return mux
 }

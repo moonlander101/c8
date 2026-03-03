@@ -6,6 +6,7 @@ import (
 	"c8/modules/auth/ports"
 	"context"
 	"errors"
+	"fmt"
 )
 
 type authService struct {
@@ -16,17 +17,12 @@ type authService struct {
 }
 
 func (as authService) Verify(ctx context.Context, req ports.VerifyRequest) (ports.Token, error) {
-	verifiedToken, err := as.tokenProvider.Verify(ctx, req.Token)
+	token, err := as.tokenProvider.Verify(ctx, req.EncryptedToken)
 	if err != nil {
 		return ports.Token{}, err
 	}
 
-	return ports.Token{
-		Token: domain.Token{
-			EncryptedToken: req.Token,
-			TokenClaims:    domain.TokenClaims{UserID: verifiedToken.UserID},
-		},
-	}, nil
+	return token, nil
 }
 
 func (as authService) Login(ctx context.Context, req ports.LoginRequest) (ports.Token, error) {
@@ -97,6 +93,50 @@ func (as authService) Register(ctx context.Context, req ports.RegisterRequest) (
 	}
 
 	return token, nil
+}
+
+func (as authService) GenerateTicket(ctx context.Context, req ports.GenerateTokenCommand) (ports.Ticket, error) {
+	ticket, err := as.tokenProvider.GenerateTicket(ctx, ports.TicketClaims{
+		TicketClaims: domain.TicketClaims{
+			UserID: req.AuthenticatedCommand.Token.UserID,
+		},
+	})
+	if err != nil {
+		return ports.Ticket{}, err
+	}
+
+	err = as.repo.CreateTicket(ticket)
+	if err != nil {
+		return ports.Ticket{}, err
+	}
+
+	return ticket, nil
+}
+
+func (as authService) ClaimTicket(ctx context.Context, req ports.ClaimTicketCommand) error {
+	verifiedTicket, err := as.tokenProvider.VerifyTicket(ctx, req.SignedTicket)
+	fmt.Println("Verified Ticket : ", verifiedTicket)
+	if err != nil {
+		return err
+	}
+
+	ticket, err := as.repo.GetTicketByID(verifiedTicket.ID)
+	fmt.Println("Ticket : ", ticket, "Error : ", err)
+	if err != nil {
+		return err
+	}
+
+	if ticket.Claimed {
+		return errors.New("Ticket has already been claimed")
+	}
+
+	updatedTicket, err := as.repo.ClaimTicket(verifiedTicket.ID)
+	fmt.Println("Updated Ticket : ", updatedTicket)
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 func NewAuthService(repo ports.AuthRepository, tokenProvider ports.TokenProvider, passwordProvider ports.PasswordProvider) ports.AuthService {

@@ -1,7 +1,7 @@
 package chat
 
 import (
-	"c8/modules/auth"
+	authPorts "c8/modules/auth/ports"
 	"c8/modules/chat/internal/adapters"
 	"c8/modules/chat/internal/adapters/db/memory"
 	"c8/modules/chat/internal/adapters/web_server"
@@ -10,24 +10,34 @@ import (
 	"net/http"
 )
 
-func BuildModule() ports.ChatService {
-	db := memory.NewInMemoryDB()
-	authClient := auth.BuildModule()
-	authProvider := adapters.NewAuthProvider(authClient)
-	chatPermissions := services.NewPermissionService(db)
-	chatService := services.NewChatService(db, authProvider, chatPermissions)
-	return chatService
+type Module struct {
+	ChatService       ports.ChatService
+	AuthService       ports.AuthProvider
+	PermissionService ports.PermissionService
 }
 
-func BuildRouter(chatService ports.ChatService) http.Handler {
+func BuildModule(authClient authPorts.AuthService) Module {
+	db := memory.NewInMemoryDB()
+	chatPermissions := services.NewPermissionService(db)
+	chatService := services.NewChatService(db, chatPermissions)
+	authProvider := adapters.NewAuthProvider(authClient)
+	return Module{
+		ChatService:       chatService,
+		AuthService:       authProvider,
+		PermissionService: chatPermissions,
+	}
+}
+
+func BuildRouter(chatService ports.ChatService, authService ports.AuthProvider, permissionService ports.PermissionService) http.Handler {
 	mux := http.NewServeMux()
 
-	chatRouteBuilder := web_server.NewRouteBuilder(chatService)
+	chatRouteBuilder := web_server.NewRouteBuilder(chatService, authService, permissionService)
 
 	mux.Handle("/", chatRouteBuilder.Build())
 	return mux
 }
 
-func BuildWSClient(chatService ports.ChatService) http.Handler {
-	return web_server.BuildWSClient(chatService)
+func BuildWSClient(chatService ports.ChatService, authClient authPorts.AuthService) http.Handler {
+	authProvider := adapters.NewAuthProvider(authClient)
+	return web_server.BuildWSClient(chatService, authProvider)
 }

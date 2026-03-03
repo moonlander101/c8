@@ -12,7 +12,7 @@ type SendMessageRequest struct {
 	Content    string `json:"content"`
 }
 
-type SuccessResponse struct {
+type BasicResponse struct {
 	Message string `json:"message"`
 }
 
@@ -26,4 +26,8 @@ type GrantRevokeCategoryPermissionRequest struct {
 	UserID       string `json:"user_id"`
 	CategoryID   string `json:"category_id"`
 	PermissionID string `json:"permission_id"`
+}
+
+type WebSocketConnectionRequest struct {
+	Ticket string `json:"ticket"`
 }

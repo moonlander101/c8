@@ -2,7 +2,6 @@ package auth
 
 import (
 	"net/http"
-	"time"
 
 	"c8/modules/auth/config"
 	"c8/modules/auth/internal/adapters/db"
@@ -19,7 +18,8 @@ func BuildModule() ports.AuthService {
 	tokenProvider := token_provider.NewJWTProvider(
 		settings.JWTSecret,
 		"c8-auth",
-		time.Duration(settings.JWTDuration)*time.Minute,
+		settings.TokenTTL,
+		settings.TicketTTL,
 	)
 
 	passwordProvider := password.NewPasswordProvider(
