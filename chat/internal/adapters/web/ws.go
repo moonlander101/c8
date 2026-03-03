@@ -60,7 +60,37 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				break
 			}
 		} else if msg.Event == "message" {
-
+			log.Println("Received message:", msg.Content)
+			contentBytes, err := json.Marshal(msg.Content)
+			if err != nil {
+				errMsg = "invalid message format"
+				break
+			}
+			var sendMessageCmd ports.CreateMessageCommand
+			err = json.Unmarshal(contentBytes, &sendMessageCmd)
+			if err != nil {
+				errMsg = "invalid message format"
+				break
+			}
+			createdMessage, err := c.service.CreateMessage(r.Context(), sendMessageCmd)
+			if err != nil {
+				log.Fatal("Could not create message: ", err)
+				errMsg = err.Error()
+				break
+			}
+			res, err := json.Marshal(message{
+				Event:   "message",
+				Content: createdMessage,
+			})
+			if err != nil {
+				errMsg = err.Error()
+				break
+			}
+			_, err = w.Write(res)
+			if err != nil {
+				errMsg = err.Error()
+				break
+			}
 		}
 		if err = w.Close(); err != nil {
 			errMsg = err.Error()
@@ -71,8 +101,6 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 	conn.Close()
 }
 
-func NewWSClient(handler http.Handler) http.Handler {
-	mux := http.NewServeMux()
-	mux.Handle("/ws", handler)
-	return mux
+func NewWSClient(service ports.ChatServicePort) *ChatWSClient {
+	return &ChatWSClient{service: service}
 }

@@ -1,0 +1,91 @@
+package mongo
+
+import (
+	"time"
+
+	"github.com/moonlander101/c8-chat/internal/domain"
+)
+
+type CategoryDTO struct {
+	ID        string    `bson:"_id"`
+	Name      string    `bson:"name"`
+	CreatedAt time.Time `bson:"created_at"`
+	ServerID  string    `bson:"server_id"`
+}
+
+func (c *CategoryDTO) ToDomain() *domain.Catagory {
+	return &domain.Catagory{
+		ID:        c.ID,
+		Name:      c.Name,
+		CreatedAt: c.CreatedAt,
+		ServerID:  c.ServerID,
+	}
+}
+
+func CategoryFromDomain(c *domain.Catagory) *CategoryDTO {
+	return &CategoryDTO{
+		ID:        c.ID,
+		Name:      c.Name,
+		CreatedAt: c.CreatedAt,
+		ServerID:  c.ServerID,
+	}
+}
+
+type ChannelDTO struct {
+	ID         string    `bson:"_id"`
+	CategoryID string    `bson:"category_id"`
+	Name       string    `bson:"name"`
+	Type       string    `bson:"type"`
+	CreatedAt  time.Time `bson:"created_at"`
+}
+
+func (c *ChannelDTO) ToDomain() *domain.Channel {
+	return &domain.Channel{
+		ID:         c.ID,
+		CatagoryID: c.CategoryID,
+		Name:       c.Name,
+		Type:       c.Type,
+		CreatedAt:  c.CreatedAt,
+	}
+}
+
+func ChannelFromDomain(c *domain.Channel) *ChannelDTO {
+	return &ChannelDTO{
+		ID:         c.ID,
+		CategoryID: c.CatagoryID,
+		Name:       c.Name,
+		Type:       c.Type,
+		CreatedAt:  c.CreatedAt,
+	}
+}
+
+type MessageDTO struct {
+	ID        string    `bson:"_id"`
+	CreatedAt time.Time `bson:"created_at"`
+	UserID    string    `bson:"user_id"`
+	TypeOf    string    `bson:"type_of"`
+	Content   string    `bson:"content"`
+	ChannelID string    `bson:"channel_id"`
+}
+
+func (m *MessageDTO) ToDomain() *domain.Message {
+	return &domain.Message{
+		ID:        m.ID,
+		CreatedAt: m.CreatedAt,
+		UserID:    m.UserID,
+		TypeOf:    m.TypeOf,
+		Content:   m.Content,
+		ChannelID: m.ChannelID,
+	}
+}
+
+func MessageFromDomain(m *domain.Message) *MessageDTO {
+	return &MessageDTO{
+		ID:        m.ID,
+		CreatedAt: m.CreatedAt,
+		UserID:    m.UserID,
+		TypeOf:    m.TypeOf,
+		Content:   m.Content,
+		ChannelID: m.ChannelID,
+	}
+}
