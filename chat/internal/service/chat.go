@@ -1,0 +1,39 @@
+package service
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/moonlander101/c8-chat/internal/domain"
+	"github.com/moonlander101/c8-chat/internal/ports"
+)
+
+type ChatService struct {
+	repo ports.ChatRepositoryPort
+}
+
+func NewChatService(repo ports.ChatRepositoryPort) *ChatService {
+	return &ChatService{repo: repo}
+}
+
+func (s *ChatService) ListCatagories(ctx context.Context, req ports.ListCatagoriesQuery) ([]domain.Catagory, error) {
+	return s.repo.GetAllCatagoriesByServerID(req.ServerID)
+}
+
+func (s *ChatService) ListCatagoryChannels(ctx context.Context, req ports.ListCatagoryChannelsQuery) ([]domain.Channel, error) {
+	return s.repo.GetAllChannelsByCatagoryID(req.ServerID, req.CatagoryID)
+}
+
+func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessageCommand) (domain.Message, error) {
+	newMessage := domain.Message{
+		ID:        uuid.New().String(),
+		CreatedAt: time.Now(),
+		UserID:    req.UserID,
+		TypeOf:    req.TypeOf,
+		Content:   req.Content,
+		ChannelID: req.ChannelID,
+	}
+
+	return s.repo.CreateMessage(newMessage)
+}
