@@ -60,7 +60,6 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				break
 			}
 		} else if msg.Event == "message" {
-			log.Println("Received message:", msg.Content)
 			contentBytes, err := json.Marshal(msg.Content)
 			if err != nil {
 				errMsg = "invalid message format"

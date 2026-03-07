@@ -27,14 +27,18 @@ func main() {
 	}
 
 	repo := mongo.NewRepository(client)
+	ticketRepo := mongo.NewTicketRepository(client)
 	hasher := adapters.NewPasswordHasher(adapters.DefaultParams)
 	authTokenProvider := tokens.NewJWTProvider("Super Secret Stuff")
 	authService := service.NewAuthService(repo, authTokenProvider, hasher)
-	httpHandler := web.NewHTTPHandler(authService)
+	ticketService := service.NewTicketService(ticketRepo, authTokenProvider)
+	httpHandler := web.NewHTTPHandler(authService, ticketService)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/register", httpHandler.Register)
 	mux.HandleFunc("/login", httpHandler.Login)
+	mux.HandleFunc("/tickets/issue", httpHandler.IssueTicket)
+	mux.HandleFunc("/tickets/claim", httpHandler.ClaimTicket)
 
 	err = http.ListenAndServe(":8081", mux)
 	if err != nil {

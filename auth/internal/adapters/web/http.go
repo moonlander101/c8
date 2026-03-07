@@ -3,17 +3,20 @@ package web
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/moonlander101/c8-auth/internal/ports"
 )
 
 type HTTPHandler struct {
-	service ports.AuthService
+	service       ports.AuthService
+	ticketService ports.TicketService
 }
 
-func NewHTTPHandler(service ports.AuthService) *HTTPHandler {
+func NewHTTPHandler(service ports.AuthService, ticketService ports.TicketService) *HTTPHandler {
 	return &HTTPHandler{
-		service: service,
+		service:       service,
+		ticketService: ticketService,
 	}
 }
 
@@ -50,4 +53,57 @@ func (h *HTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	w.Header().Set("ContentType", "application/json")
 	json.NewEncoder(w).Encode(result)
+}
+
+func (h *HTTPHandler) IssueTicket(w http.ResponseWriter, r *http.Request) {
+	authHeader := r.Header.Get("Authorization")
+	if authHeader == "" {
+		http.Error(w, "missing authorization header", http.StatusUnauthorized)
+		return
+	}
+
+	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
+	if tokenString == authHeader {
+		http.Error(w, "invalid authorization header format", http.StatusUnauthorized)
+		return
+	}
+
+	ticket, err := h.ticketService.IssueTicket(r.Context(), tokenString)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(map[string]string{"ticket": ticket.ID})
+}
+
+func (h *HTTPHandler) ClaimTicket(w http.ResponseWriter, r *http.Request) {
+	var req ports.ClaimTicketCommand
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	ticket, err := h.ticketService.ClaimTicket(r.Context(), req)
+	if err != nil {
+		if err.Error() == "ticket not found" {
+			http.Error(w, err.Error(), http.StatusNotFound)
+		} else if err.Error() == "ticket expired" {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		} else if err.Error() == "ticket already claimed" {
+			http.Error(w, err.Error(), http.StatusConflict)
+		} else if err.Error() == "invalid token" {
+			http.Error(w, err.Error(), http.StatusUnauthorized)
+		} else if err.Error() == "ticket does not belong to user" {
+			http.Error(w, err.Error(), http.StatusForbidden)
+		} else {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(ticket)
 }
