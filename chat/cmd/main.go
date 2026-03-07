@@ -3,7 +3,9 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
 
+	"github.com/moonlander101/c8-chat/internal/adapters"
 	"github.com/moonlander101/c8-chat/internal/adapters/db/mongo"
 	"github.com/moonlander101/c8-chat/internal/adapters/web"
 	"github.com/moonlander101/c8-chat/internal/service"
@@ -26,7 +28,7 @@ func main() {
 
 	repo := mongo.NewRepository(client)
 	service := service.NewChatService(repo)
-	wsClient := web.NewWSClient(service)
+	wsClient := web.NewWSClient(service, adapters.NewAuthClient(os.Getenv("AUTH_URL")))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws/", wsClient.HandleWSConnection)

@@ -20,10 +20,31 @@ type message struct {
 }
 
 type ChatWSClient struct {
-	service ports.ChatServicePort
+	service      ports.ChatServicePort
+	authProvider ports.AuthProvider
+}
+
+func NewWSClient(service ports.ChatServicePort, authProvider ports.AuthProvider) *ChatWSClient {
+	return &ChatWSClient{service: service, authProvider: authProvider}
 }
 
 func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request) {
+	ticket := r.URL.Query().Get("ticket")
+	if ticket == "" {
+		log.Println("ticket is required")
+		http.Error(w, "ticket is required", http.StatusBadRequest)
+		return
+	}
+
+	authDetails, err := c.authProvider.ClaimTicket(ports.ClaimTicketCommand{Ticket: ticket})
+	if err != nil {
+		log.Println("Error claiming ticket: ", err)
+		http.Error(w, "invalid ticket", http.StatusUnauthorized)
+		return
+	}
+
+	log.Println("Auth details:", authDetails)
+
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Println(err)
@@ -98,8 +119,4 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 	}
 	println(errMsg)
 	conn.Close()
-}
-
-func NewWSClient(service ports.ChatServicePort) *ChatWSClient {
-	return &ChatWSClient{service: service}
 }

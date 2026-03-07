@@ -35,3 +35,14 @@ type Message struct {
 	Content   string
 	ChannelID string
 }
+
+type User struct {
+	ID       string
+	Username string
+	RoleID   string
+}
+
+type Role struct {
+	ID   string
+	Name string
+}

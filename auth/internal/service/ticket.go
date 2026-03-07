@@ -72,15 +72,6 @@ func (s *TicketService) ClaimTicket(ctx context.Context, cmd ports.ClaimTicketCo
 		return nil, errors.New("ticket already claimed")
 	}
 
-	authToken, err := s.jwtProvider.ValidateToken(cmd.Token)
-	if err != nil {
-		return nil, errors.New("invalid token")
-	}
-
-	if ticket.IssuedBy != authToken.Subject {
-		return nil, errors.New("ticket does not belong to user")
-	}
-
 	ticket.Claimed = true
 	err = s.repo.Update(ctx, ticket)
 	if err != nil {

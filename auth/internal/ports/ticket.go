@@ -14,7 +14,6 @@ type TicketRepository interface {
 
 type ClaimTicketCommand struct {
 	Ticket string `json:"ticket"`
-	Token  string `json:"token"`
 }
 
 type TicketService interface {
