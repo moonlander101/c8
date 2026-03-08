@@ -1,4 +1,3 @@
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Hero } from "@/components/hero";
 
 export default function Home() {
@@ -8,7 +7,6 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex items-center justify-between h-16">
             <h1 className="text-xl font-bold text-primary">C8</h1>
-            <ThemeToggle />
           </div>
         </div>
       </nav>

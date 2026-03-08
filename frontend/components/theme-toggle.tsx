@@ -16,7 +16,7 @@ export function ThemeToggle() {
   if (!mounted) {
     return (
       <button
-        className="h-10 w-10 rounded-md border border-input bg-background hover:bg-accent flex items-center justify-center"
+        className="h-10 w-10 rounded-md border border-input bg-background hover:bg-accent flex items-center justify-center absolute z-50 bottom-1 right-1"
         aria-label="Toggle theme"
       >
         <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all" />
@@ -28,7 +28,7 @@ export function ThemeToggle() {
     <button
       onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
       className={cn(
-        "h-10 w-10 rounded-md border border-input bg-background hover:bg-accent transition-colors relative",
+        "h-10 w-10 rounded-md border border-input bg-background hover:bg-accent transition-colors absolute z-50 bottom-1 right-1",
         "flex items-center justify-center",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       )}
