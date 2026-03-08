@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"slices"
 
 	"github.com/gorilla/websocket"
 	"github.com/moonlander101/c8-chat/internal/ports"
@@ -14,6 +15,11 @@ var upgrader = websocket.Upgrader{
 	WriteBufferSize: 1024,
 }
 
+type WSConnection struct {
+	conn       *websocket.Conn
+	channelIds []string
+}
+
 type message struct {
 	Event   string `json:"event"`
 	Content any    `json:"content"`
@@ -22,6 +28,7 @@ type message struct {
 type ChatWSClient struct {
 	service      ports.ChatServicePort
 	authProvider ports.AuthProvider
+	conns        []*WSConnection
 }
 
 func NewWSClient(service ports.ChatServicePort, authProvider ports.AuthProvider) *ChatWSClient {
@@ -50,6 +57,13 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 		log.Println(err)
 		return
 	}
+
+	wsConn := WSConnection{
+		conn:       conn,
+		channelIds: []string{},
+	}
+
+	c.conns = append(c.conns, &wsConn)
 
 	errMsg := ""
 	for {
@@ -86,21 +100,34 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				errMsg = "invalid message format"
 				break
 			}
-			var sendMessageCmd ports.CreateMessageCommand
-			err = json.Unmarshal(contentBytes, &sendMessageCmd)
+			var req CreateMessageRequest
+			err = json.Unmarshal(contentBytes, &req)
 			if err != nil {
 				errMsg = "invalid message format"
 				break
 			}
-			createdMessage, err := c.service.CreateMessage(r.Context(), sendMessageCmd)
+
+			if err := req.Validate(); err != nil {
+				errMsg = err.Error()
+				break
+			}
+
+			sendMessageCmd := req.ToCommand(authDetails.IssuedBy)
+			if !slices.Contains(wsConn.channelIds, req.ChannelID) {
+				wsConn.channelIds = append(wsConn.channelIds, req.ChannelID)
+			}
+
+			serviceResponse, err := c.service.CreateMessage(r.Context(), sendMessageCmd)
 			if err != nil {
 				log.Fatal("Could not create message: ", err)
 				errMsg = err.Error()
 				break
 			}
+			var responseDTO CreateMessageResponse
+			responseDTO.FromResponse(serviceResponse)
 			res, err := json.Marshal(message{
 				Event:   "message",
-				Content: createdMessage,
+				Content: responseDTO,
 			})
 			if err != nil {
 				errMsg = err.Error()

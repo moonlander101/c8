@@ -25,7 +25,9 @@ func (s *ChatService) ListCatagoryChannels(ctx context.Context, req ports.ListCa
 	return s.repo.GetAllChannelsByCatagoryID(ctx, req.ServerID, req.CatagoryID)
 }
 
-func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessageCommand) (domain.Message, error) {
+func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessageCommand) (ports.CreateMessageResponse, error) {
+	user, err := s.repo.GetChatUserByID(ctx, req.UserID)
+
 	newMessage := domain.Message{
 		ID:        uuid.New().String(),
 		CreatedAt: time.Now(),
@@ -35,5 +37,13 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 		ChannelID: req.ChannelID,
 	}
 
-	return s.repo.CreateMessage(ctx, newMessage)
+	message, err := s.repo.CreateMessage(ctx, newMessage)
+	if err != nil {
+		return ports.CreateMessageResponse{}, err
+	}
+
+	return ports.CreateMessageResponse{
+		Message: message,
+		User:    user,
+	}, nil
 }

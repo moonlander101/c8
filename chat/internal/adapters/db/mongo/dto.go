@@ -89,3 +89,25 @@ func MessageFromDomain(m *domain.Message) *MessageDTO {
 		ChannelID: m.ChannelID,
 	}
 }
+
+type UserDTO struct {
+	ID       string `bson:"_id"`
+	Username string `bson:"username"`
+	RoleID   string `bson:"role_id"`
+}
+
+func (u *UserDTO) ToDomain() *domain.User {
+	return &domain.User{
+		ID:       u.ID,
+		Username: u.Username,
+		RoleID:   u.RoleID,
+	}
+}
+
+func UserFromDomain(u *domain.User) *UserDTO {
+	return &UserDTO{
+		ID:       u.ID,
+		Username: u.Username,
+		RoleID:   u.RoleID,
+	}
+}

@@ -10,4 +10,5 @@ type ChatRepositoryPort interface {
 	GetAllCatagoriesByServerID(ctx context.Context, serverID string) ([]domain.Catagory, error)
 	GetAllChannelsByCatagoryID(ctx context.Context, serverID, catagoryID string) ([]domain.Channel, error)
 	CreateMessage(ctx context.Context, message domain.Message) (domain.Message, error)
+	GetChatUserByID(ctx context.Context, userID string) (domain.User, error)
 }

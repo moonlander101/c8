@@ -79,3 +79,18 @@ func (r *Repository) CreateMessage(ctx context.Context, message domain.Message) 
 	}
 	return message, nil
 }
+
+func (r *Repository) GetChatUserByID(ctx context.Context, userID string) (domain.User, error) {
+	collection := r.database.Collection("users")
+	filter := bson.D{
+		{Key: "_id", Value: userID},
+	}
+
+	var user UserDTO
+	err := collection.FindOne(ctx, filter).Decode(&user)
+	if err != nil {
+		return domain.User{}, err
+	}
+
+	return *user.ToDomain(), nil
+}

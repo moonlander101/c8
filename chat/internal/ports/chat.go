@@ -8,7 +8,6 @@ import (
 
 type AuthDetails struct {
 	UserID string
-	RoleID string
 }
 
 type ListCatagoriesQuery struct {
@@ -25,14 +24,18 @@ type ListCatagoryChannelsQuery struct {
 type CreateMessageCommand struct {
 	ServerID  string
 	ChannelID string
-	UserID    string
 	TypeOf    string
 	Content   string
 	AuthDetails
 }
 
+type CreateMessageResponse struct {
+	domain.Message
+	User domain.User
+}
+
 type ChatServicePort interface {
 	ListCatagories(ctx context.Context, req ListCatagoriesQuery) ([]domain.Catagory, error)
 	ListCatagoryChannels(ctx context.Context, req ListCatagoryChannelsQuery) ([]domain.Channel, error)
-	CreateMessage(ctx context.Context, req CreateMessageCommand) (domain.Message, error)
+	CreateMessage(ctx context.Context, req CreateMessageCommand) (CreateMessageResponse, error)
 }
