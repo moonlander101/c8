@@ -28,7 +28,7 @@ export function ThemeToggle() {
     <button
       onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
       className={cn(
-        "h-10 w-10 rounded-md border border-input bg-background hover:bg-accent transition-colors absolute z-50 bottom-1 right-1",
+        "h-10 w-10 rounded-md border border-input bg-background hover:bg-accent transition-colors absolute z-50 top-1 right-1",
         "flex items-center justify-center",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       )}

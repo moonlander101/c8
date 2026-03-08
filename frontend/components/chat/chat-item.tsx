@@ -16,7 +16,7 @@ export function ChatItem({ id, name, isActive = false, onClick }: ChatItemProps)
       <button
         onClick={onClick}
         className={cn(
-          "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm transition-all duration-200",
+          "flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-sm transition-all duration-200 cursor-pointer",
           "hover:bg-accent hover:text-accent-foreground",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           isActive && "bg-accent text-accent-foreground"
@@ -27,7 +27,7 @@ export function ChatItem({ id, name, isActive = false, onClick }: ChatItemProps)
             className={cn(
               "h-2 w-2 rounded-full border-2 transition-all duration-200",
               isActive
-                ? "border-primary bg-primary"
+                ? "border-muted-foreground bg-primary"
                 : "border-muted-foreground bg-background hover:border-foreground"
             )}
           />
