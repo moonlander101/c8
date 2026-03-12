@@ -10,11 +10,12 @@ import (
 )
 
 type ChatService struct {
-	repo ports.ChatRepositoryPort
+	repo      ports.ChatRepositoryPort
+	publisher ports.EventPublisher
 }
 
-func NewChatService(repo ports.ChatRepositoryPort) *ChatService {
-	return &ChatService{repo: repo}
+func NewChatService(repo ports.ChatRepositoryPort, publisher ports.EventPublisher) *ChatService {
+	return &ChatService{repo: repo, publisher: publisher}
 }
 
 func (s *ChatService) ListCatagories(ctx context.Context, req ports.ListCatagoriesQuery) ([]domain.Catagory, error) {
@@ -38,6 +39,11 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 	}
 
 	message, err := s.repo.CreateMessage(ctx, newMessage)
+	if err != nil {
+		return ports.CreateMessageResponse{}, err
+	}
+
+	err = s.publisher.PublishMessagePosted(ctx, ports.MessageCreatedEvent{Message: message, User: user})
 	if err != nil {
 		return ports.CreateMessageResponse{}, err
 	}

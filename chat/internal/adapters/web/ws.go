@@ -1,10 +1,12 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
 	"slices"
+	"sync"
 
 	"github.com/gorilla/websocket"
 	"github.com/moonlander101/c8-chat/internal/ports"
@@ -28,11 +30,54 @@ type message struct {
 type ChatWSClient struct {
 	service      ports.ChatServicePort
 	authProvider ports.AuthProvider
+	subscriber   ports.EventSubscriber
 	conns        []*WSConnection
+	mu           sync.Mutex
 }
 
-func NewWSClient(service ports.ChatServicePort, authProvider ports.AuthProvider) *ChatWSClient {
-	return &ChatWSClient{service: service, authProvider: authProvider}
+func NewWSClient(service ports.ChatServicePort, authProvider ports.AuthProvider, subscriber ports.EventSubscriber) *ChatWSClient {
+	client := &ChatWSClient{
+		service:      service,
+		authProvider: authProvider,
+		subscriber:   subscriber,
+	}
+
+	client.Start(context.Background())
+	return client
+}
+
+func (c *ChatWSClient) broadcastMessage(ctx context.Context, evt ports.MessageCreatedEvent) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	var responseDTO CreateMessageResponse
+	responseDTO.FromResponse(ports.CreateMessageResponse{
+		Message: evt.Message,
+		User:    evt.User,
+	})
+
+	for _, wsConn := range c.conns {
+		if slices.Contains(wsConn.channelIds, evt.Message.ChannelID) {
+			res, err := json.Marshal(message{
+				Event:   "message",
+				Content: responseDTO,
+			})
+			if err != nil {
+				continue
+			}
+
+			w := wsConn.conn
+			if err := w.WriteMessage(websocket.TextMessage, res); err != nil {
+				continue
+			}
+		}
+	}
+
+	return nil
+}
+
+func (c *ChatWSClient) Start(ctx context.Context) error {
+	return c.subscriber.SubscribeMessagePosted(c.broadcastMessage)
 }
 
 func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request) {
@@ -117,23 +162,22 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				wsConn.channelIds = append(wsConn.channelIds, req.ChannelID)
 			}
 
-			serviceResponse, err := c.service.CreateMessage(r.Context(), sendMessageCmd)
+			_, err = c.service.CreateMessage(r.Context(), sendMessageCmd)
 			if err != nil {
 				log.Fatal("Could not create message: ", err)
 				errMsg = err.Error()
 				break
 			}
-			var responseDTO CreateMessageResponse
-			responseDTO.FromResponse(serviceResponse)
-			res, err := json.Marshal(message{
-				Event:   "message",
-				Content: responseDTO,
+
+			ack, err := json.Marshal(message{
+				Event:   "message_ack",
+				Content: "Message received",
 			})
 			if err != nil {
 				errMsg = err.Error()
 				break
 			}
-			_, err = w.Write(res)
+			_, err = w.Write(ack)
 			if err != nil {
 				errMsg = err.Error()
 				break

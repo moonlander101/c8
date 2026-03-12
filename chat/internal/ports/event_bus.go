@@ -8,6 +8,7 @@ import (
 
 type MessageCreatedEvent struct {
 	domain.Message
+	User domain.User
 }
 
 type EventPublisher interface {
