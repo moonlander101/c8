@@ -1,0 +1,12 @@
+package ports
+
+import (
+	"context"
+
+	"github.com/moonlander101/c8-workspace/internal/domain"
+)
+
+type WorkspaceRepository interface {
+	Create(ctx context.Context, workspace *domain.Workspace) error
+	FindByID(ctx context.Context, id string) (*domain.Workspace, error)
+}
