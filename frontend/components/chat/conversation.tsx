@@ -1,10 +1,8 @@
 "use client"
 
-import * as React from "react"
-import { Send, User, Bot } from "lucide-react"
+import { Send, User, Bot, SendHorizonalIcon, ArrowUp, ArrowUpIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { useEffect, useRef, useState, KeyboardEvent } from "react"
 
 interface Message {
   id: string
@@ -21,26 +19,37 @@ interface ConversationProps {
 }
 
 export function Conversation({ chatId, initialMessages = [], className }: ConversationProps) {
-  const [messagesByChat, setMessagesByChat] = React.useState<Record<string, Message[]>>({
+  const [messagesByChat, setMessagesByChat] = useState<Record<string, Message[]>>({
     [chatId]: initialMessages,
   })
-  const [input, setInput] = React.useState("")
-  const scrollRef = React.useRef<HTMLDivElement>(null)
+  const [input, setInput] = useState("")
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const messages = messagesByChat[chatId] || []
 
-  React.useEffect(() => {
+  useEffect(() => {
     setMessagesByChat((prev) => ({
       ...prev,
       [chatId]: initialMessages,
     }))
   }, [chatId, initialMessages])
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
   }, [messages])
+
+  // Auto-resize textarea
+  useEffect(() => {
+    const textarea = textareaRef.current
+    if (textarea) {
+      textarea.style.height = 'auto'
+      const newHeight = Math.min(textarea.scrollHeight, 200)
+      textarea.style.height = `${newHeight}px`
+    }
+  }, [input])
 
   const handleSend = () => {
     if (!input.trim()) return
@@ -60,7 +69,7 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
     setInput("")
   }
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault()
       handleSend()
@@ -69,7 +78,7 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
 
   return (
     <div className={cn("flex h-full flex-col min-w-0", className)}>
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-4 min-h-0">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-8.5 py-4 space-y-5 min-h-0">
         {messages.length === 0 ? (
           <div className="flex items-center justify-center h-full text-center">
             <div className="max-w-md">
@@ -80,26 +89,49 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
           messages.map((message, index) => (
             <div
               key={message.id}
-              className="flex gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300"
+              className={cn(
+                "flex gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300",
+                message.isCurrentUser && "flex-row-reverse"
+              )}
               style={{ animationDelay: `${index * 50}ms` }}
             >
-              <div className="flex-shrink-0">
+              {/* Avatar */}
+              <div className="shrink-0 mt-0.5">
                 {message.isCurrentUser ? (
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
                     <User className="h-4 w-4" />
                   </div>
                 ) : (
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-muted-foreground/10 text-foreground">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground">
                     <Bot className="h-4 w-4" />
                   </div>
                 )}
               </div>
-              <div className="flex-1 min-w-0 max-w-full">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-medium text-sm text-foreground truncate">{message.sender.name}</span>
-                  <span className="text-xs text-muted-foreground flex-shrink-0">{message.timestamp}</span>
+
+              {/* Bubble + meta */}
+              <div
+                className={cn(
+                  "flex flex-col min-w-0 max-w-[72%] w-full",
+                  message.isCurrentUser && "items-end"
+                )}
+              >
+                <div
+                  className={cn(
+                    "flex items-baseline gap-2 mb-1",
+                    message.isCurrentUser && "flex-row-reverse"
+                  )}
+                >
+                  <span className="font-medium text-xs text-foreground">{message.sender.name}</span>
+                  <span className="text-[11px] text-muted-foreground shrink-0">{message.timestamp}</span>
                 </div>
-                <div className="mt-1 text-sm leading-relaxed break-words overflow-wrap-anywhere whitespace-pre-wrap">
+                <div
+                  className={cn(
+                    "rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words min-w-0 w-full",
+                    message.isCurrentUser
+                      ? "bg-primary text-primary-foreground rounded-tr-sm"
+                      : "bg-muted text-foreground rounded-tl-sm"
+                  )}
+                >
                   {message.content}
                 </div>
               </div>
@@ -108,19 +140,35 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
         )}
       </div>
 
-      <div className="shrink-0 border-t border-border p-4">
-        <div className="flex gap-2">
-          <Input
+      {/* Input area */}
+      <div className="shrink-0 px-6 py-4">
+        <div className="relative flex items-end rounded-xl border border-input bg-input focus-within:ring-2 focus-within:ring-primary/50">
+          <textarea
+            ref={textareaRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyPress}
+            onKeyDown={handleKeyDown}
             placeholder="Type a message..."
-            className="flex-1 min-w-0"
+            rows={1}
+            className="flex-1 min-h-[44px] max-h-[200px] px-4 py-3 pr-14 bg-transparent text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none resize-none overflow-hidden text-sm"
+            style={{ height: '44px' }}
           />
-          <Button onClick={handleSend} size="default" disabled={!input.trim()}>
-            <Send className="h-4 w-4" />
-          </Button>
+          <button
+            onClick={handleSend}
+            disabled={!input.trim()}
+            className={cn(
+              "absolute right-2 bottom-1.5 flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-150",
+              input.trim()
+                ? "bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
+                : "bg-muted text-muted-foreground cursor-not-allowed"
+            )}
+          >
+            <ArrowUpIcon className="h-5 w-5" />
+          </button>
         </div>
+        <p className="mt-1.5 text-[11px] text-muted-foreground/60 text-center">
+          Press <kbd className="font-mono">Enter</kbd> to send · <kbd className="font-mono">Shift+Enter</kbd> for new line
+        </p>
       </div>
     </div>
   )
