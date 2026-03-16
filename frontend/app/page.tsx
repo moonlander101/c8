@@ -1,4 +1,5 @@
 import { Hero } from "@/components/hero";
+import Overview from "@/components/overview";
 
 export default function Home() {
   return (
@@ -12,6 +13,7 @@ export default function Home() {
       </nav>
 
       <Hero />
+      <Overview/>
     </div>
   );
 }

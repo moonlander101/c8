@@ -2,7 +2,7 @@ import { Search } from "lucide-react";
 
 export function Hero() {
   return (
-    <section className="min-h-screen relative overflow-hidden flex items-center bg-transparent pt-16">
+    <section className="h-full my-16 relative overflow-hidden flex items-center bg-transparent">
       <div className="w-full h-full">
         <div className="flex flex-col md:flex-row items-center h-full max-w-7xl mx-auto">
           <div className="w-full md:w-1/2 flex flex-col justify-center px-6">
