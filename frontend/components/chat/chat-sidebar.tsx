@@ -74,7 +74,7 @@ export function ChatSidebar({ selectedChatId, onChatSelect }: ChatSidebarProps) 
       className="data-[side=left]:left-18"
     >
       <SidebarHeader>
-        <SidebarMenu>
+        {/* <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <div className="flex items-center gap-2 font-bold text-primary">
@@ -85,7 +85,7 @@ export function ChatSidebar({ selectedChatId, onChatSelect }: ChatSidebarProps) 
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
-        </SidebarMenu>
+        </SidebarMenu> */}
 
         <div className="mt-2 px-2">
           <SidebarMenu>

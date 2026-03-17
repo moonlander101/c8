@@ -3,11 +3,15 @@
 import * as React from "react"
 import { useRouter, usePathname } from "next/navigation"
 import {
+  Building2,
   Briefcase,
   Sparkles,
   Plus,
   Globe,
   Home,
+  MessageSquare,
+  FileText,
+  GitMerge,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -15,7 +19,7 @@ const workspaces = [
   {
     id: "default",
     name: "Default Workspace",
-    icon: Home,
+    icon: Building2,
     color: "bg-blue-500",
     apps: ["chat", "docs", "review"],
   },
@@ -42,6 +46,12 @@ const workspaces = [
   },
 ]
 
+const workspaceApps = [
+  { id: "chat", name: "Chat", icon: MessageSquare },
+  { id: "docs", name: "Docs", icon: FileText },
+  { id: "review", name: "Review", icon: GitMerge },
+]
+
 export function WorkspaceSelector() {
   const router = useRouter()
   const pathname = usePathname()
@@ -53,21 +63,52 @@ export function WorkspaceSelector() {
     router.push(`/workspace/${newWorkspaceId}${currentPath}`)
   }
 
+  const handleAppChange = (appId: string) => {
+    router.push(`/workspace/${currentWorkspaceId}/${appId}`)
+  }
+
+  const isWorkspaceHome = pathname === `/workspace/${currentWorkspaceId}`
+
   return (
-    <div className="flex w-[72px] flex-col items-center gap-2 py-3 bg-background border-r border-border z-30">
+    <div className="flex w-18 flex-col items-center gap-2 py-3 bg-background border-r border-border z-30">
       <button
-        onClick={() => router.push('/')}
+        onClick={() => router.push(`/workspace/${currentWorkspaceId}`)}
         className={cn(
           "relative flex h-12 w-12 items-center justify-center rounded-3xl transition-all duration-200",
           "hover:rounded-2xl active:scale-95",
-          "bg-background shadow-sm"
+          "bg-background shadow-sm",
+          isWorkspaceHome && "rounded-2xl ring-2 ring-primary/40"
         )}
-        title="Home"
+        title="Workspace Home"
       >
         <Home className="h-7 w-7 text-foreground" />
       </button>
 
-      <div className="h-8 w-8 rounded-full bg-border" />
+      <div className="h-1 w-8 rounded-full bg-border" />
+
+      {workspaceApps.map((app) => {
+        const Icon = app.icon
+        const isActive = pathname.includes(`/${app.id}`)
+
+        return (
+          <button
+            key={app.id}
+            onClick={() => handleAppChange(app.id)}
+            className={cn(
+              "relative group flex h-11 w-11 items-center justify-center rounded-2xl border transition-all duration-200",
+              "hover:bg-muted-foreground/10 active:scale-95",
+              isActive
+                ? "border-primary/40 bg-primary/10 text-primary"
+                : "border-border bg-background text-muted-foreground hover:text-foreground"
+            )}
+            title={app.name}
+          >
+            <Icon className="h-5 w-5" />
+          </button>
+        )
+      })}
+
+      <div className="h-1 w-8 rounded-full bg-border" />
 
       {workspaces.map((workspace) => {
         const isActive = workspace.id === currentWorkspaceId
@@ -101,7 +142,7 @@ export function WorkspaceSelector() {
         )
       })}
 
-      <div className="h-8 w-8 rounded-full bg-border" />
+      <div className="h-1 w-8 rounded-full bg-border" />
 
       <button
         className={cn(
