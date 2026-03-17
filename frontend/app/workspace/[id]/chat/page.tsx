@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { SidebarProvider } from "@/components/ui/sidebar"
 import { ChatLayout } from "@/components/chat/chat-layout"
 import { Conversation } from "@/components/chat/conversation"
 
@@ -52,22 +51,20 @@ export default function ChatPage() {
   const [selectedChatId, setSelectedChatId] = React.useState<string>("1")
 
   return (
-    <SidebarProvider>
-      <ChatLayout
-        selectedChatId={selectedChatId}
-        onChatSelect={setSelectedChatId}
-      >
-        {selectedChatId ? (
-          <Conversation chatId={selectedChatId} initialMessages={mockMessagesByChat[selectedChatId] || []} />
-        ) : (
-          <div className="flex items-center justify-center w-full h-full">
-            <div className="text-center">
-              <h2 className="text-xl font-semibold mb-2">Select a chat</h2>
-              <p className="text-muted-foreground">Choose a conversation from the sidebar to start chatting</p>
-            </div>
+    <ChatLayout
+      selectedChatId={selectedChatId}
+      onChatSelect={setSelectedChatId}
+    >
+      {selectedChatId ? (
+        <Conversation chatId={selectedChatId} initialMessages={mockMessagesByChat[selectedChatId] || []} />
+      ) : (
+        <div className="flex items-center justify-center w-full h-full">
+          <div className="text-center">
+            <h2 className="text-xl font-semibold mb-2">Select a chat</h2>
+            <p className="text-muted-foreground">Choose a conversation from the sidebar to start chatting</p>
           </div>
-        )}
-      </ChatLayout>
-    </SidebarProvider>
+        </div>
+      )}
+    </ChatLayout>
   )
 }

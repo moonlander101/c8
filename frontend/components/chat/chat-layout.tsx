@@ -12,16 +12,16 @@ interface ChatLayoutProps {
 
 export function ChatLayout({ children, selectedChatId, onChatSelect, chatName }: ChatLayoutProps) {
   return (
-    <div className="flex h-screen w-screen overflow-hidden">
+    <div className="flex min-h-0 flex-1">
       <ChatSidebar selectedChatId={selectedChatId} onChatSelect={onChatSelect} />
-      <SidebarInset className="h-screen min-w-0">
+      <SidebarInset className="min-h-0 min-w-0">
         <div className="flex flex-col h-full min-w-0">
           <header className="flex h-14 shrink-0 items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
             <div className="h-4 w-px bg-border" />
             <h1 className="text-sm font-semibold">{chatName || "Select a chat"}</h1>
           </header>
-          <div className="flex-1 min-h-0 overflow-hidden">
+          <div className="flex min-h-0 flex-1 overflow-hidden">
             {children}
           </div>
         </div>

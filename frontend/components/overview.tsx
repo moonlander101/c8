@@ -47,9 +47,9 @@ export default function Overview() {
   ];
 
   return (
-    <section className="relative bg-primary rounded-[4rem] max-w-360 ml-auto mr-auto border-8 border-accent">
+    <section className="relative bg-primary rounded-[4rem] max-w-360 ml-auto mr-auto border-6 border-accent">
       {/* Content */}
-      <div className="mx-auto max-w-7xl px-6 py-20 md:py-28">
+      <div className="mx-auto max-w-7xl px-6 py-20 md:py-20">
         {/* Section header */}
         <div className="text-center mb-16 md:mb-20">
           <h2 className="text-3xl md:text-4xl lg:text-5xl font-semibold text-primary-foreground mb-5">
@@ -60,7 +60,7 @@ export default function Overview() {
             communication. Build, share, and deploy your projects with tools built for 
             modern development workflows.
           </p>
-          <div className="mt-6 h-px w-24 bg-primary-foreground/20 mx-auto" />
+          {/* <div className="mt-6 h-px w-24 bg-primary-foreground/20 mx-auto" /> */}
         </div>
 
         {/* Horizontal flow timeline */}

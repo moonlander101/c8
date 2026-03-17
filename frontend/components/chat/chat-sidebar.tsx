@@ -69,7 +69,10 @@ interface ChatSidebarProps {
 
 export function ChatSidebar({ selectedChatId, onChatSelect }: ChatSidebarProps) {
   return (
-    <Sidebar collapsible="offcanvas">
+    <Sidebar
+      collapsible="offcanvas"
+      className="data-[side=left]:left-18"
+    >
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
