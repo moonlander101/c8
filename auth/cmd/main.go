@@ -32,11 +32,12 @@ func main() {
 	authTokenProvider := tokens.NewJWTProvider("Super Secret Stuff")
 	authService := service.NewAuthService(repo, authTokenProvider, hasher)
 	ticketService := service.NewTicketService(ticketRepo, authTokenProvider)
-	httpHandler := web.NewHTTPHandler(authService, ticketService)
+	httpHandler := web.NewHTTPHandler(authService, ticketService, authTokenProvider)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/register", httpHandler.Register)
 	mux.HandleFunc("/login", httpHandler.Login)
+	mux.HandleFunc("/verify", httpHandler.VerifyToken)
 	mux.HandleFunc("/tickets/issue", httpHandler.IssueTicket)
 	mux.HandleFunc("/tickets/claim", httpHandler.ClaimTicket)
 

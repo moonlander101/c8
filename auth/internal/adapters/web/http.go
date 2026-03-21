@@ -11,12 +11,14 @@ import (
 type HTTPHandler struct {
 	service       ports.AuthService
 	ticketService ports.TicketService
+	tokenProvider ports.AuthTokenProvider
 }
 
-func NewHTTPHandler(service ports.AuthService, ticketService ports.TicketService) *HTTPHandler {
+func NewHTTPHandler(service ports.AuthService, ticketService ports.TicketService, tokenProvider ports.AuthTokenProvider) *HTTPHandler {
 	return &HTTPHandler{
 		service:       service,
 		ticketService: ticketService,
+		tokenProvider: tokenProvider,
 	}
 }
 
@@ -106,4 +108,27 @@ func (h *HTTPHandler) ClaimTicket(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(ticket)
+}
+
+func (h *HTTPHandler) VerifyToken(w http.ResponseWriter, r *http.Request) {
+	authHeader := r.Header.Get("Authorization")
+	if authHeader == "" {
+		http.Error(w, "missing authorization header", http.StatusUnauthorized)
+		return
+	}
+
+	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
+	if tokenString == authHeader {
+		http.Error(w, "invalid authorization header format", http.StatusUnauthorized)
+		return
+	}
+
+	authToken, err := h.tokenProvider.ValidateToken(tokenString)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(authToken)
 }
