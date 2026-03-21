@@ -1,9 +1,24 @@
 package domain
 
 type Workspace struct {
-	ID      string `json:"id" bson:"_id"`
-	Name    string `json:"name" bson:"name"`
-	OwnerID string `json:"owner_id" bson:"owner_id"`
+	ID       string            `json:"id" bson:"_id"`
+	Name     string            `json:"name" bson:"name"`
+	Metadata WorkSpaceMetadata `json:"metadata" bson:"metadata"`
+	OwnerID  string            `json:"owner_id" bson:"owner_id"`
+}
+
+const (
+	IconBuilding  = "urn:icon:building"
+	IconSpark     = "urn:icon:spark"
+	IconGlobe     = "urn:icon:globe"
+	IconSuiteCase = "urn:icon:suitcase"
+)
+
+type WorkSpaceMetadata struct {
+	Description         string `json:"description" bson:"description"`
+	BannerURL           string `json:"banner_url" bson:"banner_url"`
+	IconURL             string `json:"icon_url" bson:"icon_url"`
+	IconBackgroundColor string `json:"background_color" bson:"background_color"`
 }
 
 type Member struct {

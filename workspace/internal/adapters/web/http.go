@@ -2,34 +2,53 @@ package web
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 
+	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
 )
 
 type HTTPHandler struct {
 	workspaceService ports.WorkspaceService
+	authProvider     ports.AuthProvider
 }
 
-func NewHTTPHandler(workspaceService ports.WorkspaceService) *HTTPHandler {
-	return &HTTPHandler{workspaceService: workspaceService}
-}
-
-func (h *HTTPHandler) HandleWorkspaces(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodPost:
-		h.createWorkspace(w, r)
-	case http.MethodGet:
-		h.getWorkspace(w, r)
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+func NewHTTPHandler(workspaceService ports.WorkspaceService, authProvider ports.AuthProvider) *HTTPHandler {
+	return &HTTPHandler{
+		workspaceService: workspaceService,
+		authProvider:     authProvider,
 	}
 }
 
-func (h *HTTPHandler) createWorkspace(w http.ResponseWriter, r *http.Request) {
-	var cmd ports.CreateWorkspaceCommand
-	if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form data", http.StatusBadRequest)
+		return
+	}
+
+	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+		TokenHeader: r.Header.Get("Authorization"),
+	})
+	if err != nil {
+		http.Error(w, "invalid token", http.StatusUnauthorized)
+		return
+	}
+
+	cmd := ports.CreateWorkspaceCommand{
+		Name:    r.FormValue("name"),
+		OwnerID: user.ID,
+		Metadata: domain.WorkSpaceMetadata{
+			Description:         r.FormValue("description"),
+			BannerURL:           r.FormValue("banner_url"),
+			IconURL:             r.FormValue("icon_url"),
+			IconBackgroundColor: r.FormValue("background_color"),
+		},
+	}
+
+	if cmd.Name == "" || cmd.OwnerID == "" {
+		log.Println("Invalid command : ", cmd.Metadata.Description, cmd.Name)
+		http.Error(w, "name and owner_id are required", http.StatusBadRequest)
 		return
 	}
 
@@ -44,10 +63,10 @@ func (h *HTTPHandler) createWorkspace(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(result)
 }
 
-func (h *HTTPHandler) getWorkspace(w http.ResponseWriter, r *http.Request) {
-	id := r.URL.Query().Get("id")
+func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
 	if id == "" {
-		http.Error(w, "missing id query parameter", http.StatusBadRequest)
+		http.Error(w, "missing id path parameter", http.StatusBadRequest)
 		return
 	}
 
@@ -63,4 +82,23 @@ func (h *HTTPHandler) getWorkspace(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(result)
+}
+
+func (h *HTTPHandler) GetAllWorkspaces(w http.ResponseWriter, r *http.Request) {
+	_, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+		TokenHeader: r.Header.Get("Authorization"),
+	})
+	if err != nil {
+		http.Error(w, "invalid token", http.StatusUnauthorized)
+		return
+	}
+
+	workspaces, err := h.workspaceService.GetAllWorkspaces(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(workspaces)
 }

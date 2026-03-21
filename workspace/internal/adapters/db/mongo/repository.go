@@ -39,3 +39,23 @@ func (r *Repository) FindByID(ctx context.Context, id string) (*domain.Workspace
 	}
 	return toDomain(&dto), nil
 }
+
+func (r *Repository) FindAll(ctx context.Context) ([]*domain.Workspace, error) {
+	cursor, err := r.collection.Find(ctx, bson.M{})
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+
+	var dtos []workspaceDTO
+	if err := cursor.All(ctx, &dtos); err != nil {
+		return nil, err
+	}
+
+	workspaces := make([]*domain.Workspace, len(dtos))
+	for i, dto := range dtos {
+		workspaces[i] = toDomain(&dto)
+	}
+
+	return workspaces, nil
+}

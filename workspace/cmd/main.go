@@ -3,7 +3,9 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
 
+	"github.com/moonlander101/c8-workspace/internal/adapters"
 	"github.com/moonlander101/c8-workspace/internal/adapters/db/mongo"
 	"github.com/moonlander101/c8-workspace/internal/adapters/web"
 	"github.com/moonlander101/c8-workspace/internal/service"
@@ -26,10 +28,13 @@ func main() {
 
 	repo := mongo.NewRepository(client)
 	workspaceService := service.NewWorkspaceService(repo)
-	httpHandler := web.NewHTTPHandler(workspaceService)
+	authClient := adapters.NewAuthClient(os.Getenv("AUTH_SERVICE_URL"))
+	httpHandler := web.NewHTTPHandler(workspaceService, authClient)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/workspaces", httpHandler.HandleWorkspaces)
+	mux.HandleFunc("POST /workspaces", httpHandler.CreateWorkspace)
+	mux.HandleFunc("GET /workspaces", httpHandler.GetAllWorkspaces)
+	mux.HandleFunc("GET /workspaces/{id}", httpHandler.GetWorkspaceByID)
 
 	err = http.ListenAndServe(":8082", mux)
 	if err != nil {

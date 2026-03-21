@@ -9,4 +9,5 @@ import (
 type WorkspaceRepository interface {
 	Create(ctx context.Context, workspace *domain.Workspace) error
 	FindByID(ctx context.Context, id string) (*domain.Workspace, error)
+	FindAll(ctx context.Context) ([]*domain.Workspace, error)
 }

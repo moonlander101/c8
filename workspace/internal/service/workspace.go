@@ -18,25 +18,22 @@ func NewWorkspaceService(repo ports.WorkspaceRepository) ports.WorkspaceService 
 	}
 }
 
-func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.CreateWorkspaceCommand) (*ports.WorkspaceResult, error) {
+func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.CreateWorkspaceCommand) (*domain.Workspace, error) {
 	workspace := &domain.Workspace{
-		ID:      uuid.New().String(),
-		Name:    cmd.Name,
-		OwnerID: cmd.OwnerID,
+		ID:       uuid.New().String(),
+		Name:     cmd.Name,
+		Metadata: cmd.Metadata,
+		OwnerID:  cmd.OwnerID,
 	}
 
 	if err := s.repo.Create(ctx, workspace); err != nil {
 		return nil, err
 	}
 
-	return &ports.WorkspaceResult{
-		ID:      workspace.ID,
-		Name:    workspace.Name,
-		OwnerID: workspace.OwnerID,
-	}, nil
+	return workspace, nil
 }
 
-func (s *WorkspaceService) GetWorkspace(ctx context.Context, id string) (*ports.WorkspaceResult, error) {
+func (s *WorkspaceService) GetWorkspace(ctx context.Context, id string) (*domain.Workspace, error) {
 	workspace, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -45,9 +42,14 @@ func (s *WorkspaceService) GetWorkspace(ctx context.Context, id string) (*ports.
 		return nil, nil
 	}
 
-	return &ports.WorkspaceResult{
-		ID:      workspace.ID,
-		Name:    workspace.Name,
-		OwnerID: workspace.OwnerID,
-	}, nil
+	return workspace, nil
+}
+
+func (s *WorkspaceService) GetAllWorkspaces(ctx context.Context) ([]*domain.Workspace, error) {
+	workspaces, err := s.repo.FindAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return workspaces, nil
 }

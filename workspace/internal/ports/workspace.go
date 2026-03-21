@@ -1,10 +1,15 @@
 package ports
 
-import "context"
+import (
+	"context"
+
+	"github.com/moonlander101/c8-workspace/internal/domain"
+)
 
 type CreateWorkspaceCommand struct {
-	Name    string `json:"name"`
-	OwnerID string `json:"owner_id"`
+	Name     string
+	Metadata domain.WorkSpaceMetadata
+	OwnerID  string
 }
 
 type WorkspaceResult struct {
@@ -14,6 +19,7 @@ type WorkspaceResult struct {
 }
 
 type WorkspaceService interface {
-	CreateWorkspace(ctx context.Context, cmd CreateWorkspaceCommand) (*WorkspaceResult, error)
-	GetWorkspace(ctx context.Context, id string) (*WorkspaceResult, error)
+	CreateWorkspace(ctx context.Context, cmd CreateWorkspaceCommand) (*domain.Workspace, error)
+	GetWorkspace(ctx context.Context, id string) (*domain.Workspace, error)
+	GetAllWorkspaces(ctx context.Context) ([]*domain.Workspace, error)
 }
