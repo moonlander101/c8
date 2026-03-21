@@ -11,7 +11,7 @@ import {
   Home,
   MessageSquare,
   FileText,
-  GitMerge,
+  GitPullRequest,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -49,7 +49,7 @@ const workspaces = [
 const workspaceApps = [
   { id: "chat", name: "Chat", icon: MessageSquare },
   { id: "docs", name: "Docs", icon: FileText },
-  { id: "review", name: "Review", icon: GitMerge },
+  { id: "review", name: "Review", icon: GitPullRequest },
 ]
 
 export function WorkspaceSelector() {

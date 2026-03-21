@@ -12,7 +12,7 @@ interface ChatLayoutProps {
 
 export function ChatLayout({ children, selectedChatId, onChatSelect, chatName }: ChatLayoutProps) {
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="flex min-h-0 flex-1 bg-bacground">
       <ChatSidebar selectedChatId={selectedChatId} onChatSelect={onChatSelect} />
       <SidebarInset className="min-h-0 min-w-0">
         <div className="flex flex-col h-full min-w-0">

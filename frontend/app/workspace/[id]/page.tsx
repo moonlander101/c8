@@ -5,8 +5,8 @@ import { use } from "react"
 import { 
   MessageSquare, 
   FileText, 
-  GitMerge,
   ArrowRight,
+  GitPullRequest,
 } from "lucide-react"
 
 const apps = [
@@ -28,7 +28,7 @@ const apps = [
     id: "review",
     name: "Code Review",
     description: "Pull request and code review management",
-    icon: GitMerge,
+    icon: GitPullRequest,
     color: "bg-purple-500",
   },
 ]
