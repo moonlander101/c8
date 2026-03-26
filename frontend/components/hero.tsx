@@ -2,9 +2,9 @@ import { ArrowRight, BookOpen, GitPullRequest, MessageSquare } from "lucide-reac
 
 export function Hero() {
   return (
-    <section className="relative min-h-[85vh] flex items-center bg-background overflow-hidden selection:bg-primary/20">
+    <section className="relative max-h-[100vh] flex items-center bg-background overflow-hidden selection:bg-primary/20">
       <div className="w-full max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center pt-20 pb-16">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center pt-20">
           
           {/* Left Content - Minimal */}
           <div className="flex flex-col justify-center max-w-xl z-20">

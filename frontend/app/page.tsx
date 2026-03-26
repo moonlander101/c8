@@ -13,7 +13,9 @@ export default function Home() {
       </nav>
 
       <Hero />
-      <Overview/>
+      <div className="w-full bg-accent/20">
+        <Overview/>
+      </div>
     </div>
   );
 }
