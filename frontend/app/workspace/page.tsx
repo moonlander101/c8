@@ -1,9 +1,9 @@
 "use client"
 
-import * as React from "react"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { useFetchWorkspaces } from "@/repositories/workspace.repository"
 
 type WorkSpaceMetadata = {
   description: string
@@ -112,6 +112,12 @@ const workspaces: Workspace[] = [
 
 export default function WorkspaceListPage() {
   const [searchQuery, setSearchQuery] = useState("")
+
+  const {data, error, isLoading} = useFetchWorkspaces();
+
+  useEffect(()=>{
+    console.log(data)
+  }, [isLoading])
 
   const filteredWorkspaces = workspaces.filter((workspace) =>
     workspace.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
