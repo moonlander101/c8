@@ -12,6 +12,13 @@ type CreateWorkspaceCommand struct {
 	OwnerID  string
 }
 
+type AddMemberCommand struct {
+	OwnerID     string
+	WorkspaceID string
+	UserID      string
+	Role        string
+}
+
 type WorkspaceResult struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
@@ -22,4 +29,5 @@ type WorkspaceService interface {
 	CreateWorkspace(ctx context.Context, cmd CreateWorkspaceCommand) (*domain.Workspace, error)
 	GetWorkspace(ctx context.Context, id string) (*domain.Workspace, error)
 	GetAllWorkspaces(ctx context.Context) ([]*domain.Workspace, error)
+	AddMember(ctx context.Context, cmd AddMemberCommand) error
 }

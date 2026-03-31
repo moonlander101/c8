@@ -30,6 +30,20 @@ func toDTO(w *domain.Workspace) *workspaceDTO {
 	}
 }
 
+type memberDTO struct {
+	WorkspaceID string `bson:"workspace_id"`
+	UserID      string `bson:"user_id"`
+	Role        string `bson:"role"`
+}
+
+func memberToDTO(m *domain.Member) *memberDTO {
+	return &memberDTO{
+		WorkspaceID: m.WorkspaceID,
+		UserID:      m.UserID,
+		Role:        m.Role,
+	}
+}
+
 func toDomain(dto *workspaceDTO) *domain.Workspace {
 	return &domain.Workspace{
 		ID:      dto.ID,

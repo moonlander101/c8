@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"errors"
+	"log"
 
 	"github.com/google/uuid"
 	"github.com/moonlander101/c8-workspace/internal/domain"
@@ -31,6 +33,38 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.Create
 	}
 
 	return workspace, nil
+}
+
+func (s *WorkspaceService) AddMember(ctx context.Context, cmd ports.AddMemberCommand) error {
+	if cmd.UserID == "" || cmd.WorkspaceID == "" || cmd.OwnerID == "" {
+		log.Println("Invalid input")
+		return errors.New("Invalid input")
+	}
+
+	if cmd.Role == "" {
+		cmd.Role = domain.RoleMember
+	}
+
+	workspace, err := s.repo.FindByID(ctx, cmd.WorkspaceID)
+	if err != nil {
+		return err
+	}
+	if workspace == nil {
+		return errors.New("Workspace not found")
+	}
+
+	if workspace.OwnerID != cmd.OwnerID {
+		log.Printf("Unauthorized: user %s is not the owner of workspace %s", cmd.OwnerID, cmd.WorkspaceID)
+		return errors.New("Unauthorized")
+	}
+
+	member := &domain.Member{
+		UserID:      cmd.UserID,
+		WorkspaceID: cmd.WorkspaceID,
+		Role:        cmd.Role,
+	}
+
+	return s.repo.AddMember(ctx, member)
 }
 
 func (s *WorkspaceService) GetWorkspace(ctx context.Context, id string) (*domain.Workspace, error) {

@@ -1,10 +1,16 @@
 package domain
 
+const (
+	AccessPublic  = "public"
+	AccessPrivate = "private"
+)
+
 type Workspace struct {
 	ID       string            `json:"id" bson:"_id"`
 	Name     string            `json:"name" bson:"name"`
 	Metadata WorkSpaceMetadata `json:"metadata" bson:"metadata"`
 	OwnerID  string            `json:"owner_id" bson:"owner_id"`
+	Access   string            `json:"access" bson:"access"`
 }
 
 const (
@@ -20,6 +26,11 @@ type WorkSpaceMetadata struct {
 	IconURL             string `json:"icon_url" bson:"icon_url"`
 	IconBackgroundColor string `json:"background_color" bson:"background_color"`
 }
+
+const (
+	RoleMember = "member"
+	RoleOwner  = "owner"
+)
 
 type Member struct {
 	UserID      string `json:"user_id" bson:"user_id"`

@@ -102,3 +102,42 @@ func (h *HTTPHandler) GetAllWorkspaces(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(workspaces)
 }
+
+func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
+	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+		TokenHeader: r.Header.Get("Authorization"),
+	})
+	if err != nil {
+		http.Error(w, "invalid token", http.StatusUnauthorized)
+		return
+	}
+
+	var req AddMemberRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		res := GenericResponsePayload("invalid request body", http.StatusBadRequest)
+		http.Error(w, string(res.Response), res.Code)
+		return
+	}
+
+	role := ""
+	if req.Role != nil {
+		role = *req.Role
+	}
+
+	err = h.workspaceService.AddMember(r.Context(), ports.AddMemberCommand{
+		OwnerID:     user.ID,
+		WorkspaceID: req.WorkspaceID,
+		UserID:      req.UserID,
+		Role:        role,
+	})
+	if err != nil {
+		res := GenericResponsePayload(err.Error(), http.StatusInternalServerError)
+		http.Error(w, string(res.Response), res.Code)
+		return
+	}
+
+	createRes := GenericResponsePayload("member added successfully", http.StatusOK)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	w.Write(createRes.Response)
+}

@@ -9,6 +9,7 @@ import (
 	"github.com/moonlander101/c8-workspace/internal/adapters/db/mongo"
 	"github.com/moonlander101/c8-workspace/internal/adapters/web"
 	"github.com/moonlander101/c8-workspace/internal/service"
+	"github.com/rs/cors"
 
 	"github.com/joho/godotenv"
 )
@@ -33,10 +34,19 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /workspaces", httpHandler.CreateWorkspace)
+	mux.HandleFunc("PUT /workspaces/member", httpHandler.AddMember)
 	mux.HandleFunc("GET /workspaces", httpHandler.GetAllWorkspaces)
 	mux.HandleFunc("GET /workspaces/{id}", httpHandler.GetWorkspaceByID)
 
-	err = http.ListenAndServe(":8082", mux)
+	c := cors.New(cors.Options{
+		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},
+		AllowCredentials: true,
+		AllowedHeaders:   []string{"*"},
+		Debug:            true,
+	})
+
+	handler := c.Handler(mux)
+	err = http.ListenAndServe(":8082", handler)
 	if err != nil {
 		log.Fatal("Server Stopped: ", err)
 	}

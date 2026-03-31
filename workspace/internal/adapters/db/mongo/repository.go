@@ -8,18 +8,32 @@ import (
 	"github.com/moonlander101/c8-workspace/internal/ports"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 const dbName = "workspace"
 const collectionName = "workspaces"
+const membersCollectionName = "workspace_members"
 
 type Repository struct {
-	collection *mongo.Collection
+	collection        *mongo.Collection
+	membersCollection *mongo.Collection
 }
 
 func NewRepository(client *mongo.Client) ports.WorkspaceRepository {
+	db := client.Database(dbName)
+	membersCol := db.Collection(membersCollectionName)
+	membersCol.Indexes().CreateOne(context.Background(), mongo.IndexModel{
+		Keys: bson.D{
+			{Key: "workspace_id", Value: 1},
+			{Key: "user_id", Value: 1},
+		},
+		Options: options.Index().SetUnique(true),
+	})
+
 	return &Repository{
-		collection: client.Database(dbName).Collection(collectionName),
+		collection:        db.Collection(collectionName),
+		membersCollection: membersCol,
 	}
 }
 
@@ -58,4 +72,15 @@ func (r *Repository) FindAll(ctx context.Context) ([]*domain.Workspace, error) {
 	}
 
 	return workspaces, nil
+}
+
+func (r *Repository) AddMember(ctx context.Context, member *domain.Member) error {
+	_, err := r.membersCollection.InsertOne(ctx, memberToDTO(member))
+	if err != nil {
+		if mongo.IsDuplicateKeyError(err) {
+			return errors.New("member already exists in workspace")
+		}
+		return err
+	}
+	return nil
 }
