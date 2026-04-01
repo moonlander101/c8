@@ -3,12 +3,14 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
 
 	"github.com/moonlander101/c8-auth/internal/adapters"
 	"github.com/moonlander101/c8-auth/internal/adapters/db/mongo"
 	"github.com/moonlander101/c8-auth/internal/adapters/tokens"
 	"github.com/moonlander101/c8-auth/internal/adapters/web"
 	"github.com/moonlander101/c8-auth/internal/service"
+	"github.com/rs/cors"
 
 	"github.com/joho/godotenv"
 )
@@ -41,7 +43,15 @@ func main() {
 	mux.HandleFunc("/tickets/issue", httpHandler.IssueTicket)
 	mux.HandleFunc("/tickets/claim", httpHandler.ClaimTicket)
 
-	err = http.ListenAndServe(":8081", mux)
+	c := cors.New(cors.Options{
+		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},
+		AllowCredentials: true,
+		AllowedHeaders:   []string{"*"},
+		Debug:            true,
+	})
+
+	handler := c.Handler(mux)
+	err = http.ListenAndServe(":8081", handler)
 	if err != nil {
 		log.Fatal("Server Stopped: ", err)
 	}

@@ -1,9 +1,40 @@
 "use client";
 
+import { useAuth } from "@/hooks/use-auth";
+import { useLogin } from "@/repositories/auth.repository";
+import { AxiosError } from "axios";
+import { toast } from "sonner";
 import { ArrowRight, Github, Hexagon, KeyRound, Mail, ShieldAlert, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FormEvent, useState } from "react";
 
 export default function LoginPage() {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const { setToken } = useAuth();
+  const router = useRouter();
+  const { mutate: login, isPending } = useLogin();
+
+  const handleSubmit = function (e: FormEvent) {
+    e.preventDefault();
+    login(
+      { username, password },
+      {
+        onSuccess: (data) => {
+          setToken(data.access_token);
+          router.push("/");
+        },
+        onError: (err) => {
+          const message =
+            (err as AxiosError<{ message?: string }>)?.response?.data
+              ?.message || "Invalid email or password.";
+          toast.error(message);
+        },
+      },
+    );
+  };
+
   return (
     <main className="min-h-screen lg:h-screen lg:overflow-hidden w-full grid grid-cols-1 lg:grid-cols-2 bg-background selection:bg-primary/30">
       
@@ -122,15 +153,17 @@ export default function LoginPage() {
             <div className="flex-grow border-t border-border/40"></div>
           </div> */}
 
-          <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
+          <form className="space-y-4" onSubmit={handleSubmit}>
             <div className="space-y-2">
-              <label className="text-xs font-medium text-forground" htmlFor="email">Email</label>
+              <label className="text-xs font-medium text-forground" htmlFor="username">Username</label>
               <input 
-                type="email" 
-                id="email"
-                placeholder="name@company.com" 
+                type="text" 
+                id="username"
+                placeholder="username" 
                 className="w-full px-3 py-2 bg-transparent border border-border/60 rounded-md text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all placeholder:text-muted-foreground/40 text-foreground"
                 required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
               />
             </div>
 
@@ -147,11 +180,13 @@ export default function LoginPage() {
                 placeholder="••••••••" 
                 className="w-full px-3 py-2 bg-transparent border border-border/60 rounded-md text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all placeholder:text-muted-foreground/40 text-foreground"
                 required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
               />
             </div>
 
-            <button type="submit" className="w-full mt-6 flex items-center justify-center bg-primary text-primary-foreground font-medium px-4 py-2.5 rounded-md hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              Sign in
+            <button type="submit" disabled={isPending} className="w-full mt-6 flex items-center justify-center bg-primary text-primary-foreground font-medium px-4 py-2.5 rounded-md hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:cursor-not-allowed">
+              {isPending ? "Signing in..." : "Sign in"}
             </button>
           </form>
 
