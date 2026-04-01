@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { MessageSquare, FileText, GitPullRequest, Layout } from "lucide-react";
 
 export default function Overview() {
@@ -52,7 +53,7 @@ export default function Overview() {
         </div>
 
         {/* Docs Card - Spans 5 columns on md+ */}
-        <div className="md:col-span-5 group flex flex-col p-8 rounded-3xl bg-card border border-border hover:border-orange-500/30 transition-colors duration-300 overflow-hidden relative min-h-[380px]">
+        <div className={cn("border hover:border-orange-500", "md:col-span-5 group flex flex-col p-8 rounded-3xl bg-card transition-colors duration-300 overflow-hidden relative min-h-[380px]")}>
           <div className="absolute bottom-0 right-0 w-[300px] h-[300px] bg-orange-500/5 blur-[80px] rounded-full pointer-events-none" />
           
           <div className="flex items-center gap-3 mb-4 relative z-10">
@@ -83,7 +84,7 @@ export default function Overview() {
         </div>
 
         {/* Code Review Card - Spans full width (12 cols) */}
-        <div className="md:col-span-12 group flex flex-col md:flex-row p-8 lg:p-10 rounded-3xl bg-card border border-border hover:border-green-500/30 transition-colors duration-300 overflow-hidden relative">
+        <div className="md:col-span-12 group flex flex-col md:flex-row p-8 lg:p-10 rounded-3xl bg-card border border-border hover:border-green-500 transition-colors duration-300 overflow-hidden relative">
           <div className="absolute top-1/2 left-1/4 w-[500px] h-[200px] bg-green-500/5 blur-[100px] rounded-full pointer-events-none -translate-y-1/2" />
           
           <div className="md:w-1/2 flex flex-col justify-center relative z-10 pr-8 mb-8 md:mb-0">

@@ -14,7 +14,7 @@ const rubik = Rubik({
 });
 
 export const metadata: Metadata = {
-  title: "C8 Frontend",
+  title: "C8",
   description: "Corporate design system with shadcn/ui",
 };
 
