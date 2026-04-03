@@ -1,6 +1,9 @@
 package mongo
 
-import "github.com/moonlander101/c8-workspace/internal/domain"
+import (
+	"github.com/moonlander101/c8-workspace/internal/domain"
+	"github.com/moonlander101/c8-workspace/internal/ports"
+)
 
 type workspaceDTO struct {
 	ID       string               `bson:"_id"`
@@ -11,8 +14,8 @@ type workspaceDTO struct {
 
 type workspaceMetadataDTO struct {
 	Description         string `bson:"description"`
-	BannerURL           string `bson:"banner_url"`
-	IconURL             string `bson:"icon_url"`
+	BannerID            string `bson:"banner_id"`
+	IconID              string `bson:"icon_id"`
 	IconBackgroundColor string `bson:"background_color"`
 }
 
@@ -23,8 +26,8 @@ func toDTO(w *domain.Workspace) *workspaceDTO {
 		OwnerID: w.OwnerID,
 		Metadata: workspaceMetadataDTO{
 			Description:         w.Metadata.Description,
-			BannerURL:           w.Metadata.BannerURL,
-			IconURL:             w.Metadata.IconURL,
+			BannerID:            w.Metadata.BannerID,
+			IconID:              w.Metadata.IconID,
 			IconBackgroundColor: w.Metadata.IconBackgroundColor,
 		},
 	}
@@ -44,6 +47,22 @@ func memberToDTO(m *domain.Member) *memberDTO {
 	}
 }
 
+type mediaFileDTO struct {
+	ID          string `bson:"_id"`
+	Path        string `bson:"path"`
+	Type        string `bson:"type"`
+	WorkspaceID string `bson:"workspace_id"`
+}
+
+func mediaFileToDTO(m *ports.MediaFile) *mediaFileDTO {
+	return &mediaFileDTO{
+		ID:          m.ID,
+		Path:        m.Path,
+		Type:        m.Type,
+		WorkspaceID: m.WorkspaceID,
+	}
+}
+
 func toDomain(dto *workspaceDTO) *domain.Workspace {
 	return &domain.Workspace{
 		ID:      dto.ID,
@@ -51,8 +70,8 @@ func toDomain(dto *workspaceDTO) *domain.Workspace {
 		OwnerID: dto.OwnerID,
 		Metadata: domain.WorkSpaceMetadata{
 			Description:         dto.Metadata.Description,
-			BannerURL:           dto.Metadata.BannerURL,
-			IconURL:             dto.Metadata.IconURL,
+			BannerID:            dto.Metadata.BannerID,
+			IconID:              dto.Metadata.IconID,
 			IconBackgroundColor: dto.Metadata.IconBackgroundColor,
 		},
 	}

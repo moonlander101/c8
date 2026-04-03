@@ -5,7 +5,6 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
 )
 
@@ -22,7 +21,7 @@ func NewHTTPHandler(workspaceService ports.WorkspaceService, authProvider ports.
 }
 
 func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
+	if err := r.ParseMultipartForm(1024 * 1024 * 1024 * 10); err != nil {
 		http.Error(w, "invalid form data", http.StatusBadRequest)
 		return
 	}
@@ -35,14 +34,36 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	bannerData, bannerFilename, err := readUploadedFile(r, "banner")
+	if err != nil {
+		log.Println("Error reading banner file: ", err)
+		res := GenericResponsePayload("invalid banner file", http.StatusBadRequest)
+		http.Error(w, string(res.Response), res.Code)
+		return
+	}
+
+	iconData, iconFilename, err := readUploadedFile(r, "icon")
+	if err != nil {
+		log.Println("Error reading icon file: ", err)
+		res := GenericResponsePayload("invalid icon file", http.StatusBadRequest)
+		http.Error(w, string(res.Response), res.Code)
+		return
+	}
+
 	cmd := ports.CreateWorkspaceCommand{
 		Name:    r.FormValue("name"),
 		OwnerID: user.ID,
-		Metadata: domain.WorkSpaceMetadata{
-			Description:         r.FormValue("description"),
-			BannerURL:           r.FormValue("banner_url"),
-			IconURL:             r.FormValue("icon_url"),
-			IconBackgroundColor: r.FormValue("background_color"),
+		Metadata: ports.WorkspaceMetadata{
+			Description: r.FormValue("description"),
+			Banner: ports.WorkspaceFile{
+				Name: bannerFilename,
+				Data: bannerData,
+			},
+			Icon: ports.WorkspaceFile{
+				Name: iconFilename,
+				Data: iconData,
+			},
+			IconBackgroundColor: r.FormValue("icon_background_color"),
 		},
 	}
 

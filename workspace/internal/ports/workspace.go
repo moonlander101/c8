@@ -8,8 +8,20 @@ import (
 
 type CreateWorkspaceCommand struct {
 	Name     string
-	Metadata domain.WorkSpaceMetadata
+	Metadata WorkspaceMetadata
 	OwnerID  string
+}
+
+type WorkspaceMetadata struct {
+	Description         string
+	Banner              WorkspaceFile
+	Icon                WorkspaceFile
+	IconBackgroundColor string
+}
+
+type WorkspaceFile struct {
+	Name string
+	Data []byte
 }
 
 type AddMemberCommand struct {

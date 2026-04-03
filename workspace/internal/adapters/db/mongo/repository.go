@@ -14,6 +14,7 @@ import (
 const dbName = "workspace"
 const collectionName = "workspaces"
 const membersCollectionName = "workspace_members"
+const mediaCollectionName = "workspace_media"
 
 type Repository struct {
 	collection        *mongo.Collection
@@ -83,4 +84,20 @@ func (r *Repository) AddMember(ctx context.Context, member *domain.Member) error
 		return err
 	}
 	return nil
+}
+
+type MediaRepository struct {
+	collection *mongo.Collection
+}
+
+func NewMediaRepository(client *mongo.Client) ports.MediaRepository {
+	db := client.Database(dbName)
+	return &MediaRepository{
+		collection: db.Collection(mediaCollectionName),
+	}
+}
+
+func (r *MediaRepository) Save(ctx context.Context, mediaFile *ports.MediaFile) error {
+	_, err := r.collection.InsertOne(ctx, mediaFileToDTO(mediaFile))
+	return err
 }

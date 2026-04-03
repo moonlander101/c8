@@ -12,3 +12,7 @@ type WorkspaceRepository interface {
 	FindAll(ctx context.Context) ([]*domain.Workspace, error)
 	AddMember(ctx context.Context, member *domain.Member) error
 }
+
+type MediaRepository interface {
+	Save(ctx context.Context, mediaFile *MediaFile) error
+}

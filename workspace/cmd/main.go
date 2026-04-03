@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
 
 	"github.com/moonlander101/c8-workspace/internal/adapters"
 	"github.com/moonlander101/c8-workspace/internal/adapters/db/mongo"
+	media "github.com/moonlander101/c8-workspace/internal/adapters/media_store"
 	"github.com/moonlander101/c8-workspace/internal/adapters/web"
 	"github.com/moonlander101/c8-workspace/internal/service"
 	"github.com/rs/cors"
@@ -27,8 +29,22 @@ func main() {
 		return
 	}
 
+	mediaStore := media.NewS3Store(
+		os.Getenv("S3_ENDPOINT"),
+		os.Getenv("S3_REGION"),
+		os.Getenv("S3_ACCESS_KEY"),
+		os.Getenv("S3_SECRET_KEY"),
+	)
+
 	repo := mongo.NewRepository(client)
-	workspaceService := service.NewWorkspaceService(repo)
+	mediaRepo := mongo.NewMediaRepository(client)
+
+	if err := mediaStore.InitializeBucket(context.Background(), "workspace_metadata"); err != nil {
+		log.Fatal("Error initializing media bucket: ", err)
+		return
+	}
+
+	workspaceService := service.NewWorkspaceService(repo, mediaRepo, mediaStore)
 	authClient := adapters.NewAuthClient(os.Getenv("AUTH_SERVICE_URL"))
 	httpHandler := web.NewHTTPHandler(workspaceService, authClient)
 

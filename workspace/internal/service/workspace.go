@@ -4,27 +4,90 @@ import (
 	"context"
 	"errors"
 	"log"
+	"path/filepath"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
 )
 
-type WorkspaceService struct {
-	repo ports.WorkspaceRepository
+func validateImageType(filename string) (string, error) {
+	ext := strings.ToLower(filepath.Ext(filename))
+	if !domain.AllowedImageTypes[ext] {
+		return "", errors.New("unsupported file type: only png, jpg, jpeg are allowed")
+	}
+	return ext, nil
 }
 
-func NewWorkspaceService(repo ports.WorkspaceRepository) ports.WorkspaceService {
+type WorkspaceService struct {
+	repo       ports.WorkspaceRepository
+	mediaRepo  ports.MediaRepository
+	mediaStore ports.MediaPort
+}
+
+func NewWorkspaceService(repo ports.WorkspaceRepository, mediaRepo ports.MediaRepository, mediaStore ports.MediaPort) ports.WorkspaceService {
 	return &WorkspaceService{
-		repo: repo,
+		repo:       repo,
+		mediaRepo:  mediaRepo,
+		mediaStore: mediaStore,
 	}
 }
 
 func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.CreateWorkspaceCommand) (*domain.Workspace, error) {
+	workspaceID := uuid.New().String()
+
+	bannerExt, err := validateImageType(cmd.Metadata.Banner.Name)
+	if err != nil {
+		return nil, err
+	}
+
+	bannerPath, err := s.mediaStore.UploadMedia(ctx, "workspace_metadata", cmd.Metadata.Banner.Data, "workspace_banners_"+uuid.NewString()+bannerExt)
+	if err != nil {
+		return nil, err
+	}
+
+	bannerID := uuid.New().String()
+	if err := s.mediaRepo.Save(ctx, &ports.MediaFile{
+		ID:          bannerID,
+		Path:        bannerPath,
+		Type:        bannerExt,
+		WorkspaceID: workspaceID,
+	}); err != nil {
+		return nil, err
+	}
+
+	iconExt, err := validateImageType(cmd.Metadata.Icon.Name)
+	if err != nil {
+		return nil, err
+	}
+
+	iconPath, err := s.mediaStore.UploadMedia(ctx, "workspace_metadata", cmd.Metadata.Icon.Data, "workspace_icons_"+uuid.NewString()+iconExt)
+	if err != nil {
+		return nil, err
+	}
+
+	iconID := uuid.New().String()
+	if err := s.mediaRepo.Save(ctx, &ports.MediaFile{
+		ID:          iconID,
+		Path:        iconPath,
+		Type:        iconExt,
+		WorkspaceID: workspaceID,
+	}); err != nil {
+		return nil, err
+	}
+
+	dMetadata := domain.WorkSpaceMetadata{
+		Description:         cmd.Metadata.Description,
+		BannerID:            bannerID,
+		IconID:              iconID,
+		IconBackgroundColor: cmd.Metadata.IconBackgroundColor,
+	}
+
 	workspace := &domain.Workspace{
-		ID:       uuid.New().String(),
+		ID:       workspaceID,
 		Name:     cmd.Name,
-		Metadata: cmd.Metadata,
+		Metadata: dMetadata,
 		OwnerID:  cmd.OwnerID,
 	}
 

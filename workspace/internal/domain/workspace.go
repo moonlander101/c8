@@ -22,8 +22,8 @@ const (
 
 type WorkSpaceMetadata struct {
 	Description         string `json:"description" bson:"description"`
-	BannerURL           string `json:"banner_url" bson:"banner_url"`
-	IconURL             string `json:"icon_url" bson:"icon_url"`
+	BannerID            string `json:"banner_id" bson:"banner_id"`
+	IconID              string `json:"icon_id" bson:"icon_id"`
 	IconBackgroundColor string `json:"background_color" bson:"background_color"`
 }
 
@@ -31,6 +31,12 @@ const (
 	RoleMember = "member"
 	RoleOwner  = "owner"
 )
+
+var AllowedImageTypes = map[string]bool{
+	".png":  true,
+	".jpg":  true,
+	".jpeg": true,
+}
 
 type Member struct {
 	UserID      string `json:"user_id" bson:"user_id"`
