@@ -41,5 +41,6 @@ type WorkspaceService interface {
 	CreateWorkspace(ctx context.Context, cmd CreateWorkspaceCommand) (*domain.Workspace, error)
 	GetWorkspace(ctx context.Context, id string) (*domain.Workspace, error)
 	GetAllWorkspaces(ctx context.Context) ([]*domain.Workspace, error)
+	GetMediaURL(ctx context.Context, mediaID string) (string, error)
 	AddMember(ctx context.Context, cmd AddMemberCommand) error
 }

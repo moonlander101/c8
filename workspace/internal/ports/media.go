@@ -9,6 +9,7 @@ type MediaPort interface {
 
 type MediaFile struct {
 	ID          string
+	Bucket      string
 	Path        string
 	Type        string
 	WorkspaceID string

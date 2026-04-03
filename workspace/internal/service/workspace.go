@@ -50,6 +50,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.Create
 	bannerID := uuid.New().String()
 	if err := s.mediaRepo.Save(ctx, &ports.MediaFile{
 		ID:          bannerID,
+		Bucket:      "workspace_metadata",
 		Path:        bannerPath,
 		Type:        bannerExt,
 		WorkspaceID: workspaceID,
@@ -70,6 +71,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.Create
 	iconID := uuid.New().String()
 	if err := s.mediaRepo.Save(ctx, &ports.MediaFile{
 		ID:          iconID,
+		Bucket:      "workspace_metadata",
 		Path:        iconPath,
 		Type:        iconExt,
 		WorkspaceID: workspaceID,
@@ -140,6 +142,23 @@ func (s *WorkspaceService) GetWorkspace(ctx context.Context, id string) (*domain
 	}
 
 	return workspace, nil
+}
+
+func (s *WorkspaceService) GetMediaURL(ctx context.Context, mediaID string) (string, error) {
+	mediaFile, err := s.mediaRepo.FindByID(ctx, mediaID)
+	if err != nil {
+		return "", err
+	}
+	if mediaFile == nil {
+		return "", errors.New("media file not found")
+	}
+
+	signedURL, err := s.mediaStore.GetMedia(ctx, mediaFile.Bucket, mediaFile.Path, 300)
+	if err != nil {
+		return "", err
+	}
+
+	return signedURL, nil
 }
 
 func (s *WorkspaceService) GetAllWorkspaces(ctx context.Context) ([]*domain.Workspace, error) {

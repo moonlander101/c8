@@ -124,6 +124,30 @@ func (h *HTTPHandler) GetAllWorkspaces(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(workspaces)
 }
 
+func (h *HTTPHandler) GetMedia(w http.ResponseWriter, r *http.Request) {
+	_, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+		TokenHeader: r.Header.Get("Authorization"),
+	})
+	if err != nil {
+		http.Error(w, "invalid token", http.StatusUnauthorized)
+		return
+	}
+
+	id := r.PathValue("id")
+	if id == "" {
+		http.Error(w, "missing id path parameter", http.StatusBadRequest)
+		return
+	}
+
+	url, err := h.workspaceService.GetMediaURL(r.Context(), id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	http.Redirect(w, r, url, http.StatusFound)
+}
+
 func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),

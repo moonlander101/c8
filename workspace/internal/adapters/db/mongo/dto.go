@@ -49,6 +49,7 @@ func memberToDTO(m *domain.Member) *memberDTO {
 
 type mediaFileDTO struct {
 	ID          string `bson:"_id"`
+	Bucket      string `bson:"bucket"`
 	Path        string `bson:"path"`
 	Type        string `bson:"type"`
 	WorkspaceID string `bson:"workspace_id"`
@@ -57,9 +58,20 @@ type mediaFileDTO struct {
 func mediaFileToDTO(m *ports.MediaFile) *mediaFileDTO {
 	return &mediaFileDTO{
 		ID:          m.ID,
+		Bucket:      m.Bucket,
 		Path:        m.Path,
 		Type:        m.Type,
 		WorkspaceID: m.WorkspaceID,
+	}
+}
+
+func mediaFileToDomain(dto *mediaFileDTO) *ports.MediaFile {
+	return &ports.MediaFile{
+		ID:          dto.ID,
+		Bucket:      dto.Bucket,
+		Path:        dto.Path,
+		Type:        dto.Type,
+		WorkspaceID: dto.WorkspaceID,
 	}
 }
 

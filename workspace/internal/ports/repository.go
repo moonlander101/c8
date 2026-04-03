@@ -15,4 +15,5 @@ type WorkspaceRepository interface {
 
 type MediaRepository interface {
 	Save(ctx context.Context, mediaFile *MediaFile) error
+	FindByID(ctx context.Context, id string) (*MediaFile, error)
 }

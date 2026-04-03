@@ -101,3 +101,15 @@ func (r *MediaRepository) Save(ctx context.Context, mediaFile *ports.MediaFile) 
 	_, err := r.collection.InsertOne(ctx, mediaFileToDTO(mediaFile))
 	return err
 }
+
+func (r *MediaRepository) FindByID(ctx context.Context, id string) (*ports.MediaFile, error) {
+	var dto mediaFileDTO
+	err := r.collection.FindOne(ctx, bson.M{"_id": id}).Decode(&dto)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return mediaFileToDomain(&dto), nil
+}
