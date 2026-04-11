@@ -34,8 +34,9 @@ func NewPaginatedQuery(page, pageSize int64) PaginatedQuery {
 
 type WorkspaceMetadata struct {
 	Description         string
-	Banner              WorkspaceFile
-	Icon                WorkspaceFile
+	Banner              *WorkspaceFile
+	Icon                *WorkspaceFile
+	IconURN             string
 	IconBackgroundColor string
 }
 
@@ -51,12 +52,18 @@ type AddMemberCommand struct {
 	Role        string
 }
 
-func NewCreateWorkspaceCommand(name, ownerID, access, description, iconBgColor string, banner, icon WorkspaceFile) (*CreateWorkspaceCommand, error) {
+func NewCreateWorkspaceCommand(name, ownerID, access, description, iconURN, iconBgColor string, banner, icon *WorkspaceFile) (*CreateWorkspaceCommand, error) {
 	if name == "" || ownerID == "" {
 		return nil, errors.New("name and owner_id are required")
 	}
 	if access == "" {
 		access = "private"
+	}
+	if icon != nil && iconURN != "" {
+		return nil, errors.New("icon image and icon_urn are mutually exclusive")
+	}
+	if icon == nil && iconURN == "" {
+		return nil, errors.New("either icon image or icon_urn is required")
 	}
 	return &CreateWorkspaceCommand{
 		Name:    name,
@@ -66,6 +73,7 @@ func NewCreateWorkspaceCommand(name, ownerID, access, description, iconBgColor s
 			Description:         description,
 			Banner:              banner,
 			Icon:                icon,
+			IconURN:             iconURN,
 			IconBackgroundColor: iconBgColor,
 		},
 	}, nil

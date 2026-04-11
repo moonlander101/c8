@@ -41,53 +41,73 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.Create
 
 	workspaceID := uuid.New().String()
 
-	bannerExt, err := validateImageType(cmd.Metadata.Banner.Name)
-	if err != nil {
-		return nil, err
+	var bannerID string
+	if cmd.Metadata.Banner != nil && len(cmd.Metadata.Banner.Data) > 0 {
+		bannerExt, err := validateImageType(cmd.Metadata.Banner.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		bannerPath, err := s.mediaStore.UploadMedia(ctx, "workspace_metadata", cmd.Metadata.Banner.Data, "workspace_banners_"+uuid.NewString()+bannerExt)
+		if err != nil {
+			return nil, err
+		}
+
+		bannerID = uuid.New().String()
+		if err := s.mediaRepo.Save(ctx, &ports.MediaFile{
+			ID:          bannerID,
+			Bucket:      "workspace_metadata",
+			Path:        bannerPath,
+			Type:        bannerExt,
+			WorkspaceID: workspaceID,
+		}); err != nil {
+			return nil, err
+		}
 	}
 
-	bannerPath, err := s.mediaStore.UploadMedia(ctx, "workspace_metadata", cmd.Metadata.Banner.Data, "workspace_banners_"+uuid.NewString()+bannerExt)
-	if err != nil {
-		return nil, err
-	}
+	var iconRef string
+	var iconType string
+	var iconBgColor string
 
-	bannerID := uuid.New().String()
-	if err := s.mediaRepo.Save(ctx, &ports.MediaFile{
-		ID:          bannerID,
-		Bucket:      "workspace_metadata",
-		Path:        bannerPath,
-		Type:        bannerExt,
-		WorkspaceID: workspaceID,
-	}); err != nil {
-		return nil, err
-	}
+	if cmd.Metadata.Icon != nil && len(cmd.Metadata.Icon.Data) > 0 {
+		iconExt, err := validateImageType(cmd.Metadata.Icon.Name)
+		if err != nil {
+			return nil, err
+		}
 
-	iconExt, err := validateImageType(cmd.Metadata.Icon.Name)
-	if err != nil {
-		return nil, err
-	}
+		iconPath, err := s.mediaStore.UploadMedia(ctx, "workspace_metadata", cmd.Metadata.Icon.Data, "workspace_icons_"+uuid.NewString()+iconExt)
+		if err != nil {
+			return nil, err
+		}
 
-	iconPath, err := s.mediaStore.UploadMedia(ctx, "workspace_metadata", cmd.Metadata.Icon.Data, "workspace_icons_"+uuid.NewString()+iconExt)
-	if err != nil {
-		return nil, err
-	}
+		iconID := uuid.New().String()
+		if err := s.mediaRepo.Save(ctx, &ports.MediaFile{
+			ID:          iconID,
+			Bucket:      "workspace_metadata",
+			Path:        iconPath,
+			Type:        iconExt,
+			WorkspaceID: workspaceID,
+		}); err != nil {
+			return nil, err
+		}
 
-	iconID := uuid.New().String()
-	if err := s.mediaRepo.Save(ctx, &ports.MediaFile{
-		ID:          iconID,
-		Bucket:      "workspace_metadata",
-		Path:        iconPath,
-		Type:        iconExt,
-		WorkspaceID: workspaceID,
-	}); err != nil {
-		return nil, err
+		iconRef = iconID
+		iconType = domain.IconTypeUpload
+	} else if cmd.Metadata.IconURN != "" {
+		if !domain.IsValidIcon(cmd.Metadata.IconURN) {
+			return nil, errors.New("invalid icon_urn: must be one of the allowed preset icons")
+		}
+		iconRef = cmd.Metadata.IconURN
+		iconType = domain.IconTypePreset
+		iconBgColor = cmd.Metadata.IconBackgroundColor
 	}
 
 	dMetadata := domain.WorkSpaceMetadata{
 		Description:         cmd.Metadata.Description,
 		BannerID:            bannerID,
-		IconID:              iconID,
-		IconBackgroundColor: cmd.Metadata.IconBackgroundColor,
+		IconRef:             iconRef,
+		IconType:            iconType,
+		IconBackgroundColor: iconBgColor,
 	}
 
 	workspace := &domain.Workspace{

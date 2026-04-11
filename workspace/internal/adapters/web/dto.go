@@ -20,32 +20,44 @@ type GetWorkspaceResponse struct {
 }
 
 func ToGetWorkspaceResponse(workspace *domain.Workspace) *GetWorkspaceResponse {
+	metadata := map[string]string{
+		"description": workspace.Metadata.Description,
+		"icon_ref":    workspace.Metadata.IconRef,
+		"icon_type":   workspace.Metadata.IconType,
+	}
+	if workspace.Metadata.BannerID != "" {
+		metadata["banner_id"] = workspace.Metadata.BannerID
+	}
+	if workspace.Metadata.IconType == domain.IconTypePreset {
+		metadata["background_color"] = workspace.Metadata.IconBackgroundColor
+	}
 	return &GetWorkspaceResponse{
-		ID:   workspace.ID,
-		Name: workspace.Name,
-		Metadata: map[string]string{
-			"description":      workspace.Metadata.Description,
-			"banner_id":        workspace.Metadata.BannerID,
-			"icon_id":          workspace.Metadata.IconID,
-			"background_color": workspace.Metadata.IconBackgroundColor,
-		},
-		OwnerID: workspace.OwnerID,
+		ID:       workspace.ID,
+		Name:     workspace.Name,
+		Metadata: metadata,
+		OwnerID:  workspace.OwnerID,
 	}
 }
 
 func ToGetAllPublicWorkspacesResponse(workspace []*domain.Workspace) []*GetWorkspaceResponse {
 	responses := make([]*GetWorkspaceResponse, len(workspace))
 	for i, w := range workspace {
+		metadata := map[string]string{
+			"description": w.Metadata.Description,
+			"icon_ref":    w.Metadata.IconRef,
+			"icon_type":   w.Metadata.IconType,
+		}
+		if w.Metadata.BannerID != "" {
+			metadata["banner_id"] = w.Metadata.BannerID
+		}
+		if w.Metadata.IconType == domain.IconTypePreset {
+			metadata["background_color"] = w.Metadata.IconBackgroundColor
+		}
 		responses[i] = &GetWorkspaceResponse{
-			ID:   w.ID,
-			Name: w.Name,
-			Metadata: map[string]string{
-				"description":      w.Metadata.Description,
-				"banner_id":        w.Metadata.BannerID,
-				"icon_id":          w.Metadata.IconID,
-				"background_color": w.Metadata.IconBackgroundColor,
-			},
-			OwnerID: w.OwnerID,
+			ID:       w.ID,
+			Name:     w.Name,
+			Metadata: metadata,
+			OwnerID:  w.OwnerID,
 		}
 	}
 

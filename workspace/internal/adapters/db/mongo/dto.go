@@ -16,7 +16,8 @@ type workspaceDTO struct {
 type workspaceMetadataDTO struct {
 	Description         string `bson:"description"`
 	BannerID            string `bson:"banner_id"`
-	IconID              string `bson:"icon_id"`
+	IconRef             string `bson:"icon_ref"`
+	IconType            string `bson:"icon_type"`
 	IconBackgroundColor string `bson:"background_color"`
 }
 
@@ -28,7 +29,8 @@ func toDTO(w *domain.Workspace) *workspaceDTO {
 		Metadata: workspaceMetadataDTO{
 			Description:         w.Metadata.Description,
 			BannerID:            w.Metadata.BannerID,
-			IconID:              w.Metadata.IconID,
+			IconRef:             w.Metadata.IconRef,
+			IconType:            w.Metadata.IconType,
 			IconBackgroundColor: w.Metadata.IconBackgroundColor,
 		},
 	}
@@ -86,7 +88,8 @@ func toDomain(dto *workspaceDTO) *domain.Workspace {
 		Metadata: domain.WorkSpaceMetadata{
 			Description:         dto.Metadata.Description,
 			BannerID:            dto.Metadata.BannerID,
-			IconID:              dto.Metadata.IconID,
+			IconRef:             dto.Metadata.IconRef,
+			IconType:            dto.Metadata.IconType,
 			IconBackgroundColor: dto.Metadata.IconBackgroundColor,
 		},
 	}

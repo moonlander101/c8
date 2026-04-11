@@ -35,7 +35,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	bannerData, bannerFilename, err := readUploadedFile(r, "banner")
+	bannerFile, err := optionalUploadedFile(r, "banner")
 	if err != nil {
 		log.Println("Error reading banner file: ", err)
 		res := GenericResponsePayload("invalid banner file", http.StatusBadRequest)
@@ -43,7 +43,12 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	iconData, iconFilename, err := readUploadedFile(r, "icon")
+	var banner *ports.WorkspaceFile
+	if bannerFile != nil {
+		banner = &ports.WorkspaceFile{Name: bannerFile.Name, Data: bannerFile.Data}
+	}
+
+	iconFile, err := optionalUploadedFile(r, "icon")
 	if err != nil {
 		log.Println("Error reading icon file: ", err)
 		res := GenericResponsePayload("invalid icon file", http.StatusBadRequest)
@@ -51,13 +56,19 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var icon *ports.WorkspaceFile
+	if iconFile != nil {
+		icon = &ports.WorkspaceFile{Name: iconFile.Name, Data: iconFile.Data}
+	}
+
 	access := r.FormValue("access")
+	iconURN := r.FormValue("icon_urn")
 
 	cmd, err := ports.NewCreateWorkspaceCommand(
 		r.FormValue("name"), user.ID, access,
-		r.FormValue("description"), r.FormValue("icon_background_color"),
-		ports.WorkspaceFile{Name: bannerFilename, Data: bannerData},
-		ports.WorkspaceFile{Name: iconFilename, Data: iconData},
+		r.FormValue("description"), iconURN,
+		r.FormValue("icon_background_color"),
+		banner, icon,
 	)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
