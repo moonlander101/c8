@@ -4,47 +4,17 @@ import * as React from "react"
 import { useRouter, usePathname } from "next/navigation"
 import {
   Building2,
-  Briefcase,
-  Sparkles,
   Plus,
-  Globe,
   Home,
   MessageSquare,
   FileText,
   GitPullRequest,
+  Loader2,
+  AlertCircle,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-
-const workspaces = [
-  {
-    id: "default",
-    name: "Default Workspace",
-    icon: Building2,
-    color: "bg-blue-500",
-    apps: ["chat", "docs", "review"],
-  },
-  {
-    id: "work",
-    name: "Work Projects",
-    icon: Briefcase,
-    color: "bg-emerald-500",
-    apps: ["chat", "docs", "review"],
-  },
-  {
-    id: "personal",
-    name: "Personal",
-    icon: Sparkles,
-    color: "bg-purple-500",
-    apps: ["chat", "docs"],
-  },
-  {
-    id: "startup",
-    name: "Startup Inc.",
-    icon: Globe,
-    color: "bg-orange-500",
-    apps: ["chat", "docs", "review"],
-  },
-]
+import { useAuth } from "@/hooks/use-auth"
+import { useFetchUserWorkspaces } from "@/repositories/workspace.repository"
 
 const workspaceApps = [
   { id: "chat", name: "Chat", icon: MessageSquare },
@@ -55,6 +25,8 @@ const workspaceApps = [
 export function WorkspaceSelector() {
   const router = useRouter()
   const pathname = usePathname()
+  const { userId } = useAuth()
+  const { data: workspacesData, isLoading: workspacesLoading, isError } = useFetchUserWorkspaces(userId)
 
   const currentWorkspaceId = pathname.match(/^\/workspace\/([^/]+)/)?.[1] || "default"
 
@@ -120,37 +92,55 @@ export function WorkspaceSelector() {
 
       {/* Workspaces Section */}
       <div className="flex flex-col gap-2 flex-1 overflow-y-auto no-scrollbar py-1 w-full items-center">
-        {workspaces.map((workspace) => {
-          const isActive = workspace.id === currentWorkspaceId
-          const Icon = workspace.icon
+        {workspacesLoading ? (
+          <div className="flex items-center justify-center h-12 w-12 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </div>
+        ) : isError ? (
+          <div className="flex items-center justify-center h-12 w-12 text-destructive/60" title="Failed to load workspaces">
+            <AlertCircle className="h-5 w-5" />
+          </div>
+        ) : (
+          workspacesData?.map((workspace) => {
+            const isActive = workspace.id === currentWorkspaceId
+            // We use Building2 as default icon for now, and a default color
+            const Icon = Building2
+            const bgColor = workspace.metadata?.background_color || "bg-blue-500"
 
-          return (
-            <button
-              key={workspace.id}
-              onClick={() => handleWorkspaceChange(workspace.id)}
-              className={cn(
-                "relative group flex h-12 w-12 items-center justify-center rounded-[20px] transition-all duration-300",
-                "hover:rounded-2xl active:scale-95",
-                isActive ? "rounded-2xl shadow-sm" : ""
-              )}
-              title={workspace.name}
-            >
-              {isActive && (
-                <div className="absolute -left-3 h-10 w-1 rounded-r-full bg-foreground" />
-              )}
-              <div
+            return (
+              <button
+                key={workspace.id}
+                onClick={() => handleWorkspaceChange(workspace.id)}
                 className={cn(
-                  "flex h-12 w-12 items-center justify-center rounded-[20px] transition-all duration-300",
-                  workspace.color,
-                  "group-hover:rounded-2xl",
-                  isActive ? "rounded-2xl shadow-inner opacity-100" : "opacity-80 group-hover:opacity-100"
+                  "relative group flex h-12 w-12 items-center justify-center rounded-[20px] transition-all duration-300",
+                  "hover:rounded-2xl active:scale-95",
+                  isActive ? "rounded-2xl shadow-sm" : ""
                 )}
+                title={workspace.name}
               >
-                <Icon className="h-6 w-6 text-white" />
-              </div>
-            </button>
-          )
-        })}
+                {isActive && (
+                  <div className="absolute -left-3 h-10 w-1 rounded-r-full bg-foreground" />
+                )}
+                <div
+                  className={cn(
+                    "flex h-12 w-12 items-center justify-center rounded-[20px] transition-all duration-300",
+                    "group-hover:rounded-2xl overflow-hidden",
+                    isActive ? "rounded-2xl shadow-inner opacity-100" : "opacity-80 group-hover:opacity-100"
+                  )}
+                  style={bgColor.startsWith('bg-') ? undefined : { backgroundColor: bgColor }}
+                >
+                  {workspace.metadata?.icon_url ? (
+                    <img src={workspace.metadata.icon_url} alt={workspace.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className={cn("flex w-full h-full items-center justify-center text-white", bgColor.startsWith('bg-') ? bgColor : '')}>
+                      <Icon className="h-6 w-6" />
+                    </div>
+                  )}
+                </div>
+              </button>
+            )
+          })
+        )}
 
         <button
           className={cn(
@@ -160,7 +150,7 @@ export function WorkspaceSelector() {
           )}
           title="Add Workspace"
           onClick={
-            ()=>{router.push("/workspace")}
+            ()=>{router.push("/workspace/create")}
           }
         >
           <Plus className="h-6 w-6 text-muted-foreground group-hover:text-foreground transition-colors" />

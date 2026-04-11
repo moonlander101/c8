@@ -23,7 +23,7 @@ export default function LoginPage() {
       {
         onSuccess: (data) => {
           setToken(data.access_token, data.user_id);
-          router.push("/");
+          router.push("/workspace/create");
         },
         onError: (err) => {
           const message =
