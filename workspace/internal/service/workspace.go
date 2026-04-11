@@ -186,3 +186,15 @@ func (s *WorkspaceService) GetAllPublicWorkspaces(ctx context.Context, query por
 
 	return workspaces, nil
 }
+
+func (s *WorkspaceService) GetWorkspacesByUserID(ctx context.Context, userID string, query ports.PaginatedQuery) ([]*domain.Workspace, error) {
+	limit := query.PageSize
+	skip := query.Page * query.PageSize
+
+	workspaces, err := s.repo.FindByUserID(ctx, userID, limit, skip)
+	if err != nil {
+		return nil, err
+	}
+
+	return workspaces, nil
+}

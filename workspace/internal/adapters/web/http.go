@@ -126,6 +126,46 @@ func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Requ
 	json.NewEncoder(w).Encode(res)
 }
 
+func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) {
+	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+		TokenHeader: r.Header.Get("Authorization"),
+	})
+	if err != nil {
+		http.Error(w, "invalid token", http.StatusUnauthorized)
+		return
+	}
+
+	userID := r.URL.Query().Get("user_id")
+	if userID == "" {
+		http.Error(w, "missing user_id query parameter", http.StatusBadRequest)
+		return
+	}
+	if user.ID != userID {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+
+	page, err := strconv.Atoi(r.URL.Query().Get("page"))
+	if err != nil {
+		page = 0
+	}
+	pageSize, err := strconv.Atoi(r.URL.Query().Get("page_size"))
+	if err != nil {
+		pageSize = 10
+	}
+
+	query := ports.NewPaginatedQuery(int64(page), int64(pageSize))
+	workspaces, err := h.workspaceService.GetWorkspacesByUserID(r.Context(), userID, query)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	res := ToGetAllPublicWorkspacesResponse(workspaces)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(res)
+}
+
 func (h *HTTPHandler) GetMedia(w http.ResponseWriter, r *http.Request) {
 	_, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),

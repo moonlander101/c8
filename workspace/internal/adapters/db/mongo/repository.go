@@ -17,6 +17,7 @@ const membersCollectionName = "workspace_members"
 const mediaCollectionName = "workspace_media"
 
 type Repository struct {
+	client            *mongo.Client
 	collection        *mongo.Collection
 	membersCollection *mongo.Collection
 }
@@ -33,13 +34,31 @@ func NewRepository(client *mongo.Client) ports.WorkspaceRepository {
 	})
 
 	return &Repository{
+		client:            client,
 		collection:        db.Collection(collectionName),
 		membersCollection: membersCol,
 	}
 }
 
 func (r *Repository) Create(ctx context.Context, workspace *domain.Workspace) error {
-	_, err := r.collection.InsertOne(ctx, toDTO(workspace))
+	session, err := r.client.StartSession()
+	if err != nil {
+		return err
+	}
+	defer session.EndSession(ctx)
+
+	_, err = session.WithTransaction(ctx, func(sessCtx context.Context) (interface{}, error) {
+		_, err := r.collection.InsertOne(sessCtx, toDTO(workspace))
+		if err != nil {
+			return nil, err
+		}
+		_, err = r.membersCollection.InsertOne(sessCtx, memberToDTO(&domain.Member{
+			UserID:      workspace.OwnerID,
+			WorkspaceID: workspace.ID,
+			Role:        domain.RoleOwner,
+		}))
+		return nil, err
+	})
 	return err
 }
 
@@ -84,6 +103,51 @@ func (r *Repository) GetAllPublic(ctx context.Context, limit, skip int64) ([]*do
 
 	var dtos []workspaceDTO
 	if err := cursor.All(ctx, &dtos); err != nil {
+		return nil, err
+	}
+
+	workspaces := make([]*domain.Workspace, len(dtos))
+	for i, dto := range dtos {
+		workspaces[i] = toDomain(&dto)
+	}
+
+	return workspaces, nil
+}
+
+func (r *Repository) FindByUserID(ctx context.Context, userID string, limit, skip int64) ([]*domain.Workspace, error) {
+	cursor, err := r.membersCollection.Find(ctx,
+		bson.D{{"user_id", userID}},
+		options.Find().SetLimit(limit).SetSkip(skip),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+
+	var memberDtos []memberDTO
+	if err := cursor.All(ctx, &memberDtos); err != nil {
+		return nil, err
+	}
+
+	if len(memberDtos) == 0 {
+		return []*domain.Workspace{}, nil
+	}
+
+	workspaceIDs := make([]string, len(memberDtos))
+	for i, m := range memberDtos {
+		workspaceIDs[i] = m.WorkspaceID
+	}
+
+	wsCursor, err := r.collection.Find(ctx,
+		bson.D{{"_id", bson.D{{"$in", workspaceIDs}}}},
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer wsCursor.Close(ctx)
+
+	var dtos []workspaceDTO
+	if err := wsCursor.All(ctx, &dtos); err != nil {
 		return nil, err
 	}
 
