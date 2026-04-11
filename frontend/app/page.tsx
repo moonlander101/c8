@@ -1,21 +1,30 @@
-import { Hero } from "@/components/hero";
-import Overview from "@/components/overview";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/use-auth";
+import LandingPage from "@/components/landing/landing-page";
+import { Spinner } from "@/components/ui/spinner";
 
 export default function Home() {
-  return (
-    <div>
-      <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-md bg-background/50">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="flex items-center justify-between h-16">
-            <h1 className="text-xl font-bold text-primary">C8</h1>
-          </div>
-        </div>
-      </nav>
+  const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const [isLoading, setIsLoading] = useState<boolean>(false);
 
-      <Hero />
-      <div className="w-full bg-accent/20">
-        <Overview/>
-      </div>
-    </div>
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.push("/workspace");
+      setIsLoading(false)
+    } else {
+      setIsLoading(true)
+    }
+  }, [isAuthenticated, router]);
+
+  if (isAuthenticated) {
+    return <Spinner/>;
+  }
+
+  return (
+    isLoading ? <LandingPage/> : <Spinner/>
   );
 }

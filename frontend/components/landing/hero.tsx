@@ -1,6 +1,13 @@
+"use client";
+
 import { ArrowRight, BookOpen, GitPullRequest, MessageSquare } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { useRouter } from "next/navigation";
 
 export function Hero() {
+  const { isAuthenticated } = useAuth();
+  const router = useRouter();
+
   return (
     <section className="relative max-h-[100vh] flex items-center bg-background overflow-hidden selection:bg-primary/20">
       <div className="w-full max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
@@ -18,8 +25,11 @@ export function Hero() {
             </p>
             
             <div className="flex items-center gap-4 mt-10">
-              <button className="inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground font-medium px-7 py-3.5 rounded-lg shadow-sm hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-                Create Workspace
+              <button 
+                onClick={() => router.push("/workspace")}
+                className="inline-flex items-center justify-center gap-2 bg-primary text-primary-foreground font-medium px-7 py-3.5 rounded-lg shadow-sm hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                {isAuthenticated ? "Go to Workspace" : "Create Workspace"}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

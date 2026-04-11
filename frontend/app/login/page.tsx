@@ -22,7 +22,7 @@ export default function LoginPage() {
       { username, password },
       {
         onSuccess: (data) => {
-          setToken(data.access_token);
+          setToken(data.access_token, data.user_id);
           router.push("/");
         },
         onError: (err) => {
