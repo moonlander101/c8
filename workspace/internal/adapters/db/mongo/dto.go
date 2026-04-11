@@ -1,6 +1,7 @@
 package mongo
 
 import (
+	"github.com/google/uuid"
 	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
 )
@@ -34,6 +35,7 @@ func toDTO(w *domain.Workspace) *workspaceDTO {
 }
 
 type memberDTO struct {
+	ID          string `bson:"_id"`
 	WorkspaceID string `bson:"workspace_id"`
 	UserID      string `bson:"user_id"`
 	Role        string `bson:"role"`
@@ -41,6 +43,7 @@ type memberDTO struct {
 
 func memberToDTO(m *domain.Member) *memberDTO {
 	return &memberDTO{
+		ID:          uuid.New().String(),
 		WorkspaceID: m.WorkspaceID,
 		UserID:      m.UserID,
 		Role:        m.Role,

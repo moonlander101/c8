@@ -17,7 +17,6 @@ const membersCollectionName = "workspace_members"
 const mediaCollectionName = "workspace_media"
 
 type Repository struct {
-	client            *mongo.Client
 	collection        *mongo.Collection
 	membersCollection *mongo.Collection
 }
@@ -34,31 +33,21 @@ func NewRepository(client *mongo.Client) ports.WorkspaceRepository {
 	})
 
 	return &Repository{
-		client:            client,
 		collection:        db.Collection(collectionName),
 		membersCollection: membersCol,
 	}
 }
 
 func (r *Repository) Create(ctx context.Context, workspace *domain.Workspace) error {
-	session, err := r.client.StartSession()
+	_, err := r.collection.InsertOne(ctx, toDTO(workspace))
 	if err != nil {
 		return err
 	}
-	defer session.EndSession(ctx)
-
-	_, err = session.WithTransaction(ctx, func(sessCtx context.Context) (interface{}, error) {
-		_, err := r.collection.InsertOne(sessCtx, toDTO(workspace))
-		if err != nil {
-			return nil, err
-		}
-		_, err = r.membersCollection.InsertOne(sessCtx, memberToDTO(&domain.Member{
-			UserID:      workspace.OwnerID,
-			WorkspaceID: workspace.ID,
-			Role:        domain.RoleOwner,
-		}))
-		return nil, err
-	})
+	_, err = r.membersCollection.InsertOne(ctx, memberToDTO(&domain.Member{
+		UserID:      workspace.OwnerID,
+		WorkspaceID: workspace.ID,
+		Role:        domain.RoleOwner,
+	}))
 	return err
 }
 

@@ -19,6 +19,20 @@ type GetWorkspaceResponse struct {
 	OwnerID  string            `json:"owner_id"`
 }
 
+func ToGetWorkspaceResponse(workspace *domain.Workspace) *GetWorkspaceResponse {
+	return &GetWorkspaceResponse{
+		ID:   workspace.ID,
+		Name: workspace.Name,
+		Metadata: map[string]string{
+			"description":      workspace.Metadata.Description,
+			"banner_id":        workspace.Metadata.BannerID,
+			"icon_id":          workspace.Metadata.IconID,
+			"background_color": workspace.Metadata.IconBackgroundColor,
+		},
+		OwnerID: workspace.OwnerID,
+	}
+}
+
 func ToGetAllPublicWorkspacesResponse(workspace []*domain.Workspace) []*GetWorkspaceResponse {
 	responses := make([]*GetWorkspaceResponse, len(workspace))
 	for i, w := range workspace {

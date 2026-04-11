@@ -72,7 +72,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(result)
+	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result))
 }
 
 func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +93,7 @@ func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(result)
+	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result))
 }
 
 func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Request) {
