@@ -52,35 +52,19 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	}
 
 	access := r.FormValue("access")
-	if access == "" {
-		access = "private"
-	}
 
-	cmd := ports.CreateWorkspaceCommand{
-		Name:    r.FormValue("name"),
-		OwnerID: user.ID,
-		Access:  access,
-		Metadata: ports.WorkspaceMetadata{
-			Description: r.FormValue("description"),
-			Banner: ports.WorkspaceFile{
-				Name: bannerFilename,
-				Data: bannerData,
-			},
-			Icon: ports.WorkspaceFile{
-				Name: iconFilename,
-				Data: iconData,
-			},
-			IconBackgroundColor: r.FormValue("icon_background_color"),
-		},
-	}
-
-	if cmd.Name == "" || cmd.OwnerID == "" {
-		log.Println("Invalid command : ", cmd.Metadata.Description, cmd.Name)
-		http.Error(w, "name and owner_id are required", http.StatusBadRequest)
+	cmd, err := ports.NewCreateWorkspaceCommand(
+		r.FormValue("name"), user.ID, access,
+		r.FormValue("description"), r.FormValue("icon_background_color"),
+		ports.WorkspaceFile{Name: bannerFilename, Data: bannerData},
+		ports.WorkspaceFile{Name: iconFilename, Data: iconData},
+	)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	result, err := h.workspaceService.CreateWorkspace(r.Context(), cmd)
+	result, err := h.workspaceService.CreateWorkspace(r.Context(), *cmd)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

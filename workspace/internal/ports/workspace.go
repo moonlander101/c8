@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"errors"
 
 	"github.com/moonlander101/c8-workspace/internal/domain"
 )
@@ -48,6 +49,26 @@ type AddMemberCommand struct {
 	WorkspaceID string
 	UserID      string
 	Role        string
+}
+
+func NewCreateWorkspaceCommand(name, ownerID, access, description, iconBgColor string, banner, icon WorkspaceFile) (*CreateWorkspaceCommand, error) {
+	if name == "" || ownerID == "" {
+		return nil, errors.New("name and owner_id are required")
+	}
+	if access == "" {
+		access = "private"
+	}
+	return &CreateWorkspaceCommand{
+		Name:    name,
+		OwnerID: ownerID,
+		Access:  access,
+		Metadata: WorkspaceMetadata{
+			Description:         description,
+			Banner:              banner,
+			Icon:                icon,
+			IconBackgroundColor: iconBgColor,
+		},
+	}, nil
 }
 
 type WorkspaceResult struct {
