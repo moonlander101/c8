@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
 # Requested service names. Some may be aliases/typos; resolution below handles fallbacks.
-REQUESTED_SERVICES=( "workspaces" "chat" "auth")
+REQUESTED_SERVICES=( "workspaces" "chat" "auth" "frontend")
 
 declare -a pids=()
 
@@ -45,9 +45,32 @@ start_service() {
 	pids+=("$!")
 }
 
+start_frontend() {
+	local abs_dir="$ROOT_DIR/frontend"
+
+	if [[ ! -d "$abs_dir" ]]; then
+		echo "[warn] skipping 'frontend': directory not found at $abs_dir"
+		return
+	fi
+
+	if [[ ! -f "$abs_dir/package.json" ]]; then
+		echo "[warn] skipping 'frontend': missing package.json in $abs_dir"
+		return
+	fi
+
+	echo "[info] starting 'frontend' from $abs_dir"
+	(
+		cd "$abs_dir"
+		prefix="$(colorize "[frontend]" 32)"
+		npm install --silent && npm run dev 2>&1 | sed -u "s|^|${prefix} |"
+	) &
+
+	pids+=("$!")
+}
+
 colorize() {
   local text="$1"
-  local colors=(31 32 33 34 35 36)
+  local colors=(31 32 33 34 35 36 91 92 93 94 95 96 97)
   local color="${colors[RANDOM % ${#colors[@]}]}"
   local esc reset
 
@@ -68,6 +91,10 @@ cleanup() {
 trap cleanup INT TERM EXIT
 
 for service in "${REQUESTED_SERVICES[@]}"; do
+	if [[ "$service" == "frontend" ]]; then
+		start_frontend
+		continue
+	fi
 	start_service "$service"
 done
 
