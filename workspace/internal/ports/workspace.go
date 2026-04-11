@@ -10,6 +10,25 @@ type CreateWorkspaceCommand struct {
 	Name     string
 	Metadata WorkspaceMetadata
 	OwnerID  string
+	Access   string
+}
+
+type PaginatedQuery struct {
+	Page     int64
+	PageSize int64
+}
+
+func NewPaginatedQuery(page, pageSize int64) PaginatedQuery {
+	if page < 0 {
+		page = 0
+	}
+	if pageSize <= 0 || pageSize > 100 {
+		pageSize = 10
+	}
+	return PaginatedQuery{
+		Page:     page,
+		PageSize: pageSize,
+	}
 }
 
 type WorkspaceMetadata struct {
@@ -41,6 +60,7 @@ type WorkspaceService interface {
 	CreateWorkspace(ctx context.Context, cmd CreateWorkspaceCommand) (*domain.Workspace, error)
 	GetWorkspace(ctx context.Context, id string) (*domain.Workspace, error)
 	GetAllWorkspaces(ctx context.Context) ([]*domain.Workspace, error)
+	GetAllPublicWorkspaces(ctx context.Context, query PaginatedQuery) ([]*domain.Workspace, error)
 	GetMediaURL(ctx context.Context, mediaID string) (string, error)
 	AddMember(ctx context.Context, cmd AddMemberCommand) error
 }

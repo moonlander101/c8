@@ -35,6 +35,10 @@ func NewWorkspaceService(repo ports.WorkspaceRepository, mediaRepo ports.MediaRe
 }
 
 func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.CreateWorkspaceCommand) (*domain.Workspace, error) {
+	if cmd.Access != domain.AccessPublic && cmd.Access != domain.AccessPrivate {
+		return nil, errors.New("access must be 'public' or 'private'")
+	}
+
 	workspaceID := uuid.New().String()
 
 	bannerExt, err := validateImageType(cmd.Metadata.Banner.Name)
@@ -91,6 +95,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.Create
 		Name:     cmd.Name,
 		Metadata: dMetadata,
 		OwnerID:  cmd.OwnerID,
+		Access:   cmd.Access,
 	}
 
 	if err := s.repo.Create(ctx, workspace); err != nil {
@@ -163,6 +168,18 @@ func (s *WorkspaceService) GetMediaURL(ctx context.Context, mediaID string) (str
 
 func (s *WorkspaceService) GetAllWorkspaces(ctx context.Context) ([]*domain.Workspace, error) {
 	workspaces, err := s.repo.FindAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return workspaces, nil
+}
+
+func (s *WorkspaceService) GetAllPublicWorkspaces(ctx context.Context, query ports.PaginatedQuery) ([]*domain.Workspace, error) {
+	limit := query.PageSize
+	skip := query.Page * query.PageSize
+
+	workspaces, err := s.repo.GetAllPublic(ctx, limit, skip)
 	if err != nil {
 		return nil, err
 	}

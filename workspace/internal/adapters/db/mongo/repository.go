@@ -75,6 +75,26 @@ func (r *Repository) FindAll(ctx context.Context) ([]*domain.Workspace, error) {
 	return workspaces, nil
 }
 
+func (r *Repository) GetAllPublic(ctx context.Context, limit, skip int64) ([]*domain.Workspace, error) {
+	cursor, err := r.collection.Find(ctx, bson.D{{"access", "public"}}, options.Find().SetLimit(limit).SetSkip(skip))
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+
+	var dtos []workspaceDTO
+	if err := cursor.All(ctx, &dtos); err != nil {
+		return nil, err
+	}
+
+	workspaces := make([]*domain.Workspace, len(dtos))
+	for i, dto := range dtos {
+		workspaces[i] = toDomain(&dto)
+	}
+
+	return workspaces, nil
+}
+
 func (r *Repository) AddMember(ctx context.Context, member *domain.Member) error {
 	_, err := r.membersCollection.InsertOne(ctx, memberToDTO(member))
 	if err != nil {

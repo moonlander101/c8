@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strconv"
 
 	"github.com/moonlander101/c8-workspace/internal/ports"
 )
@@ -50,9 +51,15 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	access := r.FormValue("access")
+	if access == "" {
+		access = "private"
+	}
+
 	cmd := ports.CreateWorkspaceCommand{
 		Name:    r.FormValue("name"),
 		OwnerID: user.ID,
+		Access:  access,
 		Metadata: ports.WorkspaceMetadata{
 			Description: r.FormValue("description"),
 			Banner: ports.WorkspaceFile{
@@ -105,7 +112,7 @@ func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(result)
 }
 
-func (h *HTTPHandler) GetAllWorkspaces(w http.ResponseWriter, r *http.Request) {
+func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Request) {
 	_, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
@@ -114,14 +121,25 @@ func (h *HTTPHandler) GetAllWorkspaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	workspaces, err := h.workspaceService.GetAllWorkspaces(r.Context())
+	page, err := strconv.Atoi(r.URL.Query().Get("page"))
+	if err != nil {
+		page = 0
+	}
+	pageSize, err := strconv.Atoi(r.URL.Query().Get("page_size"))
+	if err != nil {
+		pageSize = 10
+	}
+
+	query := ports.NewPaginatedQuery(int64(page), int64(pageSize))
+	workspaces, err := h.workspaceService.GetAllPublicWorkspaces(r.Context(), query)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	res := ToGetAllPublicWorkspacesResponse(workspaces)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(workspaces)
+	json.NewEncoder(w).Encode(res)
 }
 
 func (h *HTTPHandler) GetMedia(w http.ResponseWriter, r *http.Request) {

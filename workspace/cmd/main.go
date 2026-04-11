@@ -51,7 +51,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /workspaces", httpHandler.CreateWorkspace)
 	mux.HandleFunc("PUT /workspaces/member", httpHandler.AddMember)
-	mux.HandleFunc("GET /workspaces", httpHandler.GetAllWorkspaces)
+	mux.HandleFunc("GET /workspaces", httpHandler.GetAllPublicWorkspaces)
 	mux.HandleFunc("GET /workspaces/{id}", httpHandler.GetWorkspaceByID)
 	mux.HandleFunc("GET /workspaces/media/{id}", httpHandler.GetMedia)
 
