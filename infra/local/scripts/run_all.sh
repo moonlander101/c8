@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-set -euo pipefail
+set -meuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
@@ -84,7 +84,9 @@ cleanup() {
 	if [[ ${#pids[@]} -gt 0 ]]; then
 		echo
 		echo "[info] stopping services..."
-		kill "${pids[@]}" 2>/dev/null || true
+		for pid in "${pids[@]}"; do
+			kill -- -"$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
+		done
 	fi
 }
 
