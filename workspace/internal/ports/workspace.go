@@ -85,9 +85,15 @@ type WorkspaceResult struct {
 	OwnerID string `json:"owner_id"`
 }
 
+type WorkspaceDetailsResult struct {
+	ID        string `json:"id"`
+	BannerRef string `json:"banner_ref"`
+}
+
 type WorkspaceService interface {
 	CreateWorkspace(ctx context.Context, cmd CreateWorkspaceCommand) (*domain.Workspace, error)
 	GetWorkspace(ctx context.Context, id string) (*domain.Workspace, error)
+	GetWorkspaceDetails(ctx context.Context, workspaceID, userID string) (*WorkspaceDetailsResult, error)
 	GetAllWorkspaces(ctx context.Context) ([]*domain.Workspace, error)
 	GetAllPublicWorkspaces(ctx context.Context, query PaginatedQuery) ([]*domain.Workspace, error)
 	GetWorkspacesByUserID(ctx context.Context, userID string, query PaginatedQuery) ([]*domain.Workspace, error)

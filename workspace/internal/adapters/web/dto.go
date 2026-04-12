@@ -83,6 +83,11 @@ type ErrorResponse struct {
 	Code     int
 }
 
+type WorkspaceDetailsResponse struct {
+	ID        string `json:"id"`
+	BannerRef string `json:"banner_ref"`
+}
+
 func GenericResponsePayload(msg string, code int) ErrorResponse {
 	payload, _ := json.Marshal(map[string]string{
 		"message": msg,

@@ -159,6 +159,20 @@ func (r *Repository) AddMember(ctx context.Context, member *domain.Member) error
 	return nil
 }
 
+func (r *Repository) IsMember(ctx context.Context, workspaceID, userID string) (bool, error) {
+	err := r.membersCollection.FindOne(ctx, bson.D{
+		{Key: "workspace_id", Value: workspaceID},
+		{Key: "user_id", Value: userID},
+	}).Err()
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
 type MediaRepository struct {
 	collection *mongo.Collection
 }

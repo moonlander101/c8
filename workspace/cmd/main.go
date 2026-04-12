@@ -54,6 +54,7 @@ func main() {
 	mux.HandleFunc("GET /workspaces", httpHandler.GetAllPublicWorkspaces)
 	mux.HandleFunc("GET /workspaces/user", httpHandler.GetUserWorkspaces)
 	mux.HandleFunc("GET /workspaces/{id}", httpHandler.GetWorkspaceByID)
+	mux.HandleFunc("GET /workspaces/details/{id}", httpHandler.GetWorkspaceDetails)
 	mux.HandleFunc("GET /workspaces/media/{id}", httpHandler.GetMedia)
 
 	c := cors.New(cors.Options{

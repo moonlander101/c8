@@ -1,13 +1,16 @@
 "use client"
 
-import { ArrowRight } from "lucide-react"
+import { use } from "react"
+import { ArrowRight, Loader2 } from "lucide-react"
 import { APPS } from "@/types/workspace"
 import { useWorkspace } from "@/contexts/workspace"
 import { ICON_BY_URN } from "@/lib/workspace-icons"
-import { Loader2 } from "lucide-react"
+import { useFetchWorkspaceDetails } from "@/repositories/workspace.repository"
 
-export default function WorkspacePage() {
+export default function WorkspacePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params)
   const workspace = useWorkspace()
+  const { data: details, isLoading: detailsLoading } = useFetchWorkspaceDetails(id)
 
   if (!workspace) {
     return (
@@ -20,20 +23,31 @@ export default function WorkspacePage() {
   const iconRef = workspace.metadata?.icon_ref || ""
   const isUpload = iconRef.startsWith("http")
   const PresetIcon = !isUpload && iconRef ? ICON_BY_URN[iconRef] : undefined
+  const hasBanner = details?.banner_ref && details.banner_ref !== ""
 
   return (
     <div className="flex h-full w-full flex-col bg-background">
-      {workspace.metadata?.banner_id && (
+      {detailsLoading ? (
+        <div className="h-64 md:h-80 w-full bg-muted animate-pulse" />
+      ) : hasBanner ? (
         <div className="relative h-64 md:h-80 w-full overflow-hidden">
           <div 
             className="absolute inset-0 bg-cover bg-center transition-transform duration-700 hover:scale-105"
-            style={{ backgroundImage: `url(http://localhost:8082/workspaces/media/${workspace.metadata.banner_id})` }}
+            style={{ backgroundImage: `url(${details?.banner_ref})` }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent" />
         </div>
+      ) : (
+        <div className="relative h-64 md:h-80 w-full overflow-hidden">
+          <div 
+            className="absolute inset-0 opacity-30"
+            style={{ backgroundColor: workspace.metadata?.background_color || "#3B82F6" }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent" />
+        </div>
       )}
 
-      <div className={`${workspace.metadata?.banner_id ? "-mt-20" : "mt-8"} px-6 md:px-8 pb-8`}>
+      <div className="-mt-20 px-6 md:px-8 pb-8">
         <div className="max-w-5xl mx-auto">
           <div className="flex items-end gap-6 mb-8">
             <div 

@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -107,6 +108,38 @@ func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result, h.resolveIconURLs(r.Context(), []*domain.Workspace{result})))
+}
+
+func (h *HTTPHandler) GetWorkspaceDetails(w http.ResponseWriter, r *http.Request) {
+	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+		TokenHeader: r.Header.Get("Authorization"),
+	})
+	if err != nil {
+		http.Error(w, "invalid token", http.StatusUnauthorized)
+		return
+	}
+
+	workspaceID := r.PathValue("id")
+	if workspaceID == "" {
+		http.Error(w, "missing id path parameter", http.StatusBadRequest)
+		return
+	}
+
+	result, err := h.workspaceService.GetWorkspaceDetails(r.Context(), workspaceID, user.ID)
+	if err != nil {
+		if errors.Is(err, domain.ErrAccessDenied) {
+			http.Error(w, err.Error(), http.StatusForbidden)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(WorkspaceDetailsResponse{
+		ID:        result.ID,
+		BannerRef: result.BannerRef,
+	})
 }
 
 func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Request) {

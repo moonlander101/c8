@@ -16,6 +16,11 @@ export type Workspace = {
   owner_id: string
 }
 
+export type WorkspaceDetails = {
+  id: string
+  banner_ref: string
+}
+
 export const APPS = {
   "chat" : {
     id: "chat",

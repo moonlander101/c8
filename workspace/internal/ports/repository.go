@@ -15,6 +15,7 @@ type WorkspaceRepository interface {
 	GetAllPublic(ctx context.Context, limit, skip int64) ([]*domain.Workspace, error)
 	FindByUserID(ctx context.Context, userID string, limit, skip int64) ([]*domain.Workspace, error)
 	AddMember(ctx context.Context, member *domain.Member) error
+	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
 }
 
 type MediaRepository interface {

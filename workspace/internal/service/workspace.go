@@ -157,6 +157,39 @@ func (s *WorkspaceService) AddMember(ctx context.Context, cmd ports.AddMemberCom
 	return s.repo.AddMember(ctx, member)
 }
 
+func (s *WorkspaceService) GetWorkspaceDetails(ctx context.Context, workspaceID, userID string) (*ports.WorkspaceDetailsResult, error) {
+	workspace, err := s.repo.FindByID(ctx, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	if workspace == nil {
+		return nil, errors.New("workspace not found")
+	}
+
+	isMember, err := s.repo.IsMember(ctx, workspaceID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !isMember {
+		return nil, domain.ErrAccessDenied
+	}
+
+	var bannerRef string
+	if workspace.Metadata.BannerID != "" {
+		url, err := s.GetMediaURL(ctx, workspace.Metadata.BannerID)
+		if err != nil {
+			log.Printf("failed to resolve banner URL for workspace %s: %v", workspaceID, err)
+		} else {
+			bannerRef = url
+		}
+	}
+
+	return &ports.WorkspaceDetailsResult{
+		ID:        workspace.ID,
+		BannerRef: bannerRef,
+	}, nil
+}
+
 func (s *WorkspaceService) GetWorkspace(ctx context.Context, id string) (*domain.Workspace, error) {
 	workspace, err := s.repo.FindByID(ctx, id)
 	if err != nil {

@@ -1,6 +1,6 @@
 import client from "@/lib/api" 
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { Workspace } from "@/types/workspace"
+import { Workspace, WorkspaceDetails } from "@/types/workspace"
 
 const BASE_URL = "http://localhost:8082"
 
@@ -47,4 +47,18 @@ export const useCreateWorkspace = function () {
     return useMutation({
         mutationFn: createWorkspace,
     });
+}
+
+export const useFetchWorkspaceDetails = function (workspaceId: string | null) {
+    const fetchWorkspaceDetails = async function () {
+        if (!workspaceId) throw new Error("Workspace ID is required");
+        const response = await client.get<WorkspaceDetails>(BASE_URL + "/workspaces/details/" + workspaceId);
+        return response.data;
+    }
+
+    return useQuery({
+        queryKey: ["fetchWorkspaceDetails", workspaceId],
+        queryFn: fetchWorkspaceDetails,
+        enabled: !!workspaceId,
+    })
 }

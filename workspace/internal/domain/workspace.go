@@ -1,5 +1,7 @@
 package domain
 
+import "errors"
+
 const (
 	AccessPublic  = "public"
 	AccessPrivate = "private"
@@ -104,6 +106,8 @@ var AllowedImageTypes = map[string]bool{
 	".jpg":  true,
 	".jpeg": true,
 }
+
+var ErrAccessDenied = errors.New("access denied: user is not a member of this workspace")
 
 type Member struct {
 	UserID      string `json:"user_id" bson:"user_id"`
