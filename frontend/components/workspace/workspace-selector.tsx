@@ -3,18 +3,18 @@
 import * as React from "react"
 import { useRouter, usePathname } from "next/navigation"
 import {
-  Building2,
   Plus,
   Home,
   MessageSquare,
   FileText,
   GitPullRequest,
-  Loader2,
   AlertCircle,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/hooks/use-auth"
 import { useFetchUserWorkspaces } from "@/repositories/workspace.repository"
+import { Skeleton } from "@/components/ui/skeleton"
+import { ICON_BY_URN } from "@/lib/workspace-icons"
 
 const workspaceApps = [
   { id: "chat", name: "Chat", icon: MessageSquare },
@@ -93,9 +93,11 @@ export function WorkspaceSelector() {
       {/* Workspaces Section */}
       <div className="flex flex-col gap-2 flex-1 overflow-y-auto no-scrollbar py-1 w-full items-center">
         {workspacesLoading ? (
-          <div className="flex items-center justify-center h-12 w-12 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" />
-          </div>
+          <>
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-12 w-12 rounded-[20px]" />
+            ))}
+          </>
         ) : isError ? (
           <div className="flex items-center justify-center h-12 w-12 text-destructive/60" title="Failed to load workspaces">
             <AlertCircle className="h-5 w-5" />
@@ -103,9 +105,10 @@ export function WorkspaceSelector() {
         ) : (
           workspacesData?.map((workspace) => {
             const isActive = workspace.id === currentWorkspaceId
-            // We use Building2 as default icon for now, and a default color
-            const Icon = Building2
-            const bgColor = workspace.metadata?.background_color || "bg-blue-500"
+            const bgColor = workspace.metadata?.background_color || "#3B82F6"
+            const iconRef = workspace.metadata?.icon_ref || ""
+            const isUpload = iconRef.startsWith("http")
+            const PresetIcon = !isUpload ? ICON_BY_URN[iconRef] : undefined
 
             return (
               <button
@@ -127,14 +130,14 @@ export function WorkspaceSelector() {
                     "group-hover:rounded-2xl overflow-hidden",
                     isActive ? "rounded-2xl shadow-inner opacity-100" : "opacity-80 group-hover:opacity-100"
                   )}
-                  style={bgColor.startsWith('bg-') ? undefined : { backgroundColor: bgColor }}
+                  style={{ backgroundColor: bgColor }}
                 >
-                  {workspace.metadata?.icon_url ? (
-                    <img src={workspace.metadata.icon_url} alt={workspace.name} className="w-full h-full object-cover" />
+                  {isUpload ? (
+                    <img src={iconRef} alt={workspace.name} className="w-full h-full object-cover" />
+                  ) : PresetIcon ? (
+                    <PresetIcon className="h-6 w-6 text-white" />
                   ) : (
-                    <div className={cn("flex w-full h-full items-center justify-center text-white", bgColor.startsWith('bg-') ? bgColor : '')}>
-                      <Icon className="h-6 w-6" />
-                    </div>
+                    <span className="text-lg font-semibold text-white">{workspace.name.charAt(0).toUpperCase()}</span>
                   )}
                 </div>
               </button>

@@ -19,10 +19,17 @@ type GetWorkspaceResponse struct {
 	OwnerID  string            `json:"owner_id"`
 }
 
-func ToGetWorkspaceResponse(workspace *domain.Workspace) *GetWorkspaceResponse {
+func ToGetWorkspaceResponse(workspace *domain.Workspace, iconURLs map[string]string) *GetWorkspaceResponse {
+	iconRef := workspace.Metadata.IconRef
+	if workspace.Metadata.IconType == domain.IconTypeUpload {
+		if url, ok := iconURLs[iconRef]; ok {
+			iconRef = url
+		}
+	}
+
 	metadata := map[string]string{
 		"description": workspace.Metadata.Description,
-		"icon_ref":    workspace.Metadata.IconRef,
+		"icon_ref":    iconRef,
 		"icon_type":   workspace.Metadata.IconType,
 	}
 	if workspace.Metadata.BannerID != "" {
@@ -39,12 +46,19 @@ func ToGetWorkspaceResponse(workspace *domain.Workspace) *GetWorkspaceResponse {
 	}
 }
 
-func ToGetAllPublicWorkspacesResponse(workspace []*domain.Workspace) []*GetWorkspaceResponse {
-	responses := make([]*GetWorkspaceResponse, len(workspace))
-	for i, w := range workspace {
+func ToGetAllPublicWorkspacesResponse(workspaces []*domain.Workspace, iconURLs map[string]string) []*GetWorkspaceResponse {
+	responses := make([]*GetWorkspaceResponse, len(workspaces))
+	for i, w := range workspaces {
+		iconRef := w.Metadata.IconRef
+		if w.Metadata.IconType == domain.IconTypeUpload {
+			if url, ok := iconURLs[iconRef]; ok {
+				iconRef = url
+			}
+		}
+
 		metadata := map[string]string{
 			"description": w.Metadata.Description,
-			"icon_ref":    w.Metadata.IconRef,
+			"icon_ref":    iconRef,
 			"icon_type":   w.Metadata.IconType,
 		}
 		if w.Metadata.BannerID != "" {

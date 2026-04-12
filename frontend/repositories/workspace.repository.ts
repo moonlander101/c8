@@ -7,7 +7,7 @@ type Workspace = {
     id: string;
     name: string;
     metadata?: {
-        icon_url?: string;
+        icon_ref?: string;
         background_color?: string;
         description?: string;
     }

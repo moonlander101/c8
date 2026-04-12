@@ -8,7 +8,7 @@ import { useFetchWorkspaces } from "@/repositories/workspace.repository"
 type WorkSpaceMetadata = {
   description: string
   banner_url: string
-  icon_url: string
+  icon_ref: string
   background_color: string
 }
 
@@ -26,7 +26,7 @@ const workspaces: Workspace[] = [
     metadata: {
       description: "A collaborative space for designers and developers to create beautiful products together",
       banner_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1920&q=80",
-      icon_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&q=80",
+      icon_ref: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&q=80",
       background_color: "#6366f1",
     },
     owner_id: "user-001",
@@ -37,7 +37,7 @@ const workspaces: Workspace[] = [
     metadata: {
       description: "Central workspace for all engineering teams to collaborate on technical projects",
       banner_url: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=1920&q=80",
-      icon_url: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=200&q=80",
+      icon_ref: "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=200&q=80",
       background_color: "#3b82f6",
     },
     owner_id: "user-002",
@@ -48,7 +48,7 @@ const workspaces: Workspace[] = [
     metadata: {
       description: "Creative workspace for marketing campaigns, content strategy, and brand initiatives",
       banner_url: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=1920&q=80",
-      icon_url: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=200&q=80",
+      icon_ref: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=200&q=80",
       background_color: "#ec4899",
     },
     owner_id: "user-003",
@@ -59,7 +59,7 @@ const workspaces: Workspace[] = [
     metadata: {
       description: "Dedicated space for product discovery, roadmapping, and feature development",
       banner_url: "https://images.unsplash.com/photo-1507925921958-8a62f3d1a50d?w=1920&q=80",
-      icon_url: "https://images.unsplash.com/photo-1507925921958-8a62f3d1a50d?w=200&q=80",
+      icon_ref: "https://images.unsplash.com/photo-1507925921958-8a62f3d1a50d?w=200&q=80",
       background_color: "#f59e0b",
     },
     owner_id: "user-004",
@@ -70,7 +70,7 @@ const workspaces: Workspace[] = [
     metadata: {
       description: "User research, analytics, and data science workspace for informed decision making",
       banner_url: "https://images.unsplash.com/photo-1531482615713-2afd69097998?w=1920&q=80",
-      icon_url: "https://images.unsplash.com/photo-1531482615713-2afd69097998?w=200&q=80",
+      icon_ref: "https://images.unsplash.com/photo-1531482615713-2afd69097998?w=200&q=80",
       background_color: "#10b981",
     },
     owner_id: "user-005",
@@ -81,7 +81,7 @@ const workspaces: Workspace[] = [
     metadata: {
       description: "Streamline workflows, processes, and team coordination in one centralized workspace",
       banner_url: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1920&q=80",
-      icon_url: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=200&q=80",
+      icon_ref: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=200&q=80",
       background_color: "#8b5cf6",
     },
     owner_id: "user-006",
@@ -92,7 +92,7 @@ const workspaces: Workspace[] = [
     metadata: {
       description: "Experimental space for testing new ideas, prototypes, and cutting-edge technologies",
       banner_url: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=1920&q=80",
-      icon_url: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=200&q=80",
+      icon_ref: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=200&q=80",
       background_color: "#ef4444",
     },
     owner_id: "user-007",
@@ -103,7 +103,7 @@ const workspaces: Workspace[] = [
     metadata: {
       description: "Support, onboarding, and customer relationship management workspace",
       banner_url: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=1920&q=80",
-      icon_url: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=200&q=80",
+      icon_ref: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=200&q=80",
       background_color: "#06b6d4",
     },
     owner_id: "user-008",
@@ -170,7 +170,7 @@ export default function WorkspaceListPage() {
                     style={{ backgroundColor: workspace.metadata.background_color }}
                   >
                     <img 
-                      src={workspace.metadata.icon_url}
+                      src={workspace.metadata.icon_ref}
                       alt={workspace.name}
                       className="h-full w-full object-cover"
                     />

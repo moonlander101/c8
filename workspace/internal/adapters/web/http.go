@@ -1,11 +1,13 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
 	"strconv"
 
+	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
 )
 
@@ -83,7 +85,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result))
+	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result, h.resolveIconURLs(r.Context(), []*domain.Workspace{result})))
 }
 
 func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
@@ -104,7 +106,7 @@ func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result))
+	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result, h.resolveIconURLs(r.Context(), []*domain.Workspace{result})))
 }
 
 func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Request) {
@@ -131,7 +133,7 @@ func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Requ
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	res := ToGetAllPublicWorkspacesResponse(workspaces)
+	res := ToGetAllPublicWorkspacesResponse(workspaces, h.resolveIconURLs(r.Context(), workspaces))
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(res)
@@ -171,7 +173,7 @@ func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	res := ToGetAllPublicWorkspacesResponse(workspaces)
+	res := ToGetAllPublicWorkspacesResponse(workspaces, h.resolveIconURLs(r.Context(), workspaces))
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(res)
@@ -238,4 +240,19 @@ func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	w.Write(createRes.Response)
+}
+
+func (h *HTTPHandler) resolveIconURLs(ctx context.Context, workspaces []*domain.Workspace) map[string]string {
+	iconURLs := make(map[string]string)
+	for _, ws := range workspaces {
+		if ws.Metadata.IconType == domain.IconTypeUpload && ws.Metadata.IconRef != "" {
+			url, err := h.workspaceService.GetMediaURL(ctx, ws.Metadata.IconRef)
+			if err != nil {
+				log.Printf("failed to resolve icon URL for media %s: %v", ws.Metadata.IconRef, err)
+				continue
+			}
+			iconURLs[ws.Metadata.IconRef] = url
+		}
+	}
+	return iconURLs
 }

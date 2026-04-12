@@ -36,7 +36,7 @@ const apps = [
 type WorkSpaceMetadata = {
   description: string
   banner_url: string
-  icon_url: string
+  icon_ref: string
   background_color: string
 }
 
@@ -53,7 +53,7 @@ const mockWorkspace: Workspace = {
   metadata: {
     description: "A collaborative space for designers and developers to create beautiful products together",
     banner_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1920&q=80",
-    icon_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&q=80",
+    icon_ref: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&q=80",
     background_color: "#6366f1",
   },
   owner_id: "user-001",
@@ -81,7 +81,7 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
               style={{ animationDelay: "0ms" }}
             >
               <img 
-                src={workspace.metadata.icon_url} 
+                src={workspace.metadata.icon_ref} 
                 alt={workspace.name}
                 className="h-full w-full object-cover"
               />
