@@ -1,17 +1,10 @@
 import client from "@/lib/api" 
 import { useMutation, useQuery } from "@tanstack/react-query"
+import { Workspace } from "@/types/workspace"
 
 const BASE_URL = "http://localhost:8082"
 
-type Workspace = {
-    id: string;
-    name: string;
-    metadata?: {
-        icon_ref?: string;
-        background_color?: string;
-        description?: string;
-    }
-}
+export type { Workspace }
 
 export const useFetchWorkspaces = function () {
     const fetchWorkspaces = async function () {

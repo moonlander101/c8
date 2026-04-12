@@ -1,98 +1,69 @@
 "use client"
 
-import * as React from "react"
-import { use } from "react"
-import { 
-  MessageSquare, 
-  FileText, 
-  ArrowRight,
-  GitPullRequest,
-} from "lucide-react"
+import { ArrowRight } from "lucide-react"
+import { APPS } from "@/types/workspace"
+import { useWorkspace } from "@/contexts/workspace"
+import { ICON_BY_URN } from "@/lib/workspace-icons"
+import { Loader2 } from "lucide-react"
 
-const apps = [
-  {
-    id: "chat",
-    name: "Chat",
-    description: "Real-time messaging and conversations",
-    icon: MessageSquare,
-    color: "bg-blue-500",
-  },
-  {
-    id: "docs",
-    name: "Documents",
-    description: "Collaborative documentation and notes",
-    icon: FileText,
-    color: "bg-emerald-500",
-  },
-  {
-    id: "review",
-    name: "Code Review",
-    description: "Pull request and code review management",
-    icon: GitPullRequest,
-    color: "bg-purple-500",
-  },
-]
+export default function WorkspacePage() {
+  const workspace = useWorkspace()
 
-type WorkSpaceMetadata = {
-  description: string
-  banner_url: string
-  icon_ref: string
-  background_color: string
-}
+  if (!workspace) {
+    return (
+      <div className="flex h-full w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
 
-type Workspace = {
-  id: string
-  name: string
-  metadata: WorkSpaceMetadata
-  owner_id: string
-}
-
-const mockWorkspace: Workspace = {
-  id: "ws-001",
-  name: "Design Studio",
-  metadata: {
-    description: "A collaborative space for designers and developers to create beautiful products together",
-    banner_url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1920&q=80",
-    icon_ref: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=200&q=80",
-    background_color: "#6366f1",
-  },
-  owner_id: "user-001",
-}
-
-export default function WorkspacePage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params)
-  const workspace = mockWorkspace
+  const iconRef = workspace.metadata?.icon_ref || ""
+  const isUpload = iconRef.startsWith("http")
+  const PresetIcon = !isUpload && iconRef ? ICON_BY_URN[iconRef] : undefined
 
   return (
     <div className="flex h-full w-full flex-col bg-background">
-      <div className="relative h-64 md:h-80 w-full overflow-hidden">
-        <div 
-          className="absolute inset-0 bg-cover bg-center transition-transform duration-700 hover:scale-105"
-          style={{ backgroundImage: `url(${workspace.metadata.banner_url})` }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent" />
-      </div>
+      {workspace.metadata?.banner_id && (
+        <div className="relative h-64 md:h-80 w-full overflow-hidden">
+          <div 
+            className="absolute inset-0 bg-cover bg-center transition-transform duration-700 hover:scale-105"
+            style={{ backgroundImage: `url(http://localhost:8082/workspaces/media/${workspace.metadata.banner_id})` }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/50 to-transparent" />
+        </div>
+      )}
 
-      <div className="relative -mt-20 px-6 md:px-8 pb-8">
+      <div className={`${workspace.metadata?.banner_id ? "-mt-20" : "mt-8"} px-6 md:px-8 pb-8`}>
         <div className="max-w-5xl mx-auto">
           <div className="flex items-end gap-6 mb-8">
             <div 
-              className="h-24 w-24 md:h-32 md:w-32 rounded-2xl shadow-2xl border-4 border-background overflow-hidden animate-fade-in"
-              style={{ animationDelay: "0ms" }}
+              className="h-24 w-24 md:h-32 md:w-32 rounded-2xl shadow-2xl border-4 border-background overflow-hidden animate-fade-in flex items-center justify-center"
+              style={{ 
+                animationDelay: "0ms",
+                backgroundColor: workspace.metadata?.background_color || "#3B82F6"
+              }}
             >
-              <img 
-                src={workspace.metadata.icon_ref} 
-                alt={workspace.name}
-                className="h-full w-full object-cover"
-              />
+              {isUpload ? (
+                <img 
+                  src={iconRef} 
+                  alt={workspace.name}
+                  className="h-full w-full object-cover"
+                />
+              ) : PresetIcon ? (
+                <PresetIcon className="h-12 w-12 text-white" />
+              ) : (
+                <span className="text-4xl font-semibold text-white">{workspace.name.charAt(0).toUpperCase()}</span>
+              )}
             </div>
             <div className="flex-1 pb-2 animate-fade-in" style={{ animationDelay: "100ms" }}>
               <h1 className="text-4xl md:text-5xl font-bold tracking-tight mb-2">
                 {workspace.name}
               </h1>
-              <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed">
-                {workspace.metadata.description}
-              </p>
+              {workspace.metadata?.description && (
+                <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed">
+                  {workspace.metadata.description}
+                </p>
+              )}
             </div>
           </div>
 
@@ -102,12 +73,12 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
             </h2>
             
             <div className="grid gap-3">
-              {apps.map((app) => {
+              {Object.values(APPS).map((app) => {
                 const Icon = app.icon
                 return (
                   <a
                     key={app.id}
-                    href={`/workspace/${id}/${app.id}`}
+                    href={`/workspace/${workspace.id}/${app.id}`}
                     className="group flex items-center gap-4 p-5 rounded-2xl bg-card border border-border hover:bg-accent/50 transition-colors duration-200"
                   >
                     <div className={`flex h-12 w-12 items-center justify-center rounded-xl ${app.color} shadow-md`}>

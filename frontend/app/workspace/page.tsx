@@ -4,20 +4,7 @@ import { useState, useEffect } from "react"
 import { Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { useFetchWorkspaces } from "@/repositories/workspace.repository"
-
-type WorkSpaceMetadata = {
-  description: string
-  banner_url: string
-  icon_ref: string
-  background_color: string
-}
-
-type Workspace = {
-  id: string
-  name: string
-  metadata: WorkSpaceMetadata
-  owner_id: string
-}
+import { Workspace } from "@/types/workspace"
 
 const workspaces: Workspace[] = [
   {

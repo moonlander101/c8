@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { AxiosError } from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
-  Globe, Lock, Upload, Image as ImageIcon, Loader2, ArrowRight, ArrowLeft, Sparkles
+  Globe, Lock, Upload, Image as ImageIcon, Loader2, ArrowRight, ArrowLeft, Sparkles, Palette
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";

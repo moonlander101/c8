@@ -11,10 +11,9 @@ import {
   AlertCircle,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { useAuth } from "@/hooks/use-auth"
-import { useFetchUserWorkspaces } from "@/repositories/workspace.repository"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ICON_BY_URN } from "@/lib/workspace-icons"
+import { Workspace } from "@/types/workspace"
 
 const workspaceApps = [
   { id: "chat", name: "Chat", icon: MessageSquare },
@@ -22,11 +21,17 @@ const workspaceApps = [
   { id: "review", name: "Review", icon: GitPullRequest },
 ]
 
-export function WorkspaceSelector() {
+export function WorkspaceSelector({
+  workspaces,
+  isLoading,
+  isError,
+}: {
+  workspaces: Workspace[]
+  isLoading: boolean
+  isError: boolean
+}) {
   const router = useRouter()
   const pathname = usePathname()
-  const { userId } = useAuth()
-  const { data: workspacesData, isLoading: workspacesLoading, isError } = useFetchUserWorkspaces(userId)
 
   const currentWorkspaceId = pathname.match(/^\/workspace\/([^/]+)/)?.[1] || "default"
 
@@ -92,7 +97,7 @@ export function WorkspaceSelector() {
 
       {/* Workspaces Section */}
       <div className="flex flex-col gap-2 flex-1 overflow-y-auto no-scrollbar py-1 w-full items-center">
-        {workspacesLoading ? (
+        {isLoading ? (
           <>
             {[1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-12 w-12 rounded-[20px]" />
@@ -103,7 +108,7 @@ export function WorkspaceSelector() {
             <AlertCircle className="h-5 w-5" />
           </div>
         ) : (
-          workspacesData?.map((workspace) => {
+          workspaces.map((workspace) => {
             const isActive = workspace.id === currentWorkspaceId
             const bgColor = workspace.metadata?.background_color || "#3B82F6"
             const iconRef = workspace.metadata?.icon_ref || ""
