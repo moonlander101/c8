@@ -2,7 +2,6 @@ package ports
 
 import (
 	"context"
-	"errors"
 
 	"github.com/moonlander101/c8-workspace/internal/domain"
 )
@@ -54,16 +53,16 @@ type AddMemberCommand struct {
 
 func NewCreateWorkspaceCommand(name, ownerID, access, description, iconURN, iconBgColor string, banner, icon *WorkspaceFile) (*CreateWorkspaceCommand, error) {
 	if name == "" || ownerID == "" {
-		return nil, errors.New("name and owner_id are required")
+		return nil, domain.ErrNameRequired
 	}
 	if access == "" {
 		access = "private"
 	}
 	if icon != nil && iconURN != "" {
-		return nil, errors.New("icon image and icon_urn are mutually exclusive")
+		return nil, domain.ErrIconMutuallyExclusive
 	}
 	if icon == nil && iconURN == "" {
-		return nil, errors.New("either icon image or icon_urn is required")
+		return nil, domain.ErrIconRequired
 	}
 	return &CreateWorkspaceCommand{
 		Name:    name,

@@ -152,7 +152,7 @@ func (r *Repository) AddMember(ctx context.Context, member *domain.Member) error
 	_, err := r.membersCollection.InsertOne(ctx, memberToDTO(member))
 	if err != nil {
 		if mongo.IsDuplicateKeyError(err) {
-			return errors.New("member already exists in workspace")
+			return domain.ErrMemberExists
 		}
 		return err
 	}

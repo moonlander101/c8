@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -31,7 +30,7 @@ func (s *AuthService) Register(ctx context.Context, cmd ports.RegisterCommand) e
 		return err
 	}
 	if user != nil {
-		return errors.New("username already exists")
+		return domain.ErrUsernameExists
 	}
 
 	passwordHash, err := s.passwordHasher.Hash(cmd.Password)
@@ -53,13 +52,13 @@ func (s *AuthService) Login(ctx context.Context, cmd ports.LoginCommand) (*ports
 	}
 	if user == nil {
 		fmt.Println("No user")
-		return nil, errors.New("invalid credentials")
+		return nil, domain.ErrInvalidCredentials
 	}
 
 	ok := s.passwordHasher.Compare(user.PasswordHash, cmd.Password)
 	if !ok {
 		fmt.Print("Wrontg passwrod")
-		return nil, errors.New("invalid credentials")
+		return nil, domain.ErrInvalidCredentials
 	}
 
 	now := time.Now().Unix()

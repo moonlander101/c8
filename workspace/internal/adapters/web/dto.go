@@ -78,7 +78,7 @@ func ToGetAllPublicWorkspacesResponse(workspaces []*domain.Workspace, iconURLs m
 	return responses
 }
 
-type ErrorResponse struct {
+type GenericResponse struct {
 	Response []byte
 	Code     int
 }
@@ -88,12 +88,12 @@ type WorkspaceDetailsResponse struct {
 	BannerRef string `json:"banner_ref"`
 }
 
-func GenericResponsePayload(msg string, code int) ErrorResponse {
+func NewGenericResponse(msg string, code int) GenericResponse {
 	payload, _ := json.Marshal(map[string]string{
 		"message": msg,
 	})
 
-	return ErrorResponse{
+	return GenericResponse{
 		Response: payload,
 		Code:     code,
 	}

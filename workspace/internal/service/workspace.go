@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"log"
 	"path/filepath"
 	"strings"
@@ -15,7 +14,7 @@ import (
 func validateImageType(filename string) (string, error) {
 	ext := strings.ToLower(filepath.Ext(filename))
 	if !domain.AllowedImageTypes[ext] {
-		return "", errors.New("unsupported file type: only png, jpg, jpeg are allowed")
+		return "", domain.ErrUnsupportedFileType
 	}
 	return ext, nil
 }
@@ -36,7 +35,7 @@ func NewWorkspaceService(repo ports.WorkspaceRepository, mediaRepo ports.MediaRe
 
 func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.CreateWorkspaceCommand) (*domain.Workspace, error) {
 	if cmd.Access != domain.AccessPublic && cmd.Access != domain.AccessPrivate {
-		return nil, errors.New("access must be 'public' or 'private'")
+		return nil, domain.ErrInvalidAccess
 	}
 
 	workspaceID := uuid.New().String()
@@ -95,7 +94,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.Create
 		iconType = domain.IconTypeUpload
 	} else if cmd.Metadata.IconURN != "" {
 		if !domain.IsValidIcon(cmd.Metadata.IconURN) {
-			return nil, errors.New("invalid icon_urn: must be one of the allowed preset icons")
+			return nil, domain.ErrInvalidIconURN
 		}
 		iconRef = cmd.Metadata.IconURN
 		iconType = domain.IconTypePreset
@@ -128,7 +127,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.Create
 func (s *WorkspaceService) AddMember(ctx context.Context, cmd ports.AddMemberCommand) error {
 	if cmd.UserID == "" || cmd.WorkspaceID == "" || cmd.OwnerID == "" {
 		log.Println("Invalid input")
-		return errors.New("Invalid input")
+		return domain.ErrInvalidInput
 	}
 
 	if cmd.Role == "" {
@@ -140,12 +139,12 @@ func (s *WorkspaceService) AddMember(ctx context.Context, cmd ports.AddMemberCom
 		return err
 	}
 	if workspace == nil {
-		return errors.New("Workspace not found")
+		return domain.ErrWorkspaceNotFound
 	}
 
 	if workspace.OwnerID != cmd.OwnerID {
 		log.Printf("Unauthorized: user %s is not the owner of workspace %s", cmd.OwnerID, cmd.WorkspaceID)
-		return errors.New("Unauthorized")
+		return domain.ErrUnauthorized
 	}
 
 	member := &domain.Member{
@@ -163,7 +162,7 @@ func (s *WorkspaceService) GetWorkspaceDetails(ctx context.Context, workspaceID,
 		return nil, err
 	}
 	if workspace == nil {
-		return nil, errors.New("workspace not found")
+		return nil, domain.ErrWorkspaceNotFound
 	}
 
 	isMember, err := s.repo.IsMember(ctx, workspaceID, userID)
@@ -208,7 +207,7 @@ func (s *WorkspaceService) GetMediaURL(ctx context.Context, mediaID string) (str
 		return "", err
 	}
 	if mediaFile == nil {
-		return "", errors.New("media file not found")
+		return "", domain.ErrMediaNotFound
 	}
 
 	signedURL, err := s.mediaStore.GetMedia(ctx, mediaFile.Bucket, mediaFile.Path, 300)

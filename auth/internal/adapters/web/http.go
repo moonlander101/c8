@@ -25,13 +25,13 @@ func NewHTTPHandler(service ports.AuthService, ticketService ports.TicketService
 func (h *HTTPHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var cmd ports.RegisterCommand
 	if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeJSON(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
 
 	err := h.service.Register(r.Context(), cmd)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 
@@ -42,37 +42,37 @@ func (h *HTTPHandler) Register(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var cmd ports.LoginCommand
 	if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeJSON(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
 
 	result, err := h.service.Login(r.Context(), cmd)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusUnauthorized)
+		writeError(w, err)
 		return
 	}
 
 	w.WriteHeader(http.StatusOK)
-	w.Header().Set("ContentType", "application/json")
+	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(result)
 }
 
 func (h *HTTPHandler) IssueTicket(w http.ResponseWriter, r *http.Request) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" {
-		http.Error(w, "missing authorization header", http.StatusUnauthorized)
+		writeJSON(w, "missing authorization header", http.StatusUnauthorized)
 		return
 	}
 
 	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
 	if tokenString == authHeader {
-		http.Error(w, "invalid authorization header format", http.StatusUnauthorized)
+		writeJSON(w, "invalid authorization header format", http.StatusUnauthorized)
 		return
 	}
 
 	ticket, err := h.ticketService.IssueTicket(r.Context(), tokenString)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 
@@ -84,25 +84,13 @@ func (h *HTTPHandler) ClaimTicket(w http.ResponseWriter, r *http.Request) {
 	var req ports.ClaimTicketCommand
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeJSON(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
 
 	ticket, err := h.ticketService.ClaimTicket(r.Context(), req)
 	if err != nil {
-		if err.Error() == "ticket not found" {
-			http.Error(w, err.Error(), http.StatusNotFound)
-		} else if err.Error() == "ticket expired" {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-		} else if err.Error() == "ticket already claimed" {
-			http.Error(w, err.Error(), http.StatusConflict)
-		} else if err.Error() == "invalid token" {
-			http.Error(w, err.Error(), http.StatusUnauthorized)
-		} else if err.Error() == "ticket does not belong to user" {
-			http.Error(w, err.Error(), http.StatusForbidden)
-		} else {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
+		writeError(w, err)
 		return
 	}
 
@@ -113,19 +101,19 @@ func (h *HTTPHandler) ClaimTicket(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) VerifyToken(w http.ResponseWriter, r *http.Request) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" {
-		http.Error(w, "missing authorization header", http.StatusUnauthorized)
+		writeJSON(w, "missing authorization header", http.StatusUnauthorized)
 		return
 	}
 
 	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
 	if tokenString == authHeader {
-		http.Error(w, "invalid authorization header format", http.StatusUnauthorized)
+		writeJSON(w, "invalid authorization header format", http.StatusUnauthorized)
 		return
 	}
 
 	authToken, err := h.tokenProvider.ValidateToken(tokenString)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusUnauthorized)
+		writeError(w, err)
 		return
 	}
 

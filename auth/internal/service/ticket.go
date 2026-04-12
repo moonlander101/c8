@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
-	"errors"
 	"time"
 
 	"github.com/moonlander101/c8-auth/internal/domain"
@@ -60,16 +59,16 @@ func (s *TicketService) ClaimTicket(ctx context.Context, cmd ports.ClaimTicketCo
 		return nil, err
 	}
 	if ticket == nil {
-		return nil, errors.New("ticket not found")
+		return nil, domain.ErrTicketNotFound
 	}
 
 	now := time.Now().Unix()
 	if ticket.ExpiresAt < now {
-		return nil, errors.New("ticket expired")
+		return nil, domain.ErrTicketExpired
 	}
 
 	if ticket.Claimed {
-		return nil, errors.New("ticket already claimed")
+		return nil, domain.ErrTicketClaimed
 	}
 
 	ticket.Claimed = true

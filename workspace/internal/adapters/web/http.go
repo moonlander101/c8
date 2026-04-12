@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -26,7 +25,7 @@ func NewHTTPHandler(workspaceService ports.WorkspaceService, authProvider ports.
 
 func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseMultipartForm(1024 * 1024 * 1024 * 10); err != nil {
-		http.Error(w, "invalid form data", http.StatusBadRequest)
+		writeJSON(w, "invalid form data", http.StatusBadRequest)
 		return
 	}
 
@@ -34,15 +33,14 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		http.Error(w, "invalid token", http.StatusUnauthorized)
+		writeJSON(w, "invalid token", http.StatusUnauthorized)
 		return
 	}
 
 	bannerFile, err := optionalUploadedFile(r, "banner")
 	if err != nil {
 		log.Println("Error reading banner file: ", err)
-		res := GenericResponsePayload("invalid banner file", http.StatusBadRequest)
-		http.Error(w, string(res.Response), res.Code)
+		writeJSON(w, "invalid banner file", http.StatusBadRequest)
 		return
 	}
 
@@ -54,8 +52,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	iconFile, err := optionalUploadedFile(r, "icon")
 	if err != nil {
 		log.Println("Error reading icon file: ", err)
-		res := GenericResponsePayload("invalid icon file", http.StatusBadRequest)
-		http.Error(w, string(res.Response), res.Code)
+		writeJSON(w, "invalid icon file", http.StatusBadRequest)
 		return
 	}
 
@@ -74,13 +71,13 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		banner, icon,
 	)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeError(w, err)
 		return
 	}
 
 	result, err := h.workspaceService.CreateWorkspace(r.Context(), *cmd)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 
@@ -92,17 +89,17 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" {
-		http.Error(w, "missing id path parameter", http.StatusBadRequest)
+		writeJSON(w, "missing id path parameter", http.StatusBadRequest)
 		return
 	}
 
 	result, err := h.workspaceService.GetWorkspace(r.Context(), id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 	if result == nil {
-		http.Error(w, "workspace not found", http.StatusNotFound)
+		writeJSON(w, "workspace not found", http.StatusNotFound)
 		return
 	}
 
@@ -115,23 +112,19 @@ func (h *HTTPHandler) GetWorkspaceDetails(w http.ResponseWriter, r *http.Request
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		http.Error(w, "invalid token", http.StatusUnauthorized)
+		writeJSON(w, "invalid token", http.StatusUnauthorized)
 		return
 	}
 
 	workspaceID := r.PathValue("id")
 	if workspaceID == "" {
-		http.Error(w, "missing id path parameter", http.StatusBadRequest)
+		writeJSON(w, "missing id path parameter", http.StatusBadRequest)
 		return
 	}
 
 	result, err := h.workspaceService.GetWorkspaceDetails(r.Context(), workspaceID, user.ID)
 	if err != nil {
-		if errors.Is(err, domain.ErrAccessDenied) {
-			http.Error(w, err.Error(), http.StatusForbidden)
-			return
-		}
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 
@@ -147,7 +140,7 @@ func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Requ
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		http.Error(w, "invalid token", http.StatusUnauthorized)
+		writeJSON(w, "invalid token", http.StatusUnauthorized)
 		return
 	}
 
@@ -163,7 +156,7 @@ func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Requ
 	query := ports.NewPaginatedQuery(int64(page), int64(pageSize))
 	workspaces, err := h.workspaceService.GetAllPublicWorkspaces(r.Context(), query)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 	res := ToGetAllPublicWorkspacesResponse(workspaces, h.resolveIconURLs(r.Context(), workspaces))
@@ -177,17 +170,17 @@ func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) 
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		http.Error(w, "invalid token", http.StatusUnauthorized)
+		writeJSON(w, "invalid token", http.StatusUnauthorized)
 		return
 	}
 
 	userID := r.URL.Query().Get("user_id")
 	if userID == "" {
-		http.Error(w, "missing user_id query parameter", http.StatusBadRequest)
+		writeJSON(w, "missing user_id query parameter", http.StatusBadRequest)
 		return
 	}
 	if user.ID != userID {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		writeJSON(w, "forbidden", http.StatusForbidden)
 		return
 	}
 
@@ -203,7 +196,7 @@ func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) 
 	query := ports.NewPaginatedQuery(int64(page), int64(pageSize))
 	workspaces, err := h.workspaceService.GetWorkspacesByUserID(r.Context(), userID, query)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 	res := ToGetAllPublicWorkspacesResponse(workspaces, h.resolveIconURLs(r.Context(), workspaces))
@@ -217,19 +210,19 @@ func (h *HTTPHandler) GetMedia(w http.ResponseWriter, r *http.Request) {
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		http.Error(w, "invalid token", http.StatusUnauthorized)
+		writeJSON(w, "invalid token", http.StatusUnauthorized)
 		return
 	}
 
 	id := r.PathValue("id")
 	if id == "" {
-		http.Error(w, "missing id path parameter", http.StatusBadRequest)
+		writeJSON(w, "missing id path parameter", http.StatusBadRequest)
 		return
 	}
 
 	url, err := h.workspaceService.GetMediaURL(r.Context(), id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 
@@ -241,14 +234,13 @@ func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		http.Error(w, "invalid token", http.StatusUnauthorized)
+		writeJSON(w, "invalid token", http.StatusUnauthorized)
 		return
 	}
 
 	var req AddMemberRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		res := GenericResponsePayload("invalid request body", http.StatusBadRequest)
-		http.Error(w, string(res.Response), res.Code)
+		writeJSON(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
 
@@ -264,15 +256,11 @@ func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 		Role:        role,
 	})
 	if err != nil {
-		res := GenericResponsePayload(err.Error(), http.StatusInternalServerError)
-		http.Error(w, string(res.Response), res.Code)
+		writeError(w, err)
 		return
 	}
 
-	createRes := GenericResponsePayload("member added successfully", http.StatusOK)
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	w.Write(createRes.Response)
+	writeJSON(w, "member added successfully", http.StatusOK)
 }
 
 func (h *HTTPHandler) resolveIconURLs(ctx context.Context, workspaces []*domain.Workspace) map[string]string {

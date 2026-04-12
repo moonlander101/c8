@@ -1,8 +1,6 @@
 package tokens
 
 import (
-	"errors"
-
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/moonlander101/c8-auth/internal/domain"
 )
@@ -37,7 +35,7 @@ func (p *JWTProvider) GenerateToken(authToken domain.AuthToken) (string, error) 
 func (p *JWTProvider) ValidateToken(tokenString string) (domain.AuthToken, error) {
 	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
-			return nil, errors.New("unexpected signing method")
+			return nil, domain.ErrUnexpectedSigning
 		}
 		return []byte(p.secretKey), nil
 	})
@@ -47,12 +45,12 @@ func (p *JWTProvider) ValidateToken(tokenString string) (domain.AuthToken, error
 	}
 
 	if !token.Valid {
-		return domain.AuthToken{}, errors.New("invalid token")
+		return domain.AuthToken{}, domain.ErrInvalidToken
 	}
 
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
-		return domain.AuthToken{}, errors.New("invalid claims")
+		return domain.AuthToken{}, domain.ErrInvalidClaims
 	}
 
 	authToken := domain.AuthToken{}

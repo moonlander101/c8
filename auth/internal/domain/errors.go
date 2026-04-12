@@ -1,0 +1,14 @@
+package domain
+
+import "errors"
+
+var (
+	ErrUsernameExists     = errors.New("username already exists")
+	ErrInvalidCredentials = errors.New("invalid credentials")
+	ErrTicketNotFound     = errors.New("ticket not found")
+	ErrTicketExpired      = errors.New("ticket expired")
+	ErrTicketClaimed      = errors.New("ticket already claimed")
+	ErrInvalidToken       = errors.New("invalid token")
+	ErrInvalidClaims      = errors.New("invalid claims")
+	ErrUnexpectedSigning  = errors.New("unexpected signing method")
+)
