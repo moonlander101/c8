@@ -1,6 +1,8 @@
 package tokens
 
 import (
+	"errors"
+
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/moonlander101/c8-auth/internal/domain"
 )
@@ -41,7 +43,13 @@ func (p *JWTProvider) ValidateToken(tokenString string) (domain.AuthToken, error
 	})
 
 	if err != nil {
-		return domain.AuthToken{}, err
+		if errors.Is(err, jwt.ErrTokenExpired) {
+			return domain.AuthToken{}, domain.ErrTokenExpired
+		} else if errors.Is(err, jwt.ErrTokenMalformed) {
+			return domain.AuthToken{}, domain.ErrInvalidToken
+		} else {
+			return domain.AuthToken{}, err
+		}
 	}
 
 	if !token.Valid {

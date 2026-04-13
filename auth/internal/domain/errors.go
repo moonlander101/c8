@@ -9,6 +9,8 @@ var (
 	ErrTicketExpired      = errors.New("ticket expired")
 	ErrTicketClaimed      = errors.New("ticket already claimed")
 	ErrInvalidToken       = errors.New("invalid token")
+	ErrTokenExpired       = errors.New("token expired")
 	ErrInvalidClaims      = errors.New("invalid claims")
 	ErrUnexpectedSigning  = errors.New("unexpected signing method")
+	ErrMissingAuthHeader  = errors.New("missing authorization header")
 )

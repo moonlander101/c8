@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/moonlander101/c8-auth/internal/domain"
 	"github.com/moonlander101/c8-auth/internal/ports"
 )
 
@@ -60,7 +61,7 @@ func (h *HTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) IssueTicket(w http.ResponseWriter, r *http.Request) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" {
-		writeJSON(w, "missing authorization header", http.StatusUnauthorized)
+		writeError(w, domain.ErrMissingAuthHeader)
 		return
 	}
 
@@ -101,7 +102,7 @@ func (h *HTTPHandler) ClaimTicket(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) VerifyToken(w http.ResponseWriter, r *http.Request) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" {
-		writeJSON(w, "missing authorization header", http.StatusUnauthorized)
+		writeError(w, domain.ErrMissingAuthHeader)
 		return
 	}
 

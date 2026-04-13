@@ -37,11 +37,11 @@ func main() {
 	httpHandler := web.NewHTTPHandler(authService, ticketService, authTokenProvider)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/register", httpHandler.Register)
-	mux.HandleFunc("/login", httpHandler.Login)
-	mux.HandleFunc("/verify", httpHandler.VerifyToken)
-	mux.HandleFunc("/tickets/issue", httpHandler.IssueTicket)
-	mux.HandleFunc("/tickets/claim", httpHandler.ClaimTicket)
+	mux.HandleFunc("POST /register", httpHandler.Register)
+	mux.HandleFunc("POST /login", httpHandler.Login)
+	mux.HandleFunc("GET /verify", httpHandler.VerifyToken)
+	mux.HandleFunc("POST /tickets/issue", httpHandler.IssueTicket)
+	mux.HandleFunc("POST /tickets/claim", httpHandler.ClaimTicket)
 
 	c := cors.New(cors.Options{
 		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},
