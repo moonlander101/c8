@@ -25,20 +25,25 @@ func NewAuthClient(BaseURL string) *AuthClient {
 
 func (a *AuthClient) VerifyToken(cmd ports.VerifyTokenCmd) (ports.User, error) {
 	if cmd.TokenHeader == "" {
-		return ports.User{}, fmt.Errorf("empty token")
+		return ports.User{}, &ports.AuthClientError{
+			Code:    "MISSING_AUTHORIZATION",
+			Message: "missing authorization header",
+		}
 	}
 
 	token := normalizeAuthorizationToken(cmd.TokenHeader)
 	if token == "" {
-		return ports.User{}, fmt.Errorf("invalid token")
+		return ports.User{}, &ports.AuthClientError{
+			Code:    "INVALID_TOKEN",
+			Message: "invalid token format",
+		}
 	}
 
 	url := strings.Join([]string{a.BaseURL, "/verify"}, "")
-	req, err := http.NewRequest("POST", url, strings.NewReader(`{"token":"`+token+`"}`))
+	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return ports.User{}, err
 	}
-	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
 
 	res, err := http.DefaultClient.Do(req)
@@ -48,7 +53,19 @@ func (a *AuthClient) VerifyToken(cmd ports.VerifyTokenCmd) (ports.User, error) {
 	defer res.Body.Close()
 
 	if res.StatusCode != http.StatusOK {
-		return ports.User{}, fmt.Errorf("auth service error: %d", res.StatusCode)
+		var errRes struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		}
+		json.NewDecoder(res.Body).Decode(&errRes)
+		if errRes.Code == "" {
+			errRes.Code = "AUTH_ERROR"
+			errRes.Message = fmt.Sprintf("auth service error: %d", res.StatusCode)
+		}
+		return ports.User{}, &ports.AuthClientError{
+			Code:    errRes.Code,
+			Message: errRes.Message,
+		}
 	}
 
 	var authToken AuthToken

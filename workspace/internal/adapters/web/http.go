@@ -33,7 +33,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeJSON(w, "invalid token", http.StatusUnauthorized)
+		writeError(w, err)
 		return
 	}
 
@@ -112,7 +112,7 @@ func (h *HTTPHandler) GetWorkspaceDetails(w http.ResponseWriter, r *http.Request
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeJSON(w, "invalid token", http.StatusUnauthorized)
+		writeError(w, err)
 		return
 	}
 
@@ -140,7 +140,7 @@ func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Requ
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeJSON(w, "invalid token", http.StatusUnauthorized)
+		writeError(w, err)
 		return
 	}
 
@@ -170,7 +170,7 @@ func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) 
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeJSON(w, "invalid token", http.StatusUnauthorized)
+		writeError(w, err)
 		return
 	}
 
@@ -210,7 +210,7 @@ func (h *HTTPHandler) GetMedia(w http.ResponseWriter, r *http.Request) {
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeJSON(w, "invalid token", http.StatusUnauthorized)
+		writeError(w, err)
 		return
 	}
 
@@ -234,7 +234,7 @@ func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeJSON(w, "invalid token", http.StatusUnauthorized)
+		writeError(w, err)
 		return
 	}
 

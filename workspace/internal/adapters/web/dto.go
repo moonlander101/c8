@@ -88,13 +88,14 @@ type WorkspaceDetailsResponse struct {
 	BannerRef string `json:"banner_ref"`
 }
 
-func NewGenericResponse(msg string, code int) GenericResponse {
+func NewGenericResponse(msg string, code string, httpCode int) GenericResponse {
 	payload, _ := json.Marshal(map[string]string{
+		"code":    code,
 		"message": msg,
 	})
 
 	return GenericResponse{
 		Response: payload,
-		Code:     code,
+		Code:     httpCode,
 	}
 }

@@ -5,10 +5,11 @@ import (
 	"net/http"
 
 	"github.com/moonlander101/c8-workspace/internal/domain"
+	"github.com/moonlander101/c8-workspace/internal/ports"
 )
 
 func writeJSON(w http.ResponseWriter, msg string, status int) {
-	res := NewGenericResponse(msg, status)
+	res := NewGenericResponse(msg, "", status)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(res.Code)
 	w.Write(res.Response)
@@ -16,7 +17,9 @@ func writeJSON(w http.ResponseWriter, msg string, status int) {
 
 func writeError(w http.ResponseWriter, err error) {
 	status := mapErrorToStatus(err)
-	res := NewGenericResponse(err.Error(), status)
+	code := mapErrorToCode(err)
+	message := err.Error()
+	res := NewGenericResponse(message, code, status)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(res.Code)
 	w.Write(res.Response)
@@ -40,6 +43,45 @@ func mapErrorToStatus(err error) int {
 		errors.Is(err, domain.ErrIconRequired):
 		return http.StatusBadRequest
 	default:
+		var authErr *ports.AuthClientError
+		if errors.As(err, &authErr) {
+			return http.StatusUnauthorized
+		}
 		return http.StatusInternalServerError
+	}
+}
+
+func mapErrorToCode(err error) string {
+	switch {
+	case errors.Is(err, domain.ErrWorkspaceNotFound):
+		return "WORKSPACE_NOT_FOUND"
+	case errors.Is(err, domain.ErrMediaNotFound):
+		return "MEDIA_NOT_FOUND"
+	case errors.Is(err, domain.ErrAccessDenied):
+		return "ACCESS_DENIED"
+	case errors.Is(err, domain.ErrUnauthorized):
+		return "UNAUTHORIZED"
+	case errors.Is(err, domain.ErrInvalidInput):
+		return "INVALID_INPUT"
+	case errors.Is(err, domain.ErrUnsupportedFileType):
+		return "UNSUPPORTED_FILE_TYPE"
+	case errors.Is(err, domain.ErrInvalidAccess):
+		return "INVALID_ACCESS"
+	case errors.Is(err, domain.ErrInvalidIconURN):
+		return "INVALID_ICON_URN"
+	case errors.Is(err, domain.ErrMemberExists):
+		return "MEMBER_EXISTS"
+	case errors.Is(err, domain.ErrNameRequired):
+		return "NAME_REQUIRED"
+	case errors.Is(err, domain.ErrIconMutuallyExclusive):
+		return "ICON_MUTUALLY_EXCLUSIVE"
+	case errors.Is(err, domain.ErrIconRequired):
+		return "ICON_REQUIRED"
+	default:
+		var authErr *ports.AuthClientError
+		if errors.As(err, &authErr) {
+			return authErr.Code
+		}
+		return "INTERNAL_SERVER_ERROR"
 	}
 }
