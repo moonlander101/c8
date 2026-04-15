@@ -87,11 +87,12 @@ func IsValidIcon(urn string) bool {
 }
 
 type WorkSpaceMetadata struct {
-	Description         string `json:"description" bson:"description"`
-	BannerID            string `json:"banner_id" bson:"banner_id"`
-	IconRef             string `json:"icon_ref" bson:"icon_ref"`
-	IconType            string `json:"icon_type" bson:"icon_type"`
-	IconBackgroundColor string `json:"background_color" bson:"background_color"`
+	Description         string   `json:"description" bson:"description"`
+	BannerID            string   `json:"banner_id" bson:"banner_id"`
+	IconRef             string   `json:"icon_ref" bson:"icon_ref"`
+	IconType            string   `json:"icon_type" bson:"icon_type"`
+	IconBackgroundColor string   `json:"background_color" bson:"background_color"`
+	Categories          []string `json:"categories" bson:"categories"`
 }
 
 const (
@@ -106,7 +107,7 @@ var AllowedImageTypes = map[string]bool{
 }
 
 type Member struct {
-	UserID      string `json:"user_id" bson:"user_id"`
-	WorkspaceID string `json:"workspace_id" bson:"workspace_id"`
-	Role        string `json:"role" bson:"role"`
+	UserID      string `json:"user_id"`
+	WorkspaceID string `json:"workspace_id"`
+	Role        string `json:"role"`
 }

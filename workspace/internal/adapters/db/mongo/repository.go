@@ -84,7 +84,7 @@ func (r *Repository) FindAll(ctx context.Context) ([]*domain.Workspace, error) {
 }
 
 func (r *Repository) GetAllPublic(ctx context.Context, limit, skip int64) ([]*domain.Workspace, error) {
-	cursor, err := r.collection.Find(ctx, bson.D{{"access", "public"}}, options.Find().SetLimit(limit).SetSkip(skip))
+	cursor, err := r.collection.Find(ctx, bson.D{{Key: "access", Value: "public"}}, options.Find().SetLimit(limit).SetSkip(skip))
 	if err != nil {
 		return nil, err
 	}
@@ -104,39 +104,46 @@ func (r *Repository) GetAllPublic(ctx context.Context, limit, skip int64) ([]*do
 }
 
 func (r *Repository) FindByUserID(ctx context.Context, userID string, limit, skip int64) ([]*domain.Workspace, error) {
-	cursor, err := r.membersCollection.Find(ctx,
-		bson.D{{"user_id", userID}},
-		options.Find().SetLimit(limit).SetSkip(skip),
-	)
+	pipeline := mongo.Pipeline{
+		{{
+			Key: "$lookup",
+			Value: bson.D{
+				{Key: "from", Value: "workspace_members"},
+				{Key: "localField", Value: "_id"},
+				{Key: "foreignField", Value: "workspace_id"},
+				{Key: "as", Value: "members"},
+			},
+		}},
+		{{
+			Key: "$match",
+			Value: bson.D{
+				{Key: "members.user_id", Value: userID},
+			},
+		}},
+		{{
+			Key: "$project",
+			Value: bson.D{
+				{Key: "members", Value: 0},
+			},
+		}},
+		{{
+			Key:   "$skip",
+			Value: skip,
+		}},
+		{{
+			Key:   "$limit",
+			Value: limit,
+		}},
+	}
+
+	cursor, err := r.collection.Aggregate(ctx, pipeline)
 	if err != nil {
 		return nil, err
 	}
 	defer cursor.Close(ctx)
 
-	var memberDtos []memberDTO
-	if err := cursor.All(ctx, &memberDtos); err != nil {
-		return nil, err
-	}
-
-	if len(memberDtos) == 0 {
-		return []*domain.Workspace{}, nil
-	}
-
-	workspaceIDs := make([]string, len(memberDtos))
-	for i, m := range memberDtos {
-		workspaceIDs[i] = m.WorkspaceID
-	}
-
-	wsCursor, err := r.collection.Find(ctx,
-		bson.D{{"_id", bson.D{{"$in", workspaceIDs}}}},
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer wsCursor.Close(ctx)
-
 	var dtos []workspaceDTO
-	if err := wsCursor.All(ctx, &dtos); err != nil {
+	if err := cursor.All(ctx, &dtos); err != nil {
 		return nil, err
 	}
 

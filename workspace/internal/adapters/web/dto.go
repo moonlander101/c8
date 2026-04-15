@@ -6,6 +6,13 @@ import (
 	"github.com/moonlander101/c8-workspace/internal/domain"
 )
 
+func ensureSlice(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
 type AddMemberRequest struct {
 	WorkspaceID string  `json:"workspace_id"`
 	UserID      string  `json:"user_id"`
@@ -13,10 +20,10 @@ type AddMemberRequest struct {
 }
 
 type GetWorkspaceResponse struct {
-	ID       string            `json:"id"`
-	Name     string            `json:"name"`
-	Metadata map[string]string `json:"metadata"`
-	OwnerID  string            `json:"owner_id"`
+	ID       string         `json:"id"`
+	Name     string         `json:"name"`
+	Metadata map[string]any `json:"metadata"`
+	OwnerID  string         `json:"owner_id"`
 }
 
 func ToGetWorkspaceResponse(workspace *domain.Workspace, iconURLs map[string]string) *GetWorkspaceResponse {
@@ -27,10 +34,11 @@ func ToGetWorkspaceResponse(workspace *domain.Workspace, iconURLs map[string]str
 		}
 	}
 
-	metadata := map[string]string{
+	metadata := map[string]any{
 		"description": workspace.Metadata.Description,
 		"icon_ref":    iconRef,
 		"icon_type":   workspace.Metadata.IconType,
+		"categories":  ensureSlice(workspace.Metadata.Categories),
 	}
 	if workspace.Metadata.BannerID != "" {
 		metadata["banner_id"] = workspace.Metadata.BannerID
@@ -56,10 +64,11 @@ func ToGetAllPublicWorkspacesResponse(workspaces []*domain.Workspace, iconURLs m
 			}
 		}
 
-		metadata := map[string]string{
+		metadata := map[string]any{
 			"description": w.Metadata.Description,
 			"icon_ref":    iconRef,
 			"icon_type":   w.Metadata.IconType,
+			"categories":  ensureSlice(w.Metadata.Categories),
 		}
 		if w.Metadata.BannerID != "" {
 			metadata["banner_id"] = w.Metadata.BannerID

@@ -37,6 +37,7 @@ type WorkspaceMetadata struct {
 	Icon                *WorkspaceFile
 	IconURN             string
 	IconBackgroundColor string
+	Categories          []string
 }
 
 type WorkspaceFile struct {
@@ -51,7 +52,7 @@ type AddMemberCommand struct {
 	Role        string
 }
 
-func NewCreateWorkspaceCommand(name, ownerID, access, description, iconURN, iconBgColor string, banner, icon *WorkspaceFile) (*CreateWorkspaceCommand, error) {
+func NewCreateWorkspaceCommand(name, ownerID, access, description, iconURN, iconBgColor string, categories []string, banner, icon *WorkspaceFile) (*CreateWorkspaceCommand, error) {
 	if name == "" || ownerID == "" {
 		return nil, domain.ErrNameRequired
 	}
@@ -74,14 +75,9 @@ func NewCreateWorkspaceCommand(name, ownerID, access, description, iconURN, icon
 			Icon:                icon,
 			IconURN:             iconURN,
 			IconBackgroundColor: iconBgColor,
+			Categories:          categories,
 		},
 	}, nil
-}
-
-type WorkspaceResult struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	OwnerID string `json:"owner_id"`
 }
 
 type WorkspaceDetailsResult struct {
@@ -93,7 +89,6 @@ type WorkspaceService interface {
 	CreateWorkspace(ctx context.Context, cmd CreateWorkspaceCommand) (*domain.Workspace, error)
 	GetWorkspace(ctx context.Context, id string) (*domain.Workspace, error)
 	GetWorkspaceDetails(ctx context.Context, workspaceID, userID string) (*WorkspaceDetailsResult, error)
-	GetAllWorkspaces(ctx context.Context) ([]*domain.Workspace, error)
 	GetAllPublicWorkspaces(ctx context.Context, query PaginatedQuery) ([]*domain.Workspace, error)
 	GetWorkspacesByUserID(ctx context.Context, userID string, query PaginatedQuery) ([]*domain.Workspace, error)
 	GetMediaURL(ctx context.Context, mediaID string) (string, error)

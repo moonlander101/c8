@@ -107,6 +107,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.Create
 		IconRef:             iconRef,
 		IconType:            iconType,
 		IconBackgroundColor: iconBgColor,
+		Categories:          cmd.Metadata.Categories,
 	}
 
 	workspace := &domain.Workspace{
@@ -216,15 +217,6 @@ func (s *WorkspaceService) GetMediaURL(ctx context.Context, mediaID string) (str
 	}
 
 	return signedURL, nil
-}
-
-func (s *WorkspaceService) GetAllWorkspaces(ctx context.Context) ([]*domain.Workspace, error) {
-	workspaces, err := s.repo.FindAll(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return workspaces, nil
 }
 
 func (s *WorkspaceService) GetAllPublicWorkspaces(ctx context.Context, query ports.PaginatedQuery) ([]*domain.Workspace, error) {

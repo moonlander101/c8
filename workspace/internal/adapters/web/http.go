@@ -68,6 +68,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		r.FormValue("name"), user.ID, access,
 		r.FormValue("description"), iconURN,
 		r.FormValue("icon_background_color"),
+		r.Form["categories"],
 		banner, icon,
 	)
 	if err != nil {
