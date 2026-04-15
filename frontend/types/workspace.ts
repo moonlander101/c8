@@ -3,10 +3,10 @@ import { FileText, GitPullRequest, MessageSquare } from "lucide-react"
 export type WorkSpaceMetadata = {
   description: string
   banner_id?: string
-  banner_url?: string
   icon_ref: string
-  icon_type?: string
+  icon_type: string
   background_color?: string
+  categories: string[]
 }
 
 export type Workspace = {
