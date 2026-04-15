@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/moonlander101/c8-workspace/internal/adapters"
 	"github.com/moonlander101/c8-workspace/internal/adapters/db/mongo"
@@ -23,10 +24,13 @@ func main() {
 		return
 	}
 
-	client, err := mongo.NewClient()
+	initTimeout := 30 * time.Second
+
+	ctx, cancel := context.WithTimeout(context.Background(), initTimeout)
+	client, err := mongo.NewClient(ctx)
+	cancel()
 	if err != nil {
 		log.Fatal("Error creating MongoDB client: ", err)
-		return
 	}
 
 	mediaStore := media.NewS3Store(
@@ -36,12 +40,16 @@ func main() {
 		os.Getenv("S3_SECRET_KEY"),
 	)
 
-	repo := mongo.NewRepository(client)
+	ctx, cancel = context.WithTimeout(context.Background(), initTimeout)
+	repo := mongo.NewRepository(ctx, client)
+	cancel()
 	mediaRepo := mongo.NewMediaRepository(client)
 
-	if err := mediaStore.InitializeBucket(context.Background(), "workspace_metadata"); err != nil {
+	ctx, cancel = context.WithTimeout(context.Background(), initTimeout)
+	err = mediaStore.InitializeBucket(ctx, "workspace_metadata")
+	cancel()
+	if err != nil {
 		log.Fatal("Error initializing media bucket: ", err)
-		return
 	}
 
 	workspaceService := service.NewWorkspaceService(repo, mediaRepo, mediaStore)

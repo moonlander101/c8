@@ -21,10 +21,10 @@ type Repository struct {
 	membersCollection *mongo.Collection
 }
 
-func NewRepository(client *mongo.Client) ports.WorkspaceRepository {
+func NewRepository(ctx context.Context, client *mongo.Client) ports.WorkspaceRepository {
 	db := client.Database(dbName)
 	membersCol := db.Collection(membersCollectionName)
-	membersCol.Indexes().CreateOne(context.Background(), mongo.IndexModel{
+	membersCol.Indexes().CreateOne(ctx, mongo.IndexModel{
 		Keys: bson.D{
 			{Key: "workspace_id", Value: 1},
 			{Key: "user_id", Value: 1},
