@@ -158,7 +158,7 @@ export function WorkspaceSelector({
           )}
           title="Add Workspace"
           onClick={
-            ()=>{router.push("/workspace/create")}
+            ()=>{router.push("/workspace/")}
           }
         >
           <Plus className="h-6 w-6 text-muted-foreground group-hover:text-foreground transition-colors" />

@@ -8,6 +8,7 @@ import { ArrowRight, Github, Hexagon, KeyRound, Mail, ShieldAlert, Sparkles } fr
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { Spinner } from "@/components/ui/spinner";
 
 export default function LoginPage() {
   const [username, setUsername] = useState("");
@@ -186,7 +187,7 @@ export default function LoginPage() {
             </div>
 
             <button type="submit" disabled={isPending} className="w-full mt-6 flex items-center justify-center bg-primary text-primary-foreground font-medium px-4 py-2.5 rounded-md hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:cursor-not-allowed">
-              {isPending ? "Signing in..." : "Sign in"}
+              {isPending ? <span className="inline-flex items-center gap-2">Signing in <Spinner className="size-4"/></span> : "Sign in"}
             </button>
           </form>
 
