@@ -1,63 +1,27 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { AxiosError } from "axios"
-import { toast } from "sonner"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Spinner } from "@/components/ui/spinner"
 import { ICON_BY_URN } from "@/lib/workspace-icons"
 import { Workspace } from "@/types/workspace"
 import { JoinWorkspaceDialog } from "@/components/workspace/join-workspace-dialog"
-import client from "@/lib/api"
-
-const BASE_URL = "http://localhost:8082"
 
 export function WorkspaceCard({ workspace, index }: { workspace: Workspace; index: number }) {
-  const router = useRouter()
-  const [isPrefetching, setIsPrefetching] = useState(false)
   const [showJoinDialog, setShowJoinDialog] = useState(false)
 
   const isUpload = workspace.metadata.icon_type === "upload" && workspace.metadata.icon_ref.startsWith("http")
   const isPreset = workspace.metadata.icon_type === "preset" && ICON_BY_URN[workspace.metadata.icon_ref]
   const PresetIcon = isPreset ? ICON_BY_URN[workspace.metadata.icon_ref] : undefined
-  const bgColor = workspace.metadata.background_color || "#6366f1"
+  const bgColor = workspace.metadata.background_color || "#0000000"
   const categories = workspace.metadata.categories || []
-
-  const handleClick = async () => {
-    setIsPrefetching(true)
-    try {
-      await client.get(BASE_URL + "/workspaces/details/" + workspace.id)
-      router.push(`/workspace/${workspace.id}`)
-    } catch (err) {
-      const axiosErr = err as AxiosError<{ code?: string; message?: string }>
-      const code = axiosErr.response?.data?.code
-      const message = axiosErr.response?.data?.message || "Something went wrong."
-
-      if (code === "ACCESS_DENIED") {
-        setShowJoinDialog(true)
-      } else {
-        toast.error(message)
-      }
-    } finally {
-      setIsPrefetching(false)
-    }
-  }
 
   return (
     <>
       <button
         key={workspace.id}
-        onClick={handleClick}
-        disabled={isPrefetching}
-        className="group relative flex flex-col rounded-3xl bg-card border border-border/80 shadow-sm hover:border-primary/60 transition-all duration-500 animate-fade-in overflow-hidden text-left w-full disabled:opacity-80 disabled:cursor-wait"
+        onClick={() => setShowJoinDialog(true)}
+        className="group relative flex flex-col rounded-3xl bg-card border border-border/80 shadow-sm hover:border-primary/60 transition-all duration-500 animate-fade-in overflow-hidden text-left w-full"
       >
-        {isPrefetching && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-card/60 backdrop-blur-sm rounded-3xl">
-            <Spinner className="size-6 text-primary" />
-          </div>
-        )}
-
         <div className="relative px-6 pb-6 pt-6 flex-1 flex flex-col bg-card">
           <div className="mb-6">
             <div
