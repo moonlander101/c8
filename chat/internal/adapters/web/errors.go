@@ -1,0 +1,37 @@
+package web
+
+import (
+	"net/http"
+
+	"github.com/moonlander101/c8-chat/internal/ports"
+)
+
+func writeJSON(w http.ResponseWriter, msg string, status int) {
+	res := NewGenericResponse(msg, "", status)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(res.Code)
+	w.Write(res.Response)
+}
+
+func writeError(w http.ResponseWriter, err error) {
+	status := mapErrorToStatus(err)
+	res := NewGenericResponse(err.Error(), "", status)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(res.Code)
+	w.Write(res.Response)
+}
+
+func mapErrorToStatus(err error) int {
+	switch {
+	case isAuthError(err):
+		return http.StatusUnauthorized
+	default:
+		return http.StatusInternalServerError
+	}
+}
+
+func isAuthError(err error) bool {
+	return err == ports.ErrMissingAuthorization ||
+		err == ports.ErrInvalidToken ||
+		err == ports.ErrAuthFailed
+}

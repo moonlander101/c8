@@ -31,6 +31,27 @@ func CategoryFromDomain(c *domain.Catagory) *CategoryDTO {
 	}
 }
 
+type CategoryWithChannelsDTO struct {
+	CategoryDTO
+	Channels []ChannelDTO `bson:"channels"`
+}
+
+func (c *CategoryWithChannelsDTO) ToDomain() *domain.CatagoryWithChannels {
+	channels := make([]domain.Channel, len(c.Channels))
+	for i, ch := range c.Channels {
+		channels[i] = *ch.ToDomain()
+	}
+	return &domain.CatagoryWithChannels{
+		Catagory: domain.Catagory{
+			ID:        c.ID,
+			Name:      c.Name,
+			CreatedAt: c.CreatedAt,
+			ServerID:  c.ServerID,
+		},
+		Channels: channels,
+	}
+}
+
 type ChannelDTO struct {
 	ID         string    `bson:"_id"`
 	CategoryID string    `bson:"category_id"`

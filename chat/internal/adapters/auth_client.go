@@ -3,6 +3,7 @@ package adapters
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 
@@ -11,6 +12,15 @@ import (
 
 type AuthClient struct {
 	BaseURL string
+}
+
+type authToken struct {
+	Subject string `json:"sub"`
+}
+
+type authClientError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 func NewAuthClient(BaseURL string) *AuthClient {
@@ -36,4 +46,58 @@ func (a *AuthClient) ClaimTicket(cmd ports.ClaimTicketCommand) (ports.Ticket, er
 	}
 
 	return ticket, nil
+}
+
+func (a *AuthClient) VerifyToken(cmd ports.VerifyTokenCmd) (ports.AuthUser, error) {
+	if cmd.TokenHeader == "" {
+		return ports.AuthUser{}, ports.ErrMissingAuthorization
+	}
+
+	token := normalizeAuthorizationToken(cmd.TokenHeader)
+	if token == "" {
+		return ports.AuthUser{}, ports.ErrInvalidToken
+	}
+
+	url := strings.Join([]string{a.BaseURL, "/verify"}, "")
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return ports.AuthUser{}, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return ports.AuthUser{}, err
+	}
+	defer res.Body.Close()
+
+	if res.StatusCode != http.StatusOK {
+		var errContent authClientError
+		if err := json.NewDecoder(res.Body).Decode(&errContent); err != nil {
+			return ports.AuthUser{}, ports.ErrAuthFailed
+		}
+		log.Println("auth client response: ", errContent)
+		return ports.AuthUser{}, ports.ErrAuthFailed
+	}
+
+	var auth authToken
+	if err := json.NewDecoder(res.Body).Decode(&auth); err != nil {
+		return ports.AuthUser{}, err
+	}
+
+	return ports.AuthUser{ID: auth.Subject}, nil
+}
+
+func normalizeAuthorizationToken(authorizationHeader string) string {
+	authorizationHeader = strings.TrimSpace(authorizationHeader)
+	if authorizationHeader == "" {
+		return ""
+	}
+
+	parts := strings.Fields(authorizationHeader)
+	if len(parts) >= 2 && strings.EqualFold(parts[0], "Bearer") {
+		return strings.Trim(parts[1], "\"")
+	}
+
+	return strings.TrimPrefix(strings.Trim(authorizationHeader, "\""), " ")
 }

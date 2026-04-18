@@ -2,18 +2,20 @@
 
 import { SidebarTrigger, SidebarInset } from "@/components/ui/sidebar"
 import { ChatSidebar } from "@/components/chat/chat-sidebar"
+import type { Category } from "@/types/chat"
 
 interface ChatLayoutProps {
   children: React.ReactNode
   selectedChatId?: string
   onChatSelect?: (chatId: string) => void
   chatName?: string
+  categories?: Category[]
 }
 
-export function ChatLayout({ children, selectedChatId, onChatSelect, chatName }: ChatLayoutProps) {
+export function ChatLayout({ children, selectedChatId, onChatSelect, chatName, categories }: ChatLayoutProps) {
   return (
     <div className="flex min-h-0 flex-1 bg-bacground">
-      <ChatSidebar selectedChatId={selectedChatId} onChatSelect={onChatSelect} />
+      <ChatSidebar selectedChatId={selectedChatId} onChatSelect={onChatSelect} categories={categories} />
       <SidebarInset className="min-h-0 min-w-0">
         <div className="flex flex-col h-full min-w-0">
           <header className="flex h-14 shrink-0 items-center gap-2 px-4">

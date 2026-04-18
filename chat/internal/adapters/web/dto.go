@@ -1,9 +1,11 @@
 package web
 
 import (
+	"encoding/json"
 	"errors"
 	"time"
 
+	"github.com/moonlander101/c8-chat/internal/domain"
 	"github.com/moonlander101/c8-chat/internal/ports"
 )
 
@@ -62,31 +64,6 @@ func (r *ListCategoriesRequest) ToQuery(userID string) ports.ListCatagoriesQuery
 	}
 }
 
-type ListCategoryChannelsRequest struct {
-	ServerID   string `json:"server_id"`
-	CatagoryID string `json:"catagory_id"`
-}
-
-func (r *ListCategoryChannelsRequest) Validate() error {
-	if r.ServerID == "" {
-		return errors.New("server_id is required")
-	}
-	if r.CatagoryID == "" {
-		return errors.New("catagory_id is required")
-	}
-	return nil
-}
-
-func (r *ListCategoryChannelsRequest) ToQuery(userID string) ports.ListCatagoryChannelsQuery {
-	return ports.ListCatagoryChannelsQuery{
-		ServerID:   r.ServerID,
-		CatagoryID: r.CatagoryID,
-		AuthDetails: ports.AuthDetails{
-			UserID: userID,
-		},
-	}
-}
-
 type CreateMessageResponse struct {
 	ID        string    `json:"id"`
 	CreatedAt time.Time `json:"created_at"`
@@ -109,4 +86,77 @@ func (r *CreateMessageResponse) FromResponse(response ports.CreateMessageRespons
 	r.User.ID = response.User.ID
 	r.User.Username = response.User.Username
 	r.User.RoleID = response.User.RoleID
+}
+
+type CategoryResponse struct {
+	ID        string            `json:"id"`
+	Name      string            `json:"name"`
+	CreatedAt time.Time         `json:"created_at"`
+	ServerID  string            `json:"server_id"`
+	Channels  []ChannelResponse `json:"channels"`
+}
+
+func ToCategoryResponse(c domain.CatagoryWithChannels) CategoryResponse {
+	channels := make([]ChannelResponse, len(c.Channels))
+	for i, ch := range c.Channels {
+		channels[i] = ToChannelResponse(ch)
+	}
+	return CategoryResponse{
+		ID:        c.ID,
+		Name:      c.Name,
+		CreatedAt: c.CreatedAt,
+		ServerID:  c.ServerID,
+		Channels:  channels,
+	}
+}
+
+func ToCategoryResponses(categories []domain.CatagoryWithChannels) []CategoryResponse {
+	res := make([]CategoryResponse, len(categories))
+	for i, c := range categories {
+		res[i] = ToCategoryResponse(c)
+	}
+	return res
+}
+
+type ChannelResponse struct {
+	ID         string    `json:"id"`
+	CatagoryID string    `json:"catagory_id"`
+	Name       string    `json:"name"`
+	Type       string    `json:"type"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+func ToChannelResponse(c domain.Channel) ChannelResponse {
+	return ChannelResponse{
+		ID:         c.ID,
+		CatagoryID: c.CatagoryID,
+		Name:       c.Name,
+		Type:       c.Type,
+		CreatedAt:  c.CreatedAt,
+	}
+}
+
+func ToChannelResponses(channels []domain.Channel) []ChannelResponse {
+	res := make([]ChannelResponse, len(channels))
+	for i, c := range channels {
+		res[i] = ToChannelResponse(c)
+	}
+	return res
+}
+
+type GenericResponse struct {
+	Response []byte
+	Code     int
+}
+
+func NewGenericResponse(msg string, code string, httpCode int) GenericResponse {
+	payload, _ := json.Marshal(map[string]string{
+		"code":    code,
+		"message": msg,
+	})
+
+	return GenericResponse{
+		Response: payload,
+		Code:     httpCode,
+	}
 }

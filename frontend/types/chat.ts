@@ -1,0 +1,28 @@
+export type Channel = {
+  id: string
+  catagory_id: string
+  name: string
+  type: string
+  created_at: string
+}
+
+export type Category = {
+  id: string
+  name: string
+  created_at: string
+  server_id: string
+  channels: Channel[]
+}
+
+export type Message = {
+  id: string
+  created_at: string
+  type_of: string
+  content: string
+  channel_id: string
+  user: {
+    id: string
+    username: string
+    role_id: string
+  }
+}

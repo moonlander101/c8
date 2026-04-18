@@ -17,52 +17,32 @@ func NewRepository(client *mongo.Client) *Repository {
 	return &Repository{client: client, database: client.Database("c8-chat")}
 }
 
-func (r *Repository) GetAllCatagoriesByServerID(ctx context.Context, serverID string) ([]domain.Catagory, error) {
+func (r *Repository) GetAllCatagoriesByServerID(ctx context.Context, serverID string) ([]domain.CatagoryWithChannels, error) {
 	collection := r.database.Collection("catagories")
-	filter := bson.D{
-		{Key: "ServerID", Value: serverID},
+	pipeline := bson.A{
+		bson.D{{Key: "$match", Value: bson.D{{Key: "server_id", Value: serverID}}}},
+		bson.D{{Key: "$lookup", Value: bson.D{
+			{Key: "from", Value: "channels"},
+			{Key: "localField", Value: "_id"},
+			{Key: "foreignField", Value: "category_id"},
+			{Key: "as", Value: "channels"},
+		}}},
 	}
 
-	cursor, err := collection.Find(ctx, filter)
+	cursor, err := collection.Aggregate(ctx, pipeline)
 	if err != nil {
 		return nil, err
 	}
 	defer cursor.Close(ctx)
 
-	var catagories []CategoryDTO
-	if err = cursor.All(ctx, &catagories); err != nil {
+	var results []CategoryWithChannelsDTO
+	if err = cursor.All(ctx, &results); err != nil {
 		return nil, err
 	}
 
-	var domains []domain.Catagory
-	for _, cat := range catagories {
-		domains = append(domains, *cat.ToDomain())
-	}
-
-	return domains, nil
-}
-
-func (r *Repository) GetAllChannelsByCatagoryID(ctx context.Context, serverID, catagoryID string) ([]domain.Channel, error) {
-	collection := r.database.Collection("channels")
-	filter := bson.D{
-		{Key: "ServerID", Value: serverID},
-		{Key: "CatagoryID", Value: catagoryID},
-	}
-
-	cursor, err := collection.Find(ctx, filter)
-	if err != nil {
-		return nil, err
-	}
-	defer cursor.Close(ctx)
-
-	var channels []ChannelDTO
-	if err = cursor.All(ctx, &channels); err != nil {
-		return nil, err
-	}
-
-	var domains []domain.Channel
-	for _, ch := range channels {
-		domains = append(domains, *ch.ToDomain())
+	domains := make([]domain.CatagoryWithChannels, len(results))
+	for i, cat := range results {
+		domains[i] = *cat.ToDomain()
 	}
 
 	return domains, nil

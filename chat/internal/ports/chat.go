@@ -15,12 +15,6 @@ type ListCatagoriesQuery struct {
 	AuthDetails
 }
 
-type ListCatagoryChannelsQuery struct {
-	ServerID   string
-	CatagoryID string
-	AuthDetails
-}
-
 type CreateMessageCommand struct {
 	ServerID  string
 	ChannelID string
@@ -35,7 +29,6 @@ type CreateMessageResponse struct {
 }
 
 type ChatServicePort interface {
-	ListCatagories(ctx context.Context, req ListCatagoriesQuery) ([]domain.Catagory, error)
-	ListCatagoryChannels(ctx context.Context, req ListCatagoryChannelsQuery) ([]domain.Channel, error)
+	ListCatagories(ctx context.Context, req ListCatagoriesQuery) ([]domain.CatagoryWithChannels, error)
 	CreateMessage(ctx context.Context, req CreateMessageCommand) (CreateMessageResponse, error)
 }

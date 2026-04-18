@@ -10,6 +10,7 @@ import (
 	"github.com/moonlander101/c8-chat/internal/adapters/mq"
 	"github.com/moonlander101/c8-chat/internal/adapters/web"
 	"github.com/moonlander101/c8-chat/internal/service"
+	"github.com/rs/cors"
 
 	"github.com/joho/godotenv"
 )
@@ -35,12 +36,24 @@ func main() {
 
 	repo := mongo.NewRepository(client)
 	service := service.NewChatService(repo, redisClient)
-	wsClient := web.NewWSClient(service, adapters.NewAuthClient(os.Getenv("AUTH_URL")), redisClient)
+	authClient := adapters.NewAuthClient(os.Getenv("AUTH_URL"))
+	wsClient := web.NewWSClient(service, authClient, redisClient)
+	httpHandler := web.NewHTTPHandler(service, authClient)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws/", wsClient.HandleWSConnection)
+	mux.HandleFunc("GET /categories", httpHandler.ListCategories)
+	mux.HandleFunc("POST /messages", httpHandler.CreateMessage)
 
-	err = http.ListenAndServe(":8080", mux)
+	c := cors.New(cors.Options{
+		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},
+		AllowCredentials: true,
+		AllowedHeaders:   []string{"*"},
+		Debug:            os.Getenv("STAGE") != "production",
+	})
+
+	handler := c.Handler(mux)
+	err = http.ListenAndServe(":8080", handler)
 	if err != nil {
 		log.Fatal("Server Stopped: ", err)
 	}

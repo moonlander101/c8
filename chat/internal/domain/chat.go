@@ -9,6 +9,11 @@ type Catagory struct {
 	ServerID  string
 }
 
+type CatagoryWithChannels struct {
+	Catagory
+	Channels []Channel
+}
+
 const (
 	ChannelTypeText  = "text"
 	ChannelTypeVoice = "voice"

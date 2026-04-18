@@ -18,12 +18,8 @@ func NewChatService(repo ports.ChatRepositoryPort, publisher ports.EventPublishe
 	return &ChatService{repo: repo, publisher: publisher}
 }
 
-func (s *ChatService) ListCatagories(ctx context.Context, req ports.ListCatagoriesQuery) ([]domain.Catagory, error) {
+func (s *ChatService) ListCatagories(ctx context.Context, req ports.ListCatagoriesQuery) ([]domain.CatagoryWithChannels, error) {
 	return s.repo.GetAllCatagoriesByServerID(ctx, req.ServerID)
-}
-
-func (s *ChatService) ListCatagoryChannels(ctx context.Context, req ports.ListCatagoryChannelsQuery) ([]domain.Channel, error) {
-	return s.repo.GetAllChannelsByCatagoryID(ctx, req.ServerID, req.CatagoryID)
 }
 
 func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessageCommand) (ports.CreateMessageResponse, error) {
