@@ -7,7 +7,7 @@ import (
 )
 
 type ChatRepositoryPort interface {
-	GetAllCatagoriesByServerID(ctx context.Context, serverID string) ([]domain.CatagoryWithChannels, error)
+	GetAllCategoriesByServerID(ctx context.Context, serverID string) ([]domain.CategoryWithChannels, error)
 	CreateMessage(ctx context.Context, message domain.Message) (domain.Message, error)
 	GetChatUserByID(ctx context.Context, userID string) (domain.User, error)
 }

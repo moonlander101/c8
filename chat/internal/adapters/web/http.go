@@ -40,7 +40,7 @@ func (h *HTTPHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	categories, err := h.service.ListCatagories(r.Context(), req.ToQuery(user.ID))
+	categories, err := h.service.ListCategories(r.Context(), req.ToQuery(user.ID))
 	if err != nil {
 		writeError(w, err)
 		return

@@ -10,7 +10,7 @@ type AuthDetails struct {
 	UserID string
 }
 
-type ListCatagoriesQuery struct {
+type ListCategoriesQuery struct {
 	ServerID string
 	AuthDetails
 }
@@ -29,6 +29,6 @@ type CreateMessageResponse struct {
 }
 
 type ChatServicePort interface {
-	ListCatagories(ctx context.Context, req ListCatagoriesQuery) ([]domain.CatagoryWithChannels, error)
+	ListCategories(ctx context.Context, req ListCategoriesQuery) ([]domain.CategoryWithChannels, error)
 	CreateMessage(ctx context.Context, req CreateMessageCommand) (CreateMessageResponse, error)
 }

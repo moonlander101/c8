@@ -2,15 +2,15 @@ package domain
 
 import "time"
 
-type Catagory struct {
+type Category struct {
 	ID        string
 	Name      string
 	CreatedAt time.Time
 	ServerID  string
 }
 
-type CatagoryWithChannels struct {
-	Catagory
+type CategoryWithChannels struct {
+	Category
 	Channels []Channel
 }
 
@@ -21,7 +21,7 @@ const (
 
 type Channel struct {
 	ID         string
-	CatagoryID string
+	CategoryID string
 	Name       string
 	Type       string
 	CreatedAt  time.Time

@@ -13,8 +13,8 @@ type CategoryDTO struct {
 	ServerID  string    `bson:"server_id"`
 }
 
-func (c *CategoryDTO) ToDomain() *domain.Catagory {
-	return &domain.Catagory{
+func (c *CategoryDTO) ToDomain() *domain.Category {
+	return &domain.Category{
 		ID:        c.ID,
 		Name:      c.Name,
 		CreatedAt: c.CreatedAt,
@@ -22,7 +22,7 @@ func (c *CategoryDTO) ToDomain() *domain.Catagory {
 	}
 }
 
-func CategoryFromDomain(c *domain.Catagory) *CategoryDTO {
+func CategoryFromDomain(c *domain.Category) *CategoryDTO {
 	return &CategoryDTO{
 		ID:        c.ID,
 		Name:      c.Name,
@@ -32,17 +32,20 @@ func CategoryFromDomain(c *domain.Catagory) *CategoryDTO {
 }
 
 type CategoryWithChannelsDTO struct {
-	CategoryDTO
-	Channels []ChannelDTO `bson:"channels"`
+	ID        string         `bson:"_id"`
+	Name      string         `bson:"name"`
+	CreatedAt time.Time      `bson:"created_at"`
+	ServerID  string         `bson:"server_id"`
+	Channels  []ChannelDTO   `bson:"channels"`
 }
 
-func (c *CategoryWithChannelsDTO) ToDomain() *domain.CatagoryWithChannels {
+func (c *CategoryWithChannelsDTO) ToDomain() *domain.CategoryWithChannels {
 	channels := make([]domain.Channel, len(c.Channels))
 	for i, ch := range c.Channels {
 		channels[i] = *ch.ToDomain()
 	}
-	return &domain.CatagoryWithChannels{
-		Catagory: domain.Catagory{
+	return &domain.CategoryWithChannels{
+		Category: domain.Category{
 			ID:        c.ID,
 			Name:      c.Name,
 			CreatedAt: c.CreatedAt,
@@ -63,7 +66,7 @@ type ChannelDTO struct {
 func (c *ChannelDTO) ToDomain() *domain.Channel {
 	return &domain.Channel{
 		ID:         c.ID,
-		CatagoryID: c.CategoryID,
+		CategoryID: c.CategoryID,
 		Name:       c.Name,
 		Type:       c.Type,
 		CreatedAt:  c.CreatedAt,
@@ -73,7 +76,7 @@ func (c *ChannelDTO) ToDomain() *domain.Channel {
 func ChannelFromDomain(c *domain.Channel) *ChannelDTO {
 	return &ChannelDTO{
 		ID:         c.ID,
-		CategoryID: c.CatagoryID,
+		CategoryID: c.CategoryID,
 		Name:       c.Name,
 		Type:       c.Type,
 		CreatedAt:  c.CreatedAt,

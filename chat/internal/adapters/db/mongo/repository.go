@@ -17,8 +17,8 @@ func NewRepository(client *mongo.Client) *Repository {
 	return &Repository{client: client, database: client.Database("c8-chat")}
 }
 
-func (r *Repository) GetAllCatagoriesByServerID(ctx context.Context, serverID string) ([]domain.CatagoryWithChannels, error) {
-	collection := r.database.Collection("catagories")
+func (r *Repository) GetAllCategoriesByServerID(ctx context.Context, serverID string) ([]domain.CategoryWithChannels, error) {
+	collection := r.database.Collection("categories")
 	pipeline := bson.A{
 		bson.D{{Key: "$match", Value: bson.D{{Key: "server_id", Value: serverID}}}},
 		bson.D{{Key: "$lookup", Value: bson.D{
@@ -40,7 +40,7 @@ func (r *Repository) GetAllCatagoriesByServerID(ctx context.Context, serverID st
 		return nil, err
 	}
 
-	domains := make([]domain.CatagoryWithChannels, len(results))
+	domains := make([]domain.CategoryWithChannels, len(results))
 	for i, cat := range results {
 		domains[i] = *cat.ToDomain()
 	}

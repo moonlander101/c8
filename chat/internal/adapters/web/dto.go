@@ -55,8 +55,8 @@ func (r *ListCategoriesRequest) Validate() error {
 	return nil
 }
 
-func (r *ListCategoriesRequest) ToQuery(userID string) ports.ListCatagoriesQuery {
-	return ports.ListCatagoriesQuery{
+func (r *ListCategoriesRequest) ToQuery(userID string) ports.ListCategoriesQuery {
+	return ports.ListCategoriesQuery{
 		ServerID: r.ServerID,
 		AuthDetails: ports.AuthDetails{
 			UserID: userID,
@@ -96,7 +96,7 @@ type CategoryResponse struct {
 	Channels  []ChannelResponse `json:"channels"`
 }
 
-func ToCategoryResponse(c domain.CatagoryWithChannels) CategoryResponse {
+func ToCategoryResponse(c domain.CategoryWithChannels) CategoryResponse {
 	channels := make([]ChannelResponse, len(c.Channels))
 	for i, ch := range c.Channels {
 		channels[i] = ToChannelResponse(ch)
@@ -110,7 +110,7 @@ func ToCategoryResponse(c domain.CatagoryWithChannels) CategoryResponse {
 	}
 }
 
-func ToCategoryResponses(categories []domain.CatagoryWithChannels) []CategoryResponse {
+func ToCategoryResponses(categories []domain.CategoryWithChannels) []CategoryResponse {
 	res := make([]CategoryResponse, len(categories))
 	for i, c := range categories {
 		res[i] = ToCategoryResponse(c)
@@ -120,7 +120,7 @@ func ToCategoryResponses(categories []domain.CatagoryWithChannels) []CategoryRes
 
 type ChannelResponse struct {
 	ID         string    `json:"id"`
-	CatagoryID string    `json:"catagory_id"`
+	CategoryID string    `json:"category_id"`
 	Name       string    `json:"name"`
 	Type       string    `json:"type"`
 	CreatedAt  time.Time `json:"created_at"`
@@ -129,7 +129,7 @@ type ChannelResponse struct {
 func ToChannelResponse(c domain.Channel) ChannelResponse {
 	return ChannelResponse{
 		ID:         c.ID,
-		CatagoryID: c.CatagoryID,
+		CategoryID: c.CategoryID,
 		Name:       c.Name,
 		Type:       c.Type,
 		CreatedAt:  c.CreatedAt,
