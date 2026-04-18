@@ -1,9 +1,14 @@
 "use client"
 
-import { createContext, useContext } from "react"
+import { createContext, useContext, useState } from "react"
 import { Workspace } from "@/types/workspace"
 
-const WorkspaceContext = createContext<Workspace | null>(null)
+interface WorkspaceContextValue {
+  workspace: Workspace | null
+  setSelectedWorkspace: (workspace: Workspace | null) => void
+}
+
+const WorkspaceContext = createContext<WorkspaceContextValue | null>(null)
 
 export function WorkspaceProvider({
   workspace,
@@ -12,13 +17,27 @@ export function WorkspaceProvider({
   workspace: Workspace | null
   children: React.ReactNode
 }) {
+  const [selectedWorkspace, setSelectedWorkspace] = useState<Workspace | null>(workspace)
+
   return (
-    <WorkspaceContext.Provider value={workspace}>
+    <WorkspaceContext.Provider value={{ workspace: selectedWorkspace, setSelectedWorkspace }}>
       {children}
     </WorkspaceContext.Provider>
   )
 }
 
 export function useWorkspace() {
-  return useContext(WorkspaceContext)
+  const context = useContext(WorkspaceContext)
+  if (!context) {
+    throw new Error("useWorkspace must be used within a WorkspaceProvider")
+  }
+  return context.workspace
+}
+
+export function useSetWorkspace() {
+  const context = useContext(WorkspaceContext)
+  if (!context) {
+    throw new Error("useSetWorkspace must be used within a WorkspaceProvider")
+  }
+  return context.setSelectedWorkspace
 }

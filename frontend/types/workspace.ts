@@ -14,6 +14,7 @@ export type Workspace = {
   name: string
   metadata: WorkSpaceMetadata
   owner_id: string
+  access?: string
 }
 
 export type WorkspaceDetails = {

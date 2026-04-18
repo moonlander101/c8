@@ -24,6 +24,7 @@ type GetWorkspaceResponse struct {
 	Name     string         `json:"name"`
 	Metadata map[string]any `json:"metadata"`
 	OwnerID  string         `json:"owner_id"`
+	Access   string         `json:"access"`
 }
 
 func ToGetWorkspaceResponse(workspace *domain.Workspace, iconURLs map[string]string) *GetWorkspaceResponse {
@@ -51,6 +52,7 @@ func ToGetWorkspaceResponse(workspace *domain.Workspace, iconURLs map[string]str
 		Name:     workspace.Name,
 		Metadata: metadata,
 		OwnerID:  workspace.OwnerID,
+		Access:   workspace.Access,
 	}
 }
 
@@ -81,6 +83,7 @@ func ToGetAllPublicWorkspacesResponse(workspaces []*domain.Workspace, iconURLs m
 			Name:     w.Name,
 			Metadata: metadata,
 			OwnerID:  w.OwnerID,
+			Access:   w.Access,
 		}
 	}
 

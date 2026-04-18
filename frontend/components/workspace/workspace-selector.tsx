@@ -9,13 +9,18 @@ import {
   FileText,
   GitPullRequest,
   AlertCircle,
+  UserCircle2,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ICON_BY_URN } from "@/lib/workspace-icons"
 import { Workspace } from "@/types/workspace"
+import { useSetWorkspace, useWorkspace } from "@/contexts/workspace"
+import { CollapsibleContent,Collapsible } from "../ui/collapsible"
+import { useEffect, useState } from "react"
 
 const workspaceApps = [
+  { id: "", name: "Home", icon: Home },
   { id: "chat", name: "Chat", icon: MessageSquare },
   { id: "docs", name: "Docs", icon: FileText },
   { id: "review", name: "Review", icon: GitPullRequest },
@@ -32,67 +37,91 @@ export function WorkspaceSelector({
 }) {
   const router = useRouter()
   const pathname = usePathname()
+  const workspace = useWorkspace()
+  const setWorkspace = useSetWorkspace()
+  const [currentApp, setCurrentApp] = useState<string>("")
+  const [open, setOpen] = useState<boolean>(false)
 
-  const currentWorkspaceId = pathname.match(/^\/workspace\/([^/]+)/)?.[1] || "default"
+  const currentWorkspaceId = pathname.match(/^\/workspace\/([^/]+)/)?.[1] || ""
 
   const handleWorkspaceChange = (newWorkspaceId: string) => {
-    const currentPath = pathname.replace(/^\/workspace\/[^/]+/, '')
-    router.push(`/workspace/${newWorkspaceId}${currentPath}`)
+    const newWorksapce = workspaces.find((w)=> {
+      if (w.id === newWorkspaceId) {
+        return w
+      }
+    })
+    if (newWorksapce) {
+      setWorkspace(newWorksapce)
+    }
+    router.push(`/workspace/${newWorkspaceId}`)
   }
+
+  useEffect(()=>{
+    if (workspace) {
+      setOpen(true)
+    } else {
+      setOpen(false)
+    }
+  }, [workspace])
+
+  useEffect(() => {
+    const appId = pathname.match(/^\/workspace\/[^/]+\/([^/]+)/)?.[1] || ""
+    setCurrentApp(appId)
+  }, [pathname])
 
   const handleAppChange = (appId: string) => {
-    router.push(`/workspace/${currentWorkspaceId}/${appId}`)
+    setCurrentApp(appId)
+    if (appId === "") {
+      router.push(`/workspace/${currentWorkspaceId}`)
+    } else {
+      router.push(`/workspace/${currentWorkspaceId}/${appId}`)
+    }
   }
-
-  // It's the workspace home if there's no specific app path appended after the workspace ID
-  const isWorkspaceHome = pathname === `/workspace/${currentWorkspaceId}` || pathname === `/workspace/${currentWorkspaceId}/`
 
   return (
     <div className="flex w-18 flex-col items-center gap-2 py-4 bg-card border-r border-border z-30 shadow-sm">
-      <div className="flex flex-col gap-2 bg-accent/40 p-1.5 rounded-2xl">
+      <div className="flex flex-col bg-accent p-1.5 rounded-2xl overflow-visible">
         <button
-          onClick={() => router.push(`/workspace/${currentWorkspaceId}`)}
+          onClick={() => router.push(`/workspace/profile`)}
           className={cn(
             "relative group flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-200",
             "hover:bg-muted",
-            isWorkspaceHome
+            false
               ? "bg-muted text-foreground font-medium"
               : "bg-transparent text-muted-foreground hover:text-foreground"
           )}
-          title="Workspace Home"
+          title="User Profile"
         >
-          {isWorkspaceHome && (
-            <div className="absolute -left-3.5 h-9 w-1 rounded-r-full bg-primary" />
-          )}
-          <Home className="h-6 w-6" />
+          <UserCircle2 className="h-6 w-6" />
         </button>
+        <Collapsible open={open}>
+          <CollapsibleContent className="collapsible-content">
+            {workspaceApps.map((app) => {
+              const Icon = app.icon
+              const isActive = currentApp == app.id
 
-        {workspaceApps.map((app) => {
-          const Icon = app.icon
-          const isActive = pathname.includes(`/${app.id}`)
-
-          return (
-            <button
-              key={app.id}
-              onClick={() => handleAppChange(app.id)}
-              className={cn(
-                "relative group flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-200",
-                "hover:bg-muted",
-                isActive
-                  ? "bg-muted text-foreground font-medium"
-                  : "bg-transparent text-muted-foreground hover:text-foreground"
-              )}
-              title={app.name}
-            >
-               {isActive && (
-                <div className="absolute -left-3.5 h-9 w-1 rounded-r-full bg-primary" />
-              )}
-              <Icon className={cn("h-6 w-6")} />
-            </button>
-          )
-        })}
+              return (
+                <button
+                  key={app.id}
+                  onClick={() => handleAppChange(app.id)}
+                  className={cn(
+                    "relative group flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-200",
+                    isActive
+                      ? "bg-card text-foreground font-medium"
+                      : "bg-transparent text-muted-foreground hover:text-foreground"
+                  )}
+                  title={app.name}
+                >
+                  {isActive && (
+                    <div className="absolute -left-2 z-50 h-9 w-1 rounded-r-full bg-foreground" />
+                  )}
+                  <Icon className={cn("h-6 w-6")} />
+                </button>
+              )
+            })}
+          </CollapsibleContent>
+        </Collapsible>
       </div>
-
       <div className="h-px w-8 bg-border my-2" />
 
       {/* Workspaces Section */}
@@ -158,7 +187,11 @@ export function WorkspaceSelector({
           )}
           title="Add Workspace"
           onClick={
-            ()=>{router.push("/workspace/")}
+            ()=>{
+              setWorkspace(null)
+              setCurrentApp("")
+              router.push("/workspace/")
+            }
           }
         >
           <Plus className="h-6 w-6 text-muted-foreground group-hover:text-foreground transition-colors" />
