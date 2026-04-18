@@ -11,6 +11,7 @@ type workspaceDTO struct {
 	Name     string               `bson:"name"`
 	OwnerID  string               `bson:"owner_id"`
 	Metadata workspaceMetadataDTO `bson:"metadata"`
+	Access   string               `bson:"access"`
 }
 
 type workspaceMetadataDTO struct {
@@ -35,6 +36,7 @@ func toDTO(w *domain.Workspace) *workspaceDTO {
 			IconBackgroundColor: w.Metadata.IconBackgroundColor,
 			Categories:          w.Metadata.Categories,
 		},
+		Access: w.Access,
 	}
 }
 
@@ -95,5 +97,6 @@ func toDomain(dto *workspaceDTO) *domain.Workspace {
 			IconBackgroundColor: dto.Metadata.IconBackgroundColor,
 			Categories:          dto.Metadata.Categories,
 		},
+		Access: dto.Access,
 	}
 }

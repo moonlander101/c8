@@ -93,4 +93,5 @@ type WorkspaceService interface {
 	GetWorkspacesByUserID(ctx context.Context, userID string, query PaginatedQuery) ([]*domain.Workspace, error)
 	GetMediaURL(ctx context.Context, mediaID string) (string, error)
 	AddMember(ctx context.Context, cmd AddMemberCommand) error
+	JoinWorkspace(ctx context.Context, workspaceID, userID string) error
 }

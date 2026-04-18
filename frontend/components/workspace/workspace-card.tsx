@@ -32,7 +32,7 @@ export function WorkspaceCard({ workspace, index }: { workspace: Workspace; inde
                 <img
                   src={workspace.metadata.icon_ref}
                   alt={workspace.name}
-                  className="h-full w-full object-cover mix-blend-overlay opacity-90"
+                  className="h-full w-full"
                 />
               ) : PresetIcon ? (
                 <PresetIcon className="h-8 w-8 text-white" />

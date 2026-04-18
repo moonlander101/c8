@@ -231,6 +231,37 @@ func (s *WorkspaceService) GetAllPublicWorkspaces(ctx context.Context, query por
 	return workspaces, nil
 }
 
+func (s *WorkspaceService) JoinWorkspace(ctx context.Context, workspaceID, userID string) error {
+	workspace, err := s.repo.FindByID(ctx, workspaceID)
+	if err != nil {
+		return err
+	}
+	if workspace == nil {
+		return domain.ErrWorkspaceNotFound
+	}
+
+	log.Println("Fetched workspace : ", workspace)
+	if workspace.Access != domain.AccessPublic {
+		return domain.ErrWorkspaceNotPublic
+	}
+
+	isMember, err := s.repo.IsMember(ctx, workspaceID, userID)
+	if err != nil {
+		return err
+	}
+	if isMember {
+		return domain.ErrMemberExists
+	}
+
+	member := &domain.Member{
+		UserID:      userID,
+		WorkspaceID: workspaceID,
+		Role:        domain.RoleMember,
+	}
+
+	return s.repo.AddMember(ctx, member)
+}
+
 func (s *WorkspaceService) GetWorkspacesByUserID(ctx context.Context, userID string, query ports.PaginatedQuery) ([]*domain.Workspace, error) {
 	limit := query.PageSize
 	skip := query.Page * query.PageSize

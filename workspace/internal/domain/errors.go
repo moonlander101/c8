@@ -4,6 +4,7 @@ import "errors"
 
 var (
 	ErrWorkspaceNotFound     = errors.New("workspace not found")
+	ErrWorkspaceNotPublic    = errors.New("workspace is not public")
 	ErrAccessDenied          = errors.New("access denied: user is not a member of this workspace")
 	ErrInvalidInput          = errors.New("invalid input")
 	ErrUnauthorized          = errors.New("unauthorized")

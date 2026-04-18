@@ -1,5 +1,5 @@
 import client from "@/lib/api"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import axios from "axios"
 import { Workspace, WorkspaceDetails } from "@/types/workspace"
 import type { ApiError } from "@/types/api"
@@ -94,5 +94,25 @@ export const useFetchWorkspaceDetails = function (workspaceId: string | null) {
     queryFn: fetchWorkspaceDetails,
     enabled: !!workspaceId,
     retry: retryUnlessApiError,
+  })
+}
+
+export const useJoinWorkspace = function () {
+  const queryClient = useQueryClient()
+
+  const joinWorkspace = async function (workspaceId: string) {
+    try {
+      const response = await client.post(BASE_URL + "/workspaces/join/" + workspaceId)
+      return response.data
+    } catch (err) {
+      throwApiError(err)
+    }
+  }
+
+  return useMutation({
+    mutationFn: joinWorkspace,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["fetchUserWorkspaces"] })
+    },
   })
 }

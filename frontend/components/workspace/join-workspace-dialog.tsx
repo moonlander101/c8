@@ -1,6 +1,6 @@
 "use client"
 
-import { LockIcon, ShieldCheckIcon, UsersIcon, XIcon } from "lucide-react"
+import { LockIcon, ShieldCheckIcon, UsersIcon, XIcon, Loader2Icon } from "lucide-react"
 import {
   Dialog,
   DialogClose,
@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button"
 import { ICON_BY_URN } from "@/lib/workspace-icons"
 import { Workspace } from "@/types/workspace"
 import { toast } from "sonner"
+import { useJoinWorkspace } from "@/repositories/workspace.repository"
+import { useRouter } from "next/navigation"
 
 interface JoinWorkspaceDialogProps {
   workspace: Workspace
@@ -25,6 +27,8 @@ export function JoinWorkspaceDialog({
   open,
   onOpenChange,
 }: JoinWorkspaceDialogProps) {
+  const router = useRouter();
+
   const bgColor = workspace.metadata.background_color || "#6366f1"
   const iconRef = workspace.metadata.icon_ref || ""
   const isUpload =
@@ -34,11 +38,22 @@ export function JoinWorkspaceDialog({
   const PresetIcon = isPreset ? ICON_BY_URN[iconRef] : undefined
   const categories = workspace.metadata.categories || []
 
+  const { mutate: joinWorkspace, isPending } = useJoinWorkspace()
+
   const handleJoinRequest = () => {
-    toast.success("Join request sent!", {
-      description: `Your request to join "${workspace.name}" has been submitted. The workspace owner will be notified.`,
+    joinWorkspace(workspace.id, {
+      onSuccess: () => {
+        toast.success("Joined workspace!", {
+          description: `You have successfully joined "${workspace.name}".`,
+        })
+        onOpenChange(false)
+        router.push(`/workspace/${workspace.id}`)
+      },
+      onError: (err) => {
+        const apiError = err as { code?: string; message?: string }
+        toast.error(apiError.message || "Failed to join workspace")
+      },
     })
-    onOpenChange(false)
   }
 
   return (
@@ -158,6 +173,7 @@ export function JoinWorkspaceDialog({
             variant="outline"
             className="flex-1 rounded-xl h-10 bg-transparent"
             onClick={() => onOpenChange(false)}
+            disabled={isPending}
           >
             Cancel
           </Button>
@@ -165,9 +181,14 @@ export function JoinWorkspaceDialog({
             className="flex-1 rounded-xl h-10 shadow-md transition-all duration-200 hover:shadow-lg hover:brightness-110 border-0"
             style={{ backgroundColor: bgColor, color: "#fff" }}
             onClick={handleJoinRequest}
+            disabled={isPending}
           >
-            <UsersIcon className="size-4 mr-1.5" />
-            Request to Join
+            {isPending ? (
+              <Loader2Icon className="size-4 mr-1.5 animate-spin" />
+            ) : (
+              <UsersIcon className="size-4 mr-1.5" />
+            )}
+            {isPending ? "Joining..." : "Join Workspace"}
           </Button>
         </div>
       </DialogContent>
