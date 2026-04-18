@@ -2,7 +2,7 @@ package adapters
 
 import (
 	"encoding/json"
-	"fmt"
+	"log"
 	"net/http"
 	"strings"
 
@@ -19,24 +19,23 @@ type AuthToken struct {
 	ExpiresAt int64  `json:"expires_at"`
 }
 
+type AuthClientError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
 func NewAuthClient(BaseURL string) *AuthClient {
 	return &AuthClient{BaseURL: BaseURL}
 }
 
 func (a *AuthClient) VerifyToken(cmd ports.VerifyTokenCmd) (ports.User, error) {
 	if cmd.TokenHeader == "" {
-		return ports.User{}, &ports.AuthClientError{
-			Code:    "MISSING_AUTHORIZATION",
-			Message: "missing authorization header",
-		}
+		return ports.User{}, ports.ErrMissingAuthorization
 	}
 
 	token := normalizeAuthorizationToken(cmd.TokenHeader)
 	if token == "" {
-		return ports.User{}, &ports.AuthClientError{
-			Code:    "INVALID_TOKEN",
-			Message: "invalid token format",
-		}
+		return ports.User{}, ports.ErrInvalidToken
 	}
 
 	url := strings.Join([]string{a.BaseURL, "/verify"}, "")
@@ -53,19 +52,14 @@ func (a *AuthClient) VerifyToken(cmd ports.VerifyTokenCmd) (ports.User, error) {
 	defer res.Body.Close()
 
 	if res.StatusCode != http.StatusOK {
-		var errRes struct {
-			Code    string `json:"code"`
-			Message string `json:"message"`
+		var errContent AuthClientError
+
+		if err := json.NewDecoder(res.Body).Decode(&errContent); err != nil {
+			return ports.User{}, ports.ErrAuthFailed
 		}
-		json.NewDecoder(res.Body).Decode(&errRes)
-		if errRes.Code == "" {
-			errRes.Code = "AUTH_ERROR"
-			errRes.Message = fmt.Sprintf("auth service error: %d", res.StatusCode)
-		}
-		return ports.User{}, &ports.AuthClientError{
-			Code:    errRes.Code,
-			Message: errRes.Message,
-		}
+		log.Println("auth client response : ", errContent)
+
+		return ports.User{}, ports.ErrAuthFailed
 	}
 
 	var authToken AuthToken

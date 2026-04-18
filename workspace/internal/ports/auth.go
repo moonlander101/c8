@@ -1,5 +1,7 @@
 package ports
 
+import "errors"
+
 type User struct {
 	ID string
 }
@@ -12,11 +14,8 @@ type AuthProvider interface {
 	VerifyToken(cmd VerifyTokenCmd) (User, error)
 }
 
-type AuthClientError struct {
-	Code    string
-	Message string
-}
-
-func (e *AuthClientError) Error() string {
-	return e.Message
-}
+var (
+	ErrMissingAuthorization = errors.New("missing authorization header")
+	ErrInvalidToken         = errors.New("invalid token format")
+	ErrAuthFailed           = errors.New("authentication failed")
+)

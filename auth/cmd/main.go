@@ -47,7 +47,7 @@ func main() {
 		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},
 		AllowCredentials: true,
 		AllowedHeaders:   []string{"*"},
-		Debug:            true,
+		Debug:            os.Getenv("STAGE") != "production",
 	})
 
 	handler := c.Handler(mux)

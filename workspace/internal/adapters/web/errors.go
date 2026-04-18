@@ -33,6 +33,10 @@ func mapErrorToStatus(err error) int {
 	case errors.Is(err, domain.ErrAccessDenied),
 		errors.Is(err, domain.ErrUnauthorized):
 		return http.StatusForbidden
+	case errors.Is(err, ports.ErrMissingAuthorization),
+		errors.Is(err, ports.ErrInvalidToken),
+		errors.Is(err, ports.ErrAuthFailed):
+		return http.StatusUnauthorized
 	case errors.Is(err, domain.ErrInvalidInput),
 		errors.Is(err, domain.ErrUnsupportedFileType),
 		errors.Is(err, domain.ErrInvalidAccess),
@@ -43,10 +47,6 @@ func mapErrorToStatus(err error) int {
 		errors.Is(err, domain.ErrIconRequired):
 		return http.StatusBadRequest
 	default:
-		var authErr *ports.AuthClientError
-		if errors.As(err, &authErr) {
-			return http.StatusUnauthorized
-		}
 		return http.StatusInternalServerError
 	}
 }
@@ -61,6 +61,12 @@ func mapErrorToCode(err error) string {
 		return "ACCESS_DENIED"
 	case errors.Is(err, domain.ErrUnauthorized):
 		return "UNAUTHORIZED"
+	case errors.Is(err, ports.ErrMissingAuthorization):
+		return "MISSING_AUTHORIZATION"
+	case errors.Is(err, ports.ErrInvalidToken):
+		return "INVALID_TOKEN"
+	case errors.Is(err, ports.ErrAuthFailed):
+		return "AUTH_FAILED"
 	case errors.Is(err, domain.ErrInvalidInput):
 		return "INVALID_INPUT"
 	case errors.Is(err, domain.ErrUnsupportedFileType):
@@ -78,10 +84,6 @@ func mapErrorToCode(err error) string {
 	case errors.Is(err, domain.ErrIconRequired):
 		return "ICON_REQUIRED"
 	default:
-		var authErr *ports.AuthClientError
-		if errors.As(err, &authErr) {
-			return authErr.Code
-		}
 		return "INTERNAL_SERVER_ERROR"
 	}
 }

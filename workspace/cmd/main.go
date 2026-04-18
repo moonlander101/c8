@@ -27,7 +27,7 @@ func main() {
 	initTimeout := 30 * time.Second
 
 	ctx, cancel := context.WithTimeout(context.Background(), initTimeout)
-	client, err := mongo.NewClient(ctx)
+	client, err := mongo.NewClient(ctx, os.Getenv("MONGODB_URI"))
 	cancel()
 	if err != nil {
 		log.Fatal("Error creating MongoDB client: ", err)
@@ -69,7 +69,7 @@ func main() {
 		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},
 		AllowCredentials: true,
 		AllowedHeaders:   []string{"*"},
-		Debug:            true,
+		Debug:            os.Getenv("STAGE") != "production",
 	})
 
 	handler := c.Handler(mux)
