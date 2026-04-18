@@ -28,7 +28,7 @@ client.interceptors.response.use(
                 if (data.code === "TOKEN_EXPIRED") {
                     localStorage.removeItem(AUTH_TOKEN_KEY);
                     window.location.href = "/login?reason=session_expired";
-                } else if (data.code === "MISSING_AUTHORIZATION" || data.code === "INVALID_TOKEN" || data.code === "UNEXPECTED_SIGNING_METHOD" || data.code === "INVALID_CLAIMS") {
+                } else if (data.code === "MISSING_AUTHORIZATION" || data.code === "INVALID_TOKEN" || data.code === "UNEXPECTED_SIGNING_METHOD" || data.code === "INVALID_CLAIMS" || data.code === "AUTH_FAILED") {
                     localStorage.removeItem(AUTH_TOKEN_KEY);
                     window.location.href = "/login?reason=unauthorized";
                 }
