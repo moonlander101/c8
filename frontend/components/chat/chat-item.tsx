@@ -22,14 +22,14 @@ export function ChatItem({ id, name, isActive = false, onClick }: ChatItemProps)
         )}
       >
         <div className="relative flex items-center justify-center w-3">
-          <div
-            className={cn(
-              "h-2 w-2 rounded-full border-2 transition-all duration-200",
-              isActive
-                ? "border-2 bg-primary"
-                : "border-2 bg-background hover:border-foreground"
-            )}
-          />
+            <div
+              className={cn(
+                "h-2 w-2 rounded-full border-2 transition-all duration-200 relative z-20",
+                isActive
+                  ? "bg-primary/60"
+                  : "bg-background hover:border-foreground"
+              )}
+            />
         </div>
         <span className="truncate flex-1 text-left transition-colors text-xs">{name}</span>
       </button>
