@@ -96,7 +96,7 @@ export function ChatSidebar({ selectedChatId, onChatSelect, categories = [] }: C
                         </CollapsibleTrigger>
                         <CollapsibleContent className="overflow-hidden transition-all duration-200 data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down collapsible-content">
                           <div className="relative mt-1">
-                            <div className="absolute left-[15.5px] top-2 bottom-2 w-px bg-border/60" />
+                            <div className="absolute left-[15.5px] top-2 bottom-2 w-px bg-primary/60 my-3 z-10" />
                             <div className="relative flex flex-col gap-[2px]">
                               {category.channels.map((channel) => (
                                 <ChatItem

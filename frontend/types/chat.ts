@@ -1,6 +1,6 @@
 export type Channel = {
   id: string
-  catagory_id: string
+  category_id: string
   name: string
   type: string
   created_at: string

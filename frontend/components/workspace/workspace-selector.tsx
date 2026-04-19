@@ -80,7 +80,7 @@ export function WorkspaceSelector({
 
   return (
     <div className="flex w-18 flex-col items-center gap-2 py-4 bg-card border-r border-border z-30 shadow-sm">
-      <div className="flex flex-col bg-accent p-1.5 rounded-2xl overflow-visible">
+      <div className={cn("flex flex-col bg-accent p-1.5 rounded-2xl overflow-visible", open ? "gap-1" : "")}>
         <button
           onClick={() => router.push(`/workspace/profile`)}
           className={cn(
@@ -95,7 +95,7 @@ export function WorkspaceSelector({
           <UserCircle2 className="h-6 w-6" />
         </button>
         <Collapsible open={open}>
-          <CollapsibleContent className="collapsible-content">
+          <CollapsibleContent className="collapsible-content gap-1 flex flex-col">
             {workspaceApps.map((app) => {
               const Icon = app.icon
               const isActive = currentApp == app.id
@@ -107,8 +107,8 @@ export function WorkspaceSelector({
                   className={cn(
                     "relative group flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-200",
                     isActive
-                      ? "bg-card text-foreground font-medium"
-                      : "bg-transparent text-muted-foreground hover:text-foreground"
+                      ? "bg-card text-primary font-medium"
+                      : "hover:bg-background text-muted-foreground hover:text-primary"
                   )}
                   title={app.name}
                 >

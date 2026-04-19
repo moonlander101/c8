@@ -7,6 +7,7 @@ import { SidebarProvider } from "@/components/ui/sidebar"
 import { useAuth } from "@/hooks/use-auth"
 import { useFetchUserWorkspaces } from "@/repositories/workspace.repository"
 import { WorkspaceProvider } from "@/contexts/workspace"
+import { WorkspaceLayoutSkeleton } from "@/components/workspace/workspace-layout-skeleton"
 
 export default function WorkspaceLayout({
   children,
@@ -19,6 +20,10 @@ export default function WorkspaceLayout({
 
   const currentWorkspaceId = pathname.match(/^\/workspace\/([^/]+)/)?.[1] || ""
   const currentWorkspace = workspaces?.find((w) => w.id === currentWorkspaceId) ?? null
+
+  if (isLoading) {
+    return <WorkspaceLayoutSkeleton />
+  }
 
   return (
     <WorkspaceProvider workspace={currentWorkspace}>

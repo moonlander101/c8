@@ -26,8 +26,8 @@ export function ChatItem({ id, name, isActive = false, onClick }: ChatItemProps)
             className={cn(
               "h-2 w-2 rounded-full border-2 transition-all duration-200",
               isActive
-                ? "border-primary bg-primary"
-                : "border-muted-foreground bg-background hover:border-foreground"
+                ? "border-2 bg-primary"
+                : "border-2 bg-background hover:border-foreground"
             )}
           />
         </div>

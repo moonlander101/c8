@@ -8,6 +8,7 @@ import { useWorkspace } from "@/contexts/workspace"
 import { ICON_BY_URN } from "@/lib/workspace-icons"
 import { useFetchWorkspaceDetails, type ApiError } from "@/repositories/workspace.repository"
 import { toast } from "sonner"
+import Link from "next/link"
 
 export default function WorkspacePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -99,7 +100,7 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
                   {Object.values(APPS).map((app) => {
                     const Icon = app.icon
                     return (
-                      <a
+                      <Link
                         key={app.id}
                         href={`/workspace/${workspace?.id}/${app.id}`}
                         className="group flex items-center gap-4 p-5 rounded-2xl bg-card border border-border hover:bg-accent/50 transition-colors duration-200"
@@ -116,7 +117,7 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
                           </p>
                         </div>
                         <ArrowRight className="h-5 w-5 text-muted-foreground group-hover:text-primary transition-colors duration-200" />
-                      </a>
+                      </Link>
                     )
                   })}
                 </div>

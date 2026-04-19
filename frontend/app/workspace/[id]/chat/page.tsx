@@ -1,18 +1,19 @@
 "use client"
 
-import * as React from "react"
 import { useParams } from "next/navigation"
 import { ChatLayout } from "@/components/chat/chat-layout"
 import { Conversation } from "@/components/chat/conversation"
 import { useFetchCategories } from "@/repositories/chat.repository"
+import { useMemo, useState } from "react"
+import { useWorkspace } from "@/contexts/workspace"
 
 export default function ChatPage() {
-  const params = useParams<{ id: string }>()
-  const [selectedChatId, setSelectedChatId] = React.useState<string | null>(null)
+  const workspace = useWorkspace()
+  const [selectedChatId, setSelectedChatId] = useState<string | null>(null)
 
-  const { data: categories = [], isLoading } = useFetchCategories(params.id)
+  const { data: categories = [], isLoading } = useFetchCategories(workspace?.id!)
 
-  const selectedChannel = React.useMemo(() => {
+  const selectedChannel = useMemo(() => {
     if (!selectedChatId) return null
     for (const cat of categories) {
       const ch = cat.channels.find(c => c.id === selectedChatId)
