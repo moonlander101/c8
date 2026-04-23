@@ -41,6 +41,11 @@ type Message struct {
 	ChannelID string
 }
 
+type MessageWithUser struct {
+	Message
+	User User
+}
+
 type User struct {
 	ID       string
 	Username string

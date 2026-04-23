@@ -114,6 +114,34 @@ func MessageFromDomain(m *domain.Message) *MessageDTO {
 	}
 }
 
+type MessageWithUserDTO struct {
+	ID        string    `bson:"_id"`
+	CreatedAt time.Time `bson:"created_at"`
+	UserID    string    `bson:"user_id"`
+	TypeOf    string    `bson:"type_of"`
+	Content   string    `bson:"content"`
+	ChannelID string    `bson:"channel_id"`
+	User      UserDTO   `bson:"user"`
+}
+
+func (m *MessageWithUserDTO) ToDomain() *domain.MessageWithUser {
+	return &domain.MessageWithUser{
+		Message: domain.Message{
+			ID:        m.ID,
+			CreatedAt: m.CreatedAt,
+			UserID:    m.UserID,
+			TypeOf:    m.TypeOf,
+			Content:   m.Content,
+			ChannelID: m.ChannelID,
+		},
+		User: domain.User{
+			ID:       m.User.ID,
+			Username: m.User.Username,
+			RoleID:   m.User.RoleID,
+		},
+	}
+}
+
 type UserDTO struct {
 	ID       string `bson:"_id"`
 	Username string `bson:"username"`

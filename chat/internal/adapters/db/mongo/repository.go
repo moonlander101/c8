@@ -48,6 +48,54 @@ func (r *Repository) GetAllCategoriesByServerID(ctx context.Context, serverID st
 	return domains, nil
 }
 
+func (r *Repository) GetMessagesByChannelID(ctx context.Context, channelID string, page int, count int) ([]domain.MessageWithUser, int, error) {
+	collection := r.database.Collection("messages")
+
+	skip := (page - 1) * count
+	limit := count
+
+	matchFilter := bson.D{
+		{Key: "channel_id", Value: channelID},
+	}
+
+	pipeline := bson.A{
+		bson.D{{Key: "$match", Value: matchFilter}},
+		bson.D{{Key: "$lookup", Value: bson.D{
+			{Key: "from", Value: "users"},
+			{Key: "localField", Value: "user_id"},
+			{Key: "foreignField", Value: "_id"},
+			{Key: "as", Value: "user"},
+		}}},
+		bson.D{{Key: "$unwind", Value: bson.D{{Key: "path", Value: "$user"}}}},
+		bson.D{{Key: "$sort", Value: bson.D{{Key: "created_at", Value: -1}}}},
+		bson.D{{Key: "$skip", Value: skip}},
+		bson.D{{Key: "$limit", Value: limit}},
+	}
+
+	cursor, err := collection.Aggregate(ctx, pipeline)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer cursor.Close(ctx)
+
+	var results []MessageWithUserDTO
+	if err = cursor.All(ctx, &results); err != nil {
+		return nil, 0, err
+	}
+
+	domains := make([]domain.MessageWithUser, len(results))
+	for i, msg := range results {
+		domains[i] = *msg.ToDomain()
+	}
+
+	totalCount, err := collection.CountDocuments(ctx, matchFilter)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	return domains, int(totalCount), nil
+}
+
 func (r *Repository) CreateMessage(ctx context.Context, message domain.Message) (domain.Message, error) {
 	collection := r.database.Collection("messages")
 

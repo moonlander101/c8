@@ -43,6 +43,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws/", wsClient.HandleWSConnection)
 	mux.HandleFunc("GET /categories", httpHandler.ListCategories)
+	mux.HandleFunc("GET /messages", httpHandler.ListMessages)
 	mux.HandleFunc("POST /messages", httpHandler.CreateMessage)
 
 	c := cors.New(cors.Options{

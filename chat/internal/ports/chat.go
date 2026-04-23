@@ -28,7 +28,23 @@ type CreateMessageResponse struct {
 	User domain.User
 }
 
+type ListMessagesCommand struct {
+	ServerID   string
+	CategoryID string
+	ChannelID  string
+	Page       int
+	Count      int
+	AuthDetails
+}
+
+type ListMessagesResponse struct {
+	Messages   []domain.MessageWithUser
+	TotalCount int
+	Page       int
+}
+
 type ChatServicePort interface {
 	ListCategories(ctx context.Context, req ListCategoriesQuery) ([]domain.CategoryWithChannels, error)
+	ListMessages(ctx context.Context, req ListMessagesCommand) (ListMessagesResponse, error)
 	CreateMessage(ctx context.Context, req CreateMessageCommand) (CreateMessageResponse, error)
 }

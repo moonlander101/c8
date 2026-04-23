@@ -144,6 +144,91 @@ func ToChannelResponses(channels []domain.Channel) []ChannelResponse {
 	return res
 }
 
+type ListMessagesRequest struct {
+	ServerID   string `json:"server_id"`
+	CategoryID string `json:"category_id"`
+	ChannelID  string `json:"channel_id"`
+	Page       int    `json:"page"`
+	Count      int    `json:"count"`
+}
+
+func (r *ListMessagesRequest) Validate() error {
+	if r.ServerID == "" {
+		return errors.New("server_id is required")
+	}
+	if r.CategoryID == "" {
+		return errors.New("category_id is required")
+	}
+	if r.Page < 1 {
+		r.Page = 1
+	}
+	if r.Count < 1 || r.Count > 100 {
+		r.Count = 50
+	}
+	return nil
+}
+
+func (r *ListMessagesRequest) ToCommand(userID string) ports.ListMessagesCommand {
+	return ports.ListMessagesCommand{
+		ServerID:   r.ServerID,
+		CategoryID: r.CategoryID,
+		ChannelID:  r.ChannelID,
+		Page:       r.Page,
+		Count:      r.Count,
+		AuthDetails: ports.AuthDetails{
+			UserID: userID,
+		},
+	}
+}
+
+type MessageResponse struct {
+	ID        string    `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	TypeOf    string    `json:"type_of"`
+	Content   string    `json:"content"`
+	ChannelID string    `json:"channel_id"`
+	User      struct {
+		ID       string `json:"id"`
+		Username string `json:"username"`
+		RoleID   string `json:"role_id"`
+	} `json:"user"`
+}
+
+func ToMessageResponse(m domain.MessageWithUser) MessageResponse {
+	return MessageResponse{
+		ID:        m.ID,
+		CreatedAt: m.CreatedAt,
+		TypeOf:    m.TypeOf,
+		Content:   m.Content,
+		ChannelID: m.ChannelID,
+		User: struct {
+			ID       string `json:"id"`
+			Username string `json:"username"`
+			RoleID   string `json:"role_id"`
+		}{
+			ID:       m.User.ID,
+			Username: m.User.Username,
+			RoleID:   m.User.RoleID,
+		},
+	}
+}
+
+type ListMessagesResponse struct {
+	Messages   []MessageResponse `json:"messages"`
+	TotalCount int               `json:"total_count"`
+	Page       int               `json:"page"`
+}
+
+func (r *ListMessagesResponse) FromResponse(response ports.ListMessagesResponse) {
+	messages := make([]MessageResponse, len(response.Messages))
+	for i, m := range response.Messages {
+		messages[i] = ToMessageResponse(m)
+	}
+	r.Messages = messages
+	r.TotalCount = response.TotalCount
+	r.Page = response.Page
+}
+
 type GenericResponse struct {
 	Response []byte
 	Code     int

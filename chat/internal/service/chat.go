@@ -22,6 +22,19 @@ func (s *ChatService) ListCategories(ctx context.Context, req ports.ListCategori
 	return s.repo.GetAllCategoriesByServerID(ctx, req.ServerID)
 }
 
+func (s *ChatService) ListMessages(ctx context.Context, req ports.ListMessagesCommand) (ports.ListMessagesResponse, error) {
+	messages, totalCount, err := s.repo.GetMessagesByChannelID(ctx, req.ChannelID, req.Page, req.Count)
+	if err != nil {
+		return ports.ListMessagesResponse{}, err
+	}
+
+	return ports.ListMessagesResponse{
+		Messages:   messages,
+		TotalCount: totalCount,
+		Page:       req.Page,
+	}, nil
+}
+
 func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessageCommand) (ports.CreateMessageResponse, error) {
 	user, err := s.repo.GetChatUserByID(ctx, req.UserID)
 

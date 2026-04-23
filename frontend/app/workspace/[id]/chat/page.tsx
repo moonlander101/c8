@@ -1,9 +1,8 @@
 "use client"
 
-import { useParams } from "next/navigation"
 import { ChatLayout } from "@/components/chat/chat-layout"
 import { Conversation } from "@/components/chat/conversation"
-import { useFetchCategories } from "@/repositories/chat.repository"
+import { useFetchCategories, useFetchMessages } from "@/repositories/chat.repository"
 import { useMemo, useState } from "react"
 import { useWorkspace } from "@/contexts/workspace"
 
@@ -17,10 +16,16 @@ export default function ChatPage() {
     if (!selectedChatId) return null
     for (const cat of categories) {
       const ch = cat.channels.find(c => c.id === selectedChatId)
-      if (ch) return ch
+      if (ch) return { ...ch, categoryId: cat.id }
     }
     return null
   }, [categories, selectedChatId])
+
+  const { data: messagesData, isLoading: messagesLoading } = useFetchMessages(
+    workspace?.id ?? null,
+    selectedChannel?.categoryId ?? null,
+    selectedChannel?.id ?? null,
+  )
 
   return (
     <ChatLayout
@@ -34,7 +39,22 @@ export default function ChatPage() {
           <p className="text-muted-foreground">Loading channels...</p>
         </div>
       ) : selectedChatId ? (
-        <Conversation chatId={selectedChatId} />
+        messagesLoading ? (
+          <div className="flex items-center justify-center w-full h-full">
+            <p className="text-muted-foreground">Loading messages...</p>
+          </div>
+        ) : (
+          <Conversation
+            chatId={selectedChatId}
+            initialMessages={(messagesData?.messages ?? []).map(m => ({
+              id: m.id,
+              sender: { name: m.user.username },
+              content: m.content,
+              timestamp: new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+              isCurrentUser: false,
+            }))}
+          />
+        )
       ) : (
         <div className="flex items-center justify-center w-full h-full">
           <div className="text-center">

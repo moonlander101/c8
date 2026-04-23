@@ -1,12 +1,13 @@
 import client from "@/lib/api"
 import { useQuery } from "@tanstack/react-query"
 import axios from "axios"
-import { Category } from "@/types/chat"
+import { Category, Message } from "@/types/chat"
 import type { ApiError } from "@/types/api"
 
 const BASE_URL = "http://localhost:8080"
 
 export type { Category }
+export type { Message }
 export type { ApiError }
 
 function throwApiError(err: unknown): never {
@@ -38,6 +39,45 @@ export const useFetchCategories = function (serverId: string | null) {
     queryKey: ["fetchCategories", serverId],
     queryFn: fetchCategories,
     enabled: !!serverId,
+    retry: retryUnlessApiError,
+  })
+}
+
+interface MessagesResponse {
+  messages: Message[]
+  total_count: number
+  page: number
+}
+
+export const useFetchMessages = function (
+  serverId: string | null,
+  categoryId: string | null,
+  channelId: string | null,
+  page: number = 1,
+  count: number = 50,
+) {
+  const fetchMessages = async function (): Promise<MessagesResponse> {
+    if (!serverId || !categoryId || !channelId) throw new Error("server_id, category_id, and channel_id are required")
+    try {
+      const response = await client.get<MessagesResponse>(BASE_URL + "/messages", {
+        params: {
+          server_id: serverId,
+          category_id: categoryId,
+          channel_id: channelId,
+          page,
+          count,
+        },
+      })
+      return response.data
+    } catch (err) {
+      throwApiError(err)
+    }
+  }
+
+  return useQuery({
+    queryKey: ["fetchMessages", serverId, categoryId, channelId, page, count],
+    queryFn: fetchMessages,
+    enabled: !!serverId && !!categoryId && !!channelId,
     retry: retryUnlessApiError,
   })
 }
