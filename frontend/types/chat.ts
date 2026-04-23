@@ -9,6 +9,7 @@ export type Channel = {
 export type Category = {
   id: string
   name: string
+  icon: string
   created_at: string
   server_id: string
   channels: Channel[]

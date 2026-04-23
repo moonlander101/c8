@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ICON_BY_URN } from "@/lib/workspace-icons"
+import { ICON_BY_URN } from "@/lib/icons"
 import { Workspace } from "@/types/workspace"
 import { useSetWorkspace, useWorkspace } from "@/contexts/workspace"
 import { CollapsibleContent,Collapsible } from "../ui/collapsible"

@@ -9,6 +9,7 @@ import (
 type CategoryDTO struct {
 	ID        string    `bson:"_id"`
 	Name      string    `bson:"name"`
+	Icon      string    `bson:"icon"`
 	CreatedAt time.Time `bson:"created_at"`
 	ServerID  string    `bson:"server_id"`
 }
@@ -19,6 +20,7 @@ func (c *CategoryDTO) ToDomain() *domain.Category {
 		Name:      c.Name,
 		CreatedAt: c.CreatedAt,
 		ServerID:  c.ServerID,
+		Icon:      c.Icon,
 	}
 }
 
@@ -28,15 +30,17 @@ func CategoryFromDomain(c *domain.Category) *CategoryDTO {
 		Name:      c.Name,
 		CreatedAt: c.CreatedAt,
 		ServerID:  c.ServerID,
+		Icon:      c.Icon,
 	}
 }
 
 type CategoryWithChannelsDTO struct {
-	ID        string         `bson:"_id"`
-	Name      string         `bson:"name"`
-	CreatedAt time.Time      `bson:"created_at"`
-	ServerID  string         `bson:"server_id"`
-	Channels  []ChannelDTO   `bson:"channels"`
+	ID        string       `bson:"_id"`
+	Name      string       `bson:"name"`
+	Icon      string       `bson:"icon"`
+	CreatedAt time.Time    `bson:"created_at"`
+	ServerID  string       `bson:"server_id"`
+	Channels  []ChannelDTO `bson:"channels"`
 }
 
 func (c *CategoryWithChannelsDTO) ToDomain() *domain.CategoryWithChannels {
@@ -50,6 +54,7 @@ func (c *CategoryWithChannelsDTO) ToDomain() *domain.CategoryWithChannels {
 			Name:      c.Name,
 			CreatedAt: c.CreatedAt,
 			ServerID:  c.ServerID,
+			Icon:      c.Icon,
 		},
 		Channels: channels,
 	}

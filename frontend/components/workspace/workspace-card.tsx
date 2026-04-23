@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ICON_BY_URN } from "@/lib/workspace-icons"
+import { ICON_BY_URN } from "@/lib/icons"
 import { Workspace } from "@/types/workspace"
 import { JoinWorkspaceDialog } from "@/components/workspace/join-workspace-dialog"
 

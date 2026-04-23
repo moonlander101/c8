@@ -5,6 +5,7 @@ import "time"
 type Category struct {
 	ID        string
 	Name      string
+	Icon      string
 	CreatedAt time.Time
 	ServerID  string
 }

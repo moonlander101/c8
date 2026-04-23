@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { PRESET_ICONS } from "@/lib/workspace-icons";
+import { PRESET_ICONS } from "@/lib/icons";
 
 const COLORS = [
   "#3B82F6", "#EF4444", "#10B981", "#F59E0B", 

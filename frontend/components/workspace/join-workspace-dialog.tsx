@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { ICON_BY_URN } from "@/lib/workspace-icons"
+import { ICON_BY_URN } from "@/lib/icons"
 import { Workspace } from "@/types/workspace"
 import { toast } from "sonner"
 import { useJoinWorkspace } from "@/repositories/workspace.repository"

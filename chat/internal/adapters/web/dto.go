@@ -91,6 +91,7 @@ func (r *CreateMessageResponse) FromResponse(response ports.CreateMessageRespons
 type CategoryResponse struct {
 	ID        string            `json:"id"`
 	Name      string            `json:"name"`
+	Icon      string            `json:"icon"`
 	CreatedAt time.Time         `json:"created_at"`
 	ServerID  string            `json:"server_id"`
 	Channels  []ChannelResponse `json:"channels"`
@@ -104,6 +105,7 @@ func ToCategoryResponse(c domain.CategoryWithChannels) CategoryResponse {
 	return CategoryResponse{
 		ID:        c.ID,
 		Name:      c.Name,
+		Icon:      c.Icon,
 		CreatedAt: c.CreatedAt,
 		ServerID:  c.ServerID,
 		Channels:  channels,

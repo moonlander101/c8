@@ -22,6 +22,8 @@ import {
 } from "@/components/ui/collapsible"
 import { ChatItem } from "@/components/chat/chat-item"
 import type { Category } from "@/types/chat"
+import { ICON_BY_URN, PRESET_ICONS } from "@/lib/icons";
+import { useState } from "react"
 
 interface ChatSidebarProps {
   selectedChatId?: string
@@ -30,6 +32,8 @@ interface ChatSidebarProps {
 }
 
 export function ChatSidebar({ selectedChatId, onChatSelect, categories = [] }: ChatSidebarProps) {
+  const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({})
+
   return (
     <Sidebar
       collapsible="offcanvas"
@@ -83,13 +87,22 @@ export function ChatSidebar({ selectedChatId, onChatSelect, categories = [] }: C
                   {categories.map((category) => (
                     <Collapsible
                       key={category.id}
-                      defaultOpen={true}
+                      open={!!openCategories[category.id]}
+                      onOpenChange={(open) =>
+                        setOpenCategories((prev) => ({ ...prev, [category.id]: open }))
+                      }
                       className="group/collapsible"
                     >
                       <SidebarGroup className="p-0 transition-all duration-200">
                         <CollapsibleTrigger asChild>
                           <SidebarMenuButton className="transition-all duration-200 hover:bg-muted/80 cursor-pointer rounded-lg px-2">
-                            <MessageSquare className="h-4 w-4" />
+                            {category.icon && ICON_BY_URN[category.icon]
+                              ? (() => {
+                                  const IconComponent = ICON_BY_URN[category.icon]
+                                  return <IconComponent className="h-4 w-4" />
+                                })()
+                              : <MessageSquare className="h-4 w-4" />
+                            }
                             <span className="text-xs font-medium">{category.name}</span>
                             <ChevronDown className="ml-auto h-4 w-4 transition-all duration-200 group-data-[state=open]/collapsible:rotate-180 text-muted-foreground" />
                           </SidebarMenuButton>
