@@ -9,6 +9,11 @@ import (
 	"github.com/moonlander101/c8-chat/internal/ports"
 )
 
+type SubscribeRequest struct {
+	ServerID   string   `json:"server_id"`
+	ChannelIDs []string `json:"channel_ids"`
+}
+
 type CreateMessageRequest struct {
 	ServerID  string `json:"server_id"`
 	ChannelID string `json:"channel_id"`

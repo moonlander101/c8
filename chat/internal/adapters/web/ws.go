@@ -82,16 +82,22 @@ func (c *ChatWSClient) Start(ctx context.Context) error {
 
 func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request) {
 	ticket := r.URL.Query().Get("ticket")
+	serverId := r.URL.Query().Get("server_id")
 	if ticket == "" {
 		log.Println("ticket is required")
-		http.Error(w, "ticket is required", http.StatusBadRequest)
+		writeJSON(w, "ticket is required", http.StatusBadRequest)
+		return
+	}
+	if serverId == "" {
+		log.Println("server_id is required")
+		writeJSON(w, "server_id is required", http.StatusBadRequest)
 		return
 	}
 
 	authDetails, err := c.authProvider.ClaimTicket(ports.ClaimTicketCommand{Ticket: ticket})
 	if err != nil {
 		log.Println("Error claiming ticket: ", err)
-		http.Error(w, "invalid ticket", http.StatusUnauthorized)
+		writeJSON(w, "invalid ticket", http.StatusUnauthorized)
 		return
 	}
 
@@ -108,7 +114,9 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 		channelIds: []string{},
 	}
 
+	c.mu.Lock()
 	c.conns = append(c.conns, &wsConn)
+	c.mu.Unlock()
 
 	errMsg := ""
 	for {
@@ -182,6 +190,8 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				errMsg = err.Error()
 				break
 			}
+		} else if msg.Event == "subscribe" {
+			// join channel(s)
 		}
 		if err = w.Close(); err != nil {
 			errMsg = err.Error()
