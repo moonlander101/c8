@@ -39,6 +39,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /register", httpHandler.Register)
 	mux.HandleFunc("POST /login", httpHandler.Login)
+	mux.HandleFunc("POST /login/service", httpHandler.LoginServiceAccount)
 	mux.HandleFunc("GET /verify", httpHandler.VerifyToken)
 	mux.HandleFunc("POST /tickets/issue", httpHandler.IssueTicket)
 	mux.HandleFunc("POST /tickets/claim", httpHandler.ClaimTicket)

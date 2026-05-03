@@ -16,6 +16,31 @@ type TicketDTO struct {
 	Claimed   bool   `bson:"claimed"`
 }
 
+type ServiceAccountDTO struct {
+	ID     string   `bson:"_id"`
+	Secret string   `bson:"secret"`
+	Name   string   `bson:"name"`
+	Scopes []string `bson:"scopes"`
+}
+
+func ServiceAccountToDomain(dto *ServiceAccountDTO) *domain.ServiceAccount {
+	return &domain.ServiceAccount{
+		ID:     dto.ID,
+		Secret: dto.Secret,
+		Name:   dto.Name,
+		Scopes: dto.Scopes,
+	}
+}
+
+func ServiceAccountToDTO(domain *domain.ServiceAccount) *ServiceAccountDTO {
+	return &ServiceAccountDTO{
+		ID:     domain.ID,
+		Secret: domain.Secret,
+		Name:   domain.Name,
+		Scopes: domain.Scopes,
+	}
+}
+
 func ToDomain(dto *AuthDTO) *domain.AuthUser {
 	return &domain.AuthUser{
 		ID:           dto.ID,

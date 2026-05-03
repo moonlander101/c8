@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -77,4 +78,35 @@ func (s *AuthService) Login(ctx context.Context, cmd ports.LoginCommand) (*ports
 		UserID:      user.ID,
 		AccessToken: token,
 	}, nil
+}
+
+func (s *AuthService) LoginServiceAccount(ctx context.Context, cmd ports.LoginServiceAccountCommand) (*ports.LoginServiceAccountResult, error) {
+	account, err := s.repo.FindByClientID(ctx, cmd.ClientID)
+	if errors.Is(err, domain.ErrServiceAccNotFound) {
+		return nil, err
+	} else if err != nil {
+		return nil, err
+	}
+
+	correctSecret := s.passwordHasher.Compare(cmd.Secret, cmd.Secret)
+	if !correctSecret {
+		return nil, domain.ErrInvalidCredentials
+	}
+
+	now := time.Now().Unix()
+	accessToken, err := s.authTokenProvider.GenerateToken(domain.AuthToken{
+		Subject:   account.ID,
+		CreatedAt: now,
+		ExpiresAt: now + 3600*24,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	res := &ports.LoginServiceAccountResult{
+		ClientID:    account.ID,
+		AccessToken: accessToken,
+	}
+
+	return res, nil
 }

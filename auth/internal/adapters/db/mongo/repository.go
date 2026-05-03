@@ -40,3 +40,22 @@ func (r *AuthRepository) FindByUsername(ctx context.Context, username string) (*
 	}
 	return &auth, nil
 }
+
+func (r *AuthRepository) FindByClientID(ctx context.Context, clientID string) (*domain.ServiceAccount, error) {
+	collection := r.database.Collection("service-accounts")
+	var serviceAccount ServiceAccountDTO
+	err := collection.FindOne(ctx, bson.M{"_id": clientID}).Decode(&serviceAccount)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return ServiceAccountToDomain(&serviceAccount), nil
+}
+
+func (r *AuthRepository) CreateServiceAccount(ctx context.Context, sa *domain.ServiceAccount) error {
+	collection := r.database.Collection("service-accounts")
+	_, err := collection.InsertOne(ctx, ServiceAccountToDTO(sa))
+	return err
+}

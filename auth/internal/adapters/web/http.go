@@ -121,3 +121,20 @@ func (h *HTTPHandler) VerifyToken(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(authToken)
 }
+
+func (h *HTTPHandler) LoginServiceAccount(w http.ResponseWriter, r *http.Request) {
+	var cmd ports.LoginServiceAccountCommand
+	if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
+		writeJSON(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	res, err := h.service.LoginServiceAccount(r.Context(), cmd)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(res)
+}
