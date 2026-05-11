@@ -88,7 +88,7 @@ func (s *AuthService) LoginServiceAccount(ctx context.Context, cmd ports.LoginSe
 		return nil, err
 	}
 
-	correctSecret := s.passwordHasher.Compare(cmd.Secret, cmd.Secret)
+	correctSecret := s.passwordHasher.Compare(account.Secret, cmd.Secret)
 	if !correctSecret {
 		return nil, domain.ErrInvalidCredentials
 	}
