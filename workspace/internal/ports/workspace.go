@@ -46,7 +46,6 @@ type WorkspaceFile struct {
 }
 
 type AddMemberCommand struct {
-	OwnerID     string
 	WorkspaceID string
 	UserID      string
 	Role        string
@@ -86,12 +85,12 @@ type WorkspaceDetailsResult struct {
 }
 
 type WorkspaceService interface {
-	CreateWorkspace(ctx context.Context, cmd CreateWorkspaceCommand) (*domain.Workspace, error)
+	CreateWorkspace(ctx context.Context, user User, cmd CreateWorkspaceCommand) (*domain.Workspace, error)
 	GetWorkspace(ctx context.Context, id string) (*domain.Workspace, error)
-	GetWorkspaceDetails(ctx context.Context, workspaceID, userID string) (*WorkspaceDetailsResult, error)
-	GetAllPublicWorkspaces(ctx context.Context, query PaginatedQuery) ([]*domain.Workspace, error)
-	GetWorkspacesByUserID(ctx context.Context, userID string, query PaginatedQuery) ([]*domain.Workspace, error)
-	GetMediaURL(ctx context.Context, mediaID string) (string, error)
-	AddMember(ctx context.Context, cmd AddMemberCommand) error
-	JoinWorkspace(ctx context.Context, workspaceID, userID string) error
+	GetWorkspaceDetails(ctx context.Context, user User, workspaceID string) (*WorkspaceDetailsResult, error)
+	GetAllPublicWorkspaces(ctx context.Context, user User, query PaginatedQuery) ([]*domain.Workspace, error)
+	GetWorkspacesByUserID(ctx context.Context, user User, targetUserID string, query PaginatedQuery) ([]*domain.Workspace, error)
+	GetMediaURL(ctx context.Context, user User, mediaID string) (string, error)
+	AddMember(ctx context.Context, user User, cmd AddMemberCommand) error
+	JoinWorkspace(ctx context.Context, user User, workspaceID string) error
 }

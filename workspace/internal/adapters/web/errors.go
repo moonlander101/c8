@@ -32,6 +32,7 @@ func mapErrorToStatus(err error) int {
 		return http.StatusNotFound
 	case errors.Is(err, domain.ErrAccessDenied),
 		errors.Is(err, domain.ErrUnauthorized),
+		errors.Is(err, domain.ErrForbidden),
 		errors.Is(err, domain.ErrWorkspaceNotPublic):
 		return http.StatusForbidden
 	case errors.Is(err, ports.ErrMissingAuthorization),
@@ -62,6 +63,8 @@ func mapErrorToCode(err error) string {
 		return "ACCESS_DENIED"
 	case errors.Is(err, domain.ErrUnauthorized):
 		return "UNAUTHORIZED"
+	case errors.Is(err, domain.ErrForbidden):
+		return "FORBIDDEN"
 	case errors.Is(err, domain.ErrWorkspaceNotPublic):
 		return "WORKSPACE_NOT_PUBLIC"
 	case errors.Is(err, ports.ErrMissingAuthorization):

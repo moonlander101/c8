@@ -3,8 +3,15 @@ package ports
 import "errors"
 
 type User struct {
-	ID string
+	ID     string
+	Type   string
+	Scopes []string
 }
+
+const (
+	UserTypeUser           = "user"
+	UserTypeServiceAccount = "service_account"
+)
 
 type VerifyTokenCmd struct {
 	TokenHeader string

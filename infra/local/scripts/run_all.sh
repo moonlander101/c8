@@ -39,7 +39,7 @@ start_service() {
 	(
 		cd "$abs_dir"
 		prefix="$(colorize "[$service_dir]" 32)"
-        go run ./cmd/main.go 2>&1 | sed -u "s|^|${prefix} |"
+        go run ./cmd/ 2>&1 | sed -u "s|^|${prefix} |"
 	) &
 
 	pids+=("$!")

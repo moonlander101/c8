@@ -76,7 +76,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.workspaceService.CreateWorkspace(r.Context(), *cmd)
+	result, err := h.workspaceService.CreateWorkspace(r.Context(), user, *cmd)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -84,7 +84,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result, h.resolveIconURLs(r.Context(), []*domain.Workspace{result})))
+	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result, h.resolveIconURLs(r.Context(), user, []*domain.Workspace{result})))
 }
 
 func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
@@ -105,7 +105,7 @@ func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result, h.resolveIconURLs(r.Context(), []*domain.Workspace{result})))
+	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result, nil))
 }
 
 func (h *HTTPHandler) GetWorkspaceDetails(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +123,7 @@ func (h *HTTPHandler) GetWorkspaceDetails(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	result, err := h.workspaceService.GetWorkspaceDetails(r.Context(), workspaceID, user.ID)
+	result, err := h.workspaceService.GetWorkspaceDetails(r.Context(), user, workspaceID)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -137,7 +137,7 @@ func (h *HTTPHandler) GetWorkspaceDetails(w http.ResponseWriter, r *http.Request
 }
 
 func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Request) {
-	_, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -155,12 +155,12 @@ func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Requ
 	}
 
 	query := ports.NewPaginatedQuery(int64(page), int64(pageSize))
-	workspaces, err := h.workspaceService.GetAllPublicWorkspaces(r.Context(), query)
+	workspaces, err := h.workspaceService.GetAllPublicWorkspaces(r.Context(), user, query)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	res := ToGetAllPublicWorkspacesResponse(workspaces, h.resolveIconURLs(r.Context(), workspaces))
+	res := ToGetAllPublicWorkspacesResponse(workspaces, h.resolveIconURLs(r.Context(), user, workspaces))
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(res)
@@ -180,10 +180,6 @@ func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, "missing user_id query parameter", http.StatusBadRequest)
 		return
 	}
-	if user.ID != userID {
-		writeJSON(w, "forbidden", http.StatusForbidden)
-		return
-	}
 
 	page, err := strconv.Atoi(r.URL.Query().Get("page"))
 	if err != nil {
@@ -195,19 +191,19 @@ func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) 
 	}
 
 	query := ports.NewPaginatedQuery(int64(page), int64(pageSize))
-	workspaces, err := h.workspaceService.GetWorkspacesByUserID(r.Context(), userID, query)
+	workspaces, err := h.workspaceService.GetWorkspacesByUserID(r.Context(), user, userID, query)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	res := ToGetAllPublicWorkspacesResponse(workspaces, h.resolveIconURLs(r.Context(), workspaces))
+	res := ToGetAllPublicWorkspacesResponse(workspaces, h.resolveIconURLs(r.Context(), user, workspaces))
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(res)
 }
 
 func (h *HTTPHandler) GetMedia(w http.ResponseWriter, r *http.Request) {
-	_, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -221,7 +217,7 @@ func (h *HTTPHandler) GetMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	url, err := h.workspaceService.GetMediaURL(r.Context(), id)
+	url, err := h.workspaceService.GetMediaURL(r.Context(), user, id)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -250,8 +246,7 @@ func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 		role = *req.Role
 	}
 
-	err = h.workspaceService.AddMember(r.Context(), ports.AddMemberCommand{
-		OwnerID:     user.ID,
+	err = h.workspaceService.AddMember(r.Context(), user, ports.AddMemberCommand{
 		WorkspaceID: req.WorkspaceID,
 		UserID:      req.UserID,
 		Role:        role,
@@ -279,7 +274,7 @@ func (h *HTTPHandler) JoinWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.workspaceService.JoinWorkspace(r.Context(), workspaceID, user.ID); err != nil {
+	if err := h.workspaceService.JoinWorkspace(r.Context(), user, workspaceID); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -287,11 +282,11 @@ func (h *HTTPHandler) JoinWorkspace(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, "joined workspace successfully", http.StatusOK)
 }
 
-func (h *HTTPHandler) resolveIconURLs(ctx context.Context, workspaces []*domain.Workspace) map[string]string {
+func (h *HTTPHandler) resolveIconURLs(ctx context.Context, user ports.User, workspaces []*domain.Workspace) map[string]string {
 	iconURLs := make(map[string]string)
 	for _, ws := range workspaces {
 		if ws.Metadata.IconType == domain.IconTypeUpload && ws.Metadata.IconRef != "" {
-			url, err := h.workspaceService.GetMediaURL(ctx, ws.Metadata.IconRef)
+			url, err := h.workspaceService.GetMediaURL(ctx, user, ws.Metadata.IconRef)
 			if err != nil {
 				log.Printf("failed to resolve icon URL for media %s: %v", ws.Metadata.IconRef, err)
 				continue

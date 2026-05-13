@@ -33,7 +33,9 @@ func NewWorkspaceService(repo ports.WorkspaceRepository, mediaRepo ports.MediaRe
 	}
 }
 
-func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.CreateWorkspaceCommand) (*domain.Workspace, error) {
+func (s *WorkspaceService) CreateWorkspace(ctx context.Context, user ports.User, cmd ports.CreateWorkspaceCommand) (*domain.Workspace, error) {
+	cmd.OwnerID = user.ID
+
 	if cmd.Access != domain.AccessPublic && cmd.Access != domain.AccessPrivate {
 		return nil, domain.ErrInvalidAccess
 	}
@@ -125,8 +127,8 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, cmd ports.Create
 	return workspace, nil
 }
 
-func (s *WorkspaceService) AddMember(ctx context.Context, cmd ports.AddMemberCommand) error {
-	if cmd.UserID == "" || cmd.WorkspaceID == "" || cmd.OwnerID == "" {
+func (s *WorkspaceService) AddMember(ctx context.Context, user ports.User, cmd ports.AddMemberCommand) error {
+	if cmd.UserID == "" || cmd.WorkspaceID == "" {
 		log.Println("Invalid input")
 		return domain.ErrInvalidInput
 	}
@@ -143,8 +145,8 @@ func (s *WorkspaceService) AddMember(ctx context.Context, cmd ports.AddMemberCom
 		return domain.ErrWorkspaceNotFound
 	}
 
-	if workspace.OwnerID != cmd.OwnerID {
-		log.Printf("Unauthorized: user %s is not the owner of workspace %s", cmd.OwnerID, cmd.WorkspaceID)
+	if workspace.OwnerID != user.ID {
+		log.Printf("Unauthorized: user %s is not the owner of workspace %s", user.ID, cmd.WorkspaceID)
 		return domain.ErrUnauthorized
 	}
 
@@ -157,7 +159,7 @@ func (s *WorkspaceService) AddMember(ctx context.Context, cmd ports.AddMemberCom
 	return s.repo.AddMember(ctx, member)
 }
 
-func (s *WorkspaceService) GetWorkspaceDetails(ctx context.Context, workspaceID, userID string) (*ports.WorkspaceDetailsResult, error) {
+func (s *WorkspaceService) GetWorkspaceDetails(ctx context.Context, user ports.User, workspaceID string) (*ports.WorkspaceDetailsResult, error) {
 	workspace, err := s.repo.FindByID(ctx, workspaceID)
 	if err != nil {
 		return nil, err
@@ -166,7 +168,7 @@ func (s *WorkspaceService) GetWorkspaceDetails(ctx context.Context, workspaceID,
 		return nil, domain.ErrWorkspaceNotFound
 	}
 
-	isMember, err := s.repo.IsMember(ctx, workspaceID, userID)
+	isMember, err := s.repo.IsMember(ctx, workspaceID, user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +178,7 @@ func (s *WorkspaceService) GetWorkspaceDetails(ctx context.Context, workspaceID,
 
 	var bannerRef string
 	if workspace.Metadata.BannerID != "" {
-		url, err := s.GetMediaURL(ctx, workspace.Metadata.BannerID)
+		url, err := s.GetMediaURL(ctx, user, workspace.Metadata.BannerID)
 		if err != nil {
 			log.Printf("failed to resolve banner URL for workspace %s: %v", workspaceID, err)
 		} else {
@@ -202,7 +204,7 @@ func (s *WorkspaceService) GetWorkspace(ctx context.Context, id string) (*domain
 	return workspace, nil
 }
 
-func (s *WorkspaceService) GetMediaURL(ctx context.Context, mediaID string) (string, error) {
+func (s *WorkspaceService) GetMediaURL(ctx context.Context, user ports.User, mediaID string) (string, error) {
 	mediaFile, err := s.mediaRepo.FindByID(ctx, mediaID)
 	if err != nil {
 		return "", err
@@ -219,7 +221,7 @@ func (s *WorkspaceService) GetMediaURL(ctx context.Context, mediaID string) (str
 	return signedURL, nil
 }
 
-func (s *WorkspaceService) GetAllPublicWorkspaces(ctx context.Context, query ports.PaginatedQuery) ([]*domain.Workspace, error) {
+func (s *WorkspaceService) GetAllPublicWorkspaces(ctx context.Context, user ports.User, query ports.PaginatedQuery) ([]*domain.Workspace, error) {
 	limit := query.PageSize
 	skip := query.Page * query.PageSize
 
@@ -231,7 +233,7 @@ func (s *WorkspaceService) GetAllPublicWorkspaces(ctx context.Context, query por
 	return workspaces, nil
 }
 
-func (s *WorkspaceService) JoinWorkspace(ctx context.Context, workspaceID, userID string) error {
+func (s *WorkspaceService) JoinWorkspace(ctx context.Context, user ports.User, workspaceID string) error {
 	workspace, err := s.repo.FindByID(ctx, workspaceID)
 	if err != nil {
 		return err
@@ -245,7 +247,7 @@ func (s *WorkspaceService) JoinWorkspace(ctx context.Context, workspaceID, userI
 		return domain.ErrWorkspaceNotPublic
 	}
 
-	isMember, err := s.repo.IsMember(ctx, workspaceID, userID)
+	isMember, err := s.repo.IsMember(ctx, workspaceID, user.ID)
 	if err != nil {
 		return err
 	}
@@ -254,7 +256,7 @@ func (s *WorkspaceService) JoinWorkspace(ctx context.Context, workspaceID, userI
 	}
 
 	member := &domain.Member{
-		UserID:      userID,
+		UserID:      user.ID,
 		WorkspaceID: workspaceID,
 		Role:        domain.RoleMember,
 	}
@@ -262,11 +264,15 @@ func (s *WorkspaceService) JoinWorkspace(ctx context.Context, workspaceID, userI
 	return s.repo.AddMember(ctx, member)
 }
 
-func (s *WorkspaceService) GetWorkspacesByUserID(ctx context.Context, userID string, query ports.PaginatedQuery) ([]*domain.Workspace, error) {
+func (s *WorkspaceService) GetWorkspacesByUserID(ctx context.Context, user ports.User, targetUserID string, query ports.PaginatedQuery) ([]*domain.Workspace, error) {
+	if user.Type != ports.UserTypeServiceAccount && user.ID != targetUserID {
+		return nil, domain.ErrForbidden
+	}
+
 	limit := query.PageSize
 	skip := query.Page * query.PageSize
 
-	workspaces, err := s.repo.FindByUserID(ctx, userID, limit, skip)
+	workspaces, err := s.repo.FindByUserID(ctx, targetUserID, limit, skip)
 	if err != nil {
 		return nil, err
 	}
