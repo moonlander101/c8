@@ -1,6 +1,7 @@
 package tokens
 
 import (
+	"crypto/ed25519"
 	"errors"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -9,12 +10,28 @@ import (
 
 type JWTProvider struct {
 	secretKey string
+	keyPair   KeyPair
 }
 
-func NewJWTProvider(secretKey string) *JWTProvider {
+type KeyPair struct {
+	privateKey ed25519.PrivateKey
+	publicKey  ed25519.PublicKey
+	keyID      string
+}
+
+func NewJWTProvider(secretKey string, privateKey ed25519.PrivateKey, publicKey ed25519.PublicKey, keyID string) *JWTProvider {
 	return &JWTProvider{
 		secretKey: secretKey,
+		keyPair: KeyPair{
+			privateKey: privateKey,
+			publicKey:  publicKey,
+			keyID:      keyID,
+		},
 	}
+}
+
+func (p *JWTProvider) PublicKey() (ed25519.PublicKey, string) {
+	return p.keyPair.publicKey, p.keyPair.keyID
 }
 
 func (p *JWTProvider) GenerateToken(authToken domain.AuthToken) (string, error) {
@@ -27,6 +44,25 @@ func (p *JWTProvider) GenerateToken(authToken domain.AuthToken) (string, error) 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 
 	tokenString, err := token.SignedString([]byte(p.secretKey))
+	if err != nil {
+		return "", err
+	}
+
+	return tokenString, nil
+}
+
+func (p *JWTProvider) GenerateServiceAccountToken(saToken domain.ServiceAccountToken) (string, error) {
+	claims := jwt.MapClaims{}
+
+	claims["sub"] = saToken.Subject
+	claims["iat"] = saToken.CreatedAt
+	claims["exp"] = saToken.ExpiresAt
+	claims["scopes"] = saToken.Scopes
+
+	token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims)
+	token.Header["kid"] = p.keyPair.keyID
+
+	tokenString, err := token.SignedString(p.keyPair.privateKey)
 	if err != nil {
 		return "", err
 	}
@@ -81,4 +117,63 @@ func (p *JWTProvider) ValidateToken(tokenString string) (domain.AuthToken, error
 	}
 
 	return authToken, nil
+}
+
+func (p *JWTProvider) ValidateServiceAccountToken(tokenString string) (domain.ServiceAccountToken, error) {
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
+		if _, ok := token.Method.(*jwt.SigningMethodEd25519); !ok {
+			return nil, domain.ErrUnexpectedSigning
+		}
+		return p.keyPair.publicKey, nil
+	})
+
+	if err != nil {
+		if errors.Is(err, jwt.ErrTokenExpired) {
+			return domain.ServiceAccountToken{}, domain.ErrTokenExpired
+		} else if errors.Is(err, jwt.ErrTokenMalformed) {
+			return domain.ServiceAccountToken{}, domain.ErrInvalidToken
+		} else {
+			return domain.ServiceAccountToken{}, err
+		}
+	}
+
+	if !token.Valid {
+		return domain.ServiceAccountToken{}, domain.ErrInvalidToken
+	}
+
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return domain.ServiceAccountToken{}, domain.ErrInvalidClaims
+	}
+
+	saToken := domain.ServiceAccountToken{}
+
+	for key, value := range claims {
+		switch key {
+		case "sub":
+			if val, ok := value.(string); ok {
+				saToken.Subject = val
+			}
+		case "iat":
+			if val, ok := value.(float64); ok {
+				saToken.CreatedAt = int64(val)
+			}
+		case "exp":
+			if val, ok := value.(float64); ok {
+				saToken.ExpiresAt = int64(val)
+			}
+		case "scopes":
+			if val, ok := value.([]interface{}); ok {
+				scopes := make([]string, len(val))
+				for i, v := range val {
+					if s, ok := v.(string); ok {
+						scopes[i] = s
+					}
+				}
+				saToken.Scopes = scopes
+			}
+		}
+	}
+
+	return saToken, nil
 }

@@ -94,10 +94,13 @@ func (s *AuthService) LoginServiceAccount(ctx context.Context, cmd ports.LoginSe
 	}
 
 	now := time.Now().Unix()
-	accessToken, err := s.authTokenProvider.GenerateToken(domain.AuthToken{
-		Subject:   account.ID,
-		CreatedAt: now,
-		ExpiresAt: now + 3600*24,
+	accessToken, err := s.authTokenProvider.GenerateServiceAccountToken(domain.ServiceAccountToken{
+		AuthToken: domain.AuthToken{
+			Subject:   account.ID,
+			CreatedAt: now,
+			ExpiresAt: now + 3600*24,
+		},
+		Scopes: account.Scopes,
 	})
 	if err != nil {
 		return nil, err

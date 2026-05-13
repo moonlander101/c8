@@ -19,3 +19,8 @@ type AuthToken struct {
 	CreatedAt int64  `json:"created_at" bson:"created_at"`
 	ExpiresAt int64  `json:"expires_at" bson:"expires_at"`
 }
+
+type ServiceAccountToken struct {
+	AuthToken
+	Scopes []string `json:"scopes" bson:"scopes"`
+}

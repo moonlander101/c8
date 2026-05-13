@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/ed25519"
 	"log"
 	"net/http"
 	"os"
@@ -28,13 +29,22 @@ func main() {
 		return
 	}
 
+	privateKey, keyID, err := loadKeyPair()
+	if err != nil {
+		log.Fatal("Error loading Ed25519 key pair: ", err)
+		return
+	}
+	publicKey := privateKey.Public().(ed25519.PublicKey)
+	log.Println("Ed25519 key pair loaded, kid:", keyID)
+
 	repo := mongo.NewRepository(client)
 	ticketRepo := mongo.NewTicketRepository(client)
 	hasher := adapters.NewPasswordHasher(adapters.DefaultParams)
-	authTokenProvider := tokens.NewJWTProvider("Super Secret Stuff")
+	authTokenProvider := tokens.NewJWTProvider(os.Getenv("SECRET_KEY"), privateKey, publicKey, keyID)
 	authService := service.NewAuthService(repo, authTokenProvider, hasher)
 	ticketService := service.NewTicketService(ticketRepo, authTokenProvider)
 	httpHandler := web.NewHTTPHandler(authService, ticketService, authTokenProvider)
+	jwksHandler := web.NewJWKSHandler(authTokenProvider)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /register", httpHandler.Register)
@@ -43,6 +53,7 @@ func main() {
 	mux.HandleFunc("GET /verify", httpHandler.VerifyToken)
 	mux.HandleFunc("POST /tickets/issue", httpHandler.IssueTicket)
 	mux.HandleFunc("POST /tickets/claim", httpHandler.ClaimTicket)
+	mux.Handle("GET /.well-known/jwks.json", jwksHandler)
 
 	c := cors.New(cors.Options{
 		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},
