@@ -3,24 +3,22 @@ package adapters
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"strings"
 	"time"
 
+	authclient "github.com/moonlander101/c8-auth/pkg/client"
 	"github.com/moonlander101/c8-chat/internal/ports"
 )
 
 type AuthClient struct {
 	BaseURL    string
+	client     *authclient.Client
 	clientID   string
 	secret     string
 	tokenCache *TokenCache
-}
-
-type authToken struct {
-	Subject string `json:"sub"`
 }
 
 type authClientError struct {
@@ -39,12 +37,13 @@ type loginServiceAccountResponse struct {
 }
 
 func NewAuthClient(BaseURL string) *AuthClient {
-	return &AuthClient{BaseURL: BaseURL}
+	return &AuthClient{BaseURL: BaseURL, client: authclient.New(BaseURL)}
 }
 
 func NewAuthClientWithCredentials(BaseURL, clientID, secret string, tokenCache *TokenCache) *AuthClient {
 	return &AuthClient{
 		BaseURL:    BaseURL,
+		client:     authclient.New(BaseURL),
 		clientID:   clientID,
 		secret:     secret,
 		tokenCache: tokenCache,
@@ -52,64 +51,27 @@ func NewAuthClientWithCredentials(BaseURL, clientID, secret string, tokenCache *
 }
 
 func (a *AuthClient) ClaimTicket(cmd ports.ClaimTicketCommand) (ports.Ticket, error) {
-	url := strings.Join([]string{a.BaseURL, "/tickets/claim"}, "")
-	res, err := http.Post(url, "application/json", strings.NewReader(`{"ticket":"`+cmd.Ticket+`"}`))
-	if err != nil {
-		return ports.Ticket{}, err
-	}
-	defer res.Body.Close()
-
-	if res.StatusCode != http.StatusOK {
-		return ports.Ticket{}, fmt.Errorf("auth service error: %d", res.StatusCode)
-	}
-
-	var ticket ports.Ticket
-	err = json.NewDecoder(res.Body).Decode(&ticket)
+	claimedTicket, err := a.client.ClaimTicket(cmd.Ticket)
 	if err != nil {
 		return ports.Ticket{}, err
 	}
 
-	return ticket, nil
+	return ports.Ticket{
+		ID:        claimedTicket.ID,
+		IssuedBy:  claimedTicket.IssuedBy,
+		CreatedAt: claimedTicket.CreatedAt,
+		ExpiresAt: claimedTicket.ExpiresAt,
+		Claimed:   claimedTicket.Claimed,
+	}, nil
 }
 
 func (a *AuthClient) VerifyToken(cmd ports.VerifyTokenCmd) (ports.AuthUser, error) {
-	if cmd.TokenHeader == "" {
-		return ports.AuthUser{}, ports.ErrMissingAuthorization
-	}
-
-	token := normalizeAuthorizationToken(cmd.TokenHeader)
-	if token == "" {
-		return ports.AuthUser{}, ports.ErrInvalidToken
-	}
-
-	url := strings.Join([]string{a.BaseURL, "/verify"}, "")
-	req, err := http.NewRequest("GET", url, nil)
+	principal, err := a.client.VerifyToken(cmd.TokenHeader)
 	if err != nil {
-		return ports.AuthUser{}, err
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return ports.AuthUser{}, err
-	}
-	defer res.Body.Close()
-
-	if res.StatusCode != http.StatusOK {
-		var errContent authClientError
-		if err := json.NewDecoder(res.Body).Decode(&errContent); err != nil {
-			return ports.AuthUser{}, ports.ErrAuthFailed
-		}
-		log.Println("auth client response: ", errContent)
-		return ports.AuthUser{}, ports.ErrAuthFailed
+		return ports.AuthUser{}, mapAuthClientError(err)
 	}
 
-	var auth authToken
-	if err := json.NewDecoder(res.Body).Decode(&auth); err != nil {
-		return ports.AuthUser{}, err
-	}
-
-	return ports.AuthUser{ID: auth.Subject}, nil
+	return ports.AuthUser{ID: principal.Subject}, nil
 }
 
 func (a *AuthClient) LoginServiceAccount() (string, error) {
@@ -193,16 +155,15 @@ func (a *AuthClient) ExecuteWithServiceAuthRetry(req *http.Request, retry bool) 
 	return res, nil
 }
 
-func normalizeAuthorizationToken(authorizationHeader string) string {
-	authorizationHeader = strings.TrimSpace(authorizationHeader)
-	if authorizationHeader == "" {
-		return ""
+func mapAuthClientError(err error) error {
+	switch {
+	case errors.Is(err, authclient.ErrMissingAuthorization):
+		return ports.ErrMissingAuthorization
+	case errors.Is(err, authclient.ErrInvalidToken):
+		return ports.ErrInvalidToken
+	case errors.Is(err, authclient.ErrAuthFailed):
+		return ports.ErrAuthFailed
+	default:
+		return err
 	}
-
-	parts := strings.Fields(authorizationHeader)
-	if len(parts) >= 2 && strings.EqualFold(parts[0], "Bearer") {
-		return strings.Trim(parts[1], "\"")
-	}
-
-	return strings.TrimPrefix(strings.Trim(authorizationHeader, "\""), " ")
 }

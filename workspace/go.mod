@@ -3,6 +3,7 @@ module github.com/moonlander101/c8-workspace
 go 1.25.5
 
 require (
+	github.com/moonlander101/c8-auth v0.0.0
 	github.com/aws/aws-sdk-go-v2 v1.41.5
 	github.com/aws/aws-sdk-go-v2/credentials v1.19.14
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.98.0
@@ -33,3 +34,5 @@ require (
 	golang.org/x/sync v0.19.0 // indirect
 	golang.org/x/text v0.34.0 // indirect
 )
+
+replace github.com/moonlander101/c8-auth => ../auth
