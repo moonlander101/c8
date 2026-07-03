@@ -10,8 +10,8 @@ import (
 )
 
 type SubscribeRequest struct {
-	ServerID   string   `json:"server_id"`
-	ChannelIDs []string `json:"channel_ids"`
+	ServerID  string `json:"server_id"`
+	ChannelID string `json:"channel_id"`
 }
 
 type CreateMessageRequest struct {

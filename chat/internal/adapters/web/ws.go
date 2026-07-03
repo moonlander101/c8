@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/gorilla/websocket"
@@ -18,8 +19,9 @@ var upgrader = websocket.Upgrader{
 }
 
 type WSConnection struct {
-	conn       *websocket.Conn
-	channelIds []string
+	conn           *websocket.Conn
+	serverChannels map[string][]string
+	mu             sync.Mutex
 }
 
 type message struct {
@@ -57,22 +59,45 @@ func (c *ChatWSClient) broadcastMessage(ctx context.Context, evt ports.MessageCr
 	})
 
 	for _, wsConn := range c.conns {
-		if slices.Contains(wsConn.channelIds, evt.Message.ChannelID) {
-			res, err := json.Marshal(message{
-				Event:   "message",
-				Content: responseDTO,
-			})
-			if err != nil {
-				continue
-			}
+		for _, channelIds := range wsConn.serverChannels { // could be optimized if msg event has the server data
+			if slices.Contains(channelIds, evt.Message.ChannelID) {
+				res, err := json.Marshal(message{
+					Event:   "message",
+					Content: responseDTO,
+				})
+				if err != nil {
+					continue
+				}
 
-			w := wsConn.conn
-			if err := w.WriteMessage(websocket.TextMessage, res); err != nil {
-				continue
+				w := wsConn.conn
+				if err := w.WriteMessage(websocket.TextMessage, res); err != nil {
+					continue
+				}
 			}
 		}
 	}
 
+	return nil
+}
+
+func (c *ChatWSClient) handleSubscribe(ctx context.Context, conn *WSConnection, req SubscribeRequest) error {
+	conn.mu.Lock()
+	defer conn.mu.Unlock()
+
+	channelIds, ok := conn.serverChannels[req.ServerID]
+	if !ok {
+		// just making for now, later create and call service method for this since authorization checks must happen
+		conn.serverChannels[req.ServerID] = []string{req.ChannelID}
+		return nil
+	}
+	for _, cId := range channelIds {
+		if strings.Compare(cId, req.ChannelID) == 0 {
+			return nil
+		}
+	}
+	conn.serverChannels[req.ServerID] = append(conn.serverChannels[req.ServerID], req.ChannelID)
+
+	log.Default().Println(conn)
 	return nil
 }
 
@@ -110,8 +135,8 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 	}
 
 	wsConn := WSConnection{
-		conn:       conn,
-		channelIds: []string{},
+		conn:           conn,
+		serverChannels: map[string][]string{},
 	}
 
 	c.mu.Lock()
@@ -166,9 +191,10 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 			}
 
 			sendMessageCmd := req.ToCommand(authDetails.IssuedBy)
-			if !slices.Contains(wsConn.channelIds, req.ChannelID) {
-				wsConn.channelIds = append(wsConn.channelIds, req.ChannelID)
-			}
+			c.handleSubscribe(r.Context(), &wsConn, SubscribeRequest{
+				ServerID:  sendMessageCmd.ServerID,
+				ChannelID: sendMessageCmd.ChannelID,
+			})
 
 			_, err = c.service.CreateMessage(r.Context(), sendMessageCmd)
 			if err != nil {
@@ -191,7 +217,25 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				break
 			}
 		} else if msg.Event == "subscribe" {
-			// join channel(s)
+			contentBytes, err := json.Marshal(msg.Content)
+			if err != nil {
+				errMsg = "invalid message format"
+				break
+			}
+
+			var req SubscribeRequest
+			err = json.Unmarshal(contentBytes, &req)
+			if err != nil {
+				errMsg = "invalid message format"
+				break
+			}
+
+			err = c.handleSubscribe(r.Context(), &wsConn, req)
+			if err != nil {
+				errMsg = err.Error()
+				break
+			}
+
 		}
 		if err = w.Close(); err != nil {
 			errMsg = err.Error()
