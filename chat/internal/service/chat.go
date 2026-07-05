@@ -37,7 +37,6 @@ func (s *ChatService) ListMessages(ctx context.Context, req ports.ListMessagesCo
 
 func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessageCommand) (ports.CreateMessageResponse, error) {
 	user, err := s.repo.GetChatUserByID(ctx, req.UserID)
-
 	newMessage := domain.Message{
 		ID:        uuid.New().String(),
 		CreatedAt: time.Now(),
@@ -61,4 +60,9 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 		Message: message,
 		User:    user,
 	}, nil
+}
+
+func (s *ChatService) CanUserJoinChannel(ctx context.Context, userID string, channelID string) (bool, error) {
+	// TODO: implement authorization checks
+	return true, nil
 }

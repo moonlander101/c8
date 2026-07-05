@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log"
 	"net/http"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/gorilla/websocket"
+	"github.com/moonlander101/c8-chat/internal/domain"
 	"github.com/moonlander101/c8-chat/internal/ports"
 )
 
@@ -21,6 +23,7 @@ var upgrader = websocket.Upgrader{
 type WSConnection struct {
 	conn           *websocket.Conn
 	serverChannels map[string][]string
+	userId         string
 	mu             sync.Mutex
 }
 
@@ -46,6 +49,18 @@ func NewWSClient(service ports.ChatServicePort, authProvider ports.AuthProvider,
 
 	client.Start(context.Background())
 	return client
+}
+
+func (c *ChatWSClient) WriteJSONtoSocket(data any, w io.WriteCloser) error {
+	jsonData, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(jsonData)
+	if err != nil {
+		return err
+	}
+	return nil
 }
 
 func (c *ChatWSClient) broadcastMessage(ctx context.Context, evt ports.MessageCreatedEvent) error {
@@ -80,25 +95,32 @@ func (c *ChatWSClient) broadcastMessage(ctx context.Context, evt ports.MessageCr
 	return nil
 }
 
-func (c *ChatWSClient) handleSubscribe(ctx context.Context, conn *WSConnection, req SubscribeRequest) error {
+func (c *ChatWSClient) handleJoinChannel(ctx context.Context, conn *WSConnection, req SubscribeRequest) (bool, error) {
+	canJoin, err := c.service.CanUserJoinChannel(ctx, conn.userId, req.ChannelID)
+	if err != nil {
+		return false, err
+	}
+	if !canJoin {
+		return false, domain.ErrUserCannotJoinChannel
+	}
+
 	conn.mu.Lock()
 	defer conn.mu.Unlock()
 
 	channelIds, ok := conn.serverChannels[req.ServerID]
 	if !ok {
-		// just making for now, later create and call service method for this since authorization checks must happen
 		conn.serverChannels[req.ServerID] = []string{req.ChannelID}
-		return nil
+		return true, nil
 	}
 	for _, cId := range channelIds {
 		if strings.Compare(cId, req.ChannelID) == 0 {
-			return nil
+			return true, nil
 		}
 	}
 	conn.serverChannels[req.ServerID] = append(conn.serverChannels[req.ServerID], req.ChannelID)
 
 	log.Default().Println(conn)
-	return nil
+	return true, nil
 }
 
 func (c *ChatWSClient) Start(ctx context.Context) error {
@@ -136,6 +158,7 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 
 	wsConn := WSConnection{
 		conn:           conn,
+		userId:         authDetails.IssuedBy,
 		serverChannels: map[string][]string{},
 	}
 
@@ -143,105 +166,139 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 	c.conns = append(c.conns, &wsConn)
 	c.mu.Unlock()
 
-	errMsg := ""
 	for {
 		msg := message{}
 		err := conn.ReadJSON(&msg)
 		if err != nil {
-			errMsg = err.Error()
+			log.Println(err)
 			break
 		}
 
 		w, err := conn.NextWriter(websocket.TextMessage)
 		if err != nil {
-			errMsg = err.Error()
+			log.Println(err)
 			break
 		}
 
 		if msg.Event == "ping" {
-			res, err := json.Marshal(message{
+			err := c.WriteJSONtoSocket(message{
 				Event:   "ping",
 				Content: "pong",
-			})
+			}, w)
 			if err != nil {
-				errMsg = err.Error()
-				break
-			}
-			_, err = w.Write(res)
-			if err != nil {
-				errMsg = err.Error()
+				log.Println(err)
+				w.Close()
 				break
 			}
 		} else if msg.Event == "message" {
 			contentBytes, err := json.Marshal(msg.Content)
 			if err != nil {
-				errMsg = "invalid message format"
+				log.Println("event content is not valid json: ", err)
+				w.Close()
 				break
 			}
 			var req CreateMessageRequest
 			err = json.Unmarshal(contentBytes, &req)
 			if err != nil {
-				errMsg = "invalid message format"
-				break
+				if err := c.WriteJSONtoSocket(map[string]string{
+					"code":    "INVALID_EVENT_CONTENT",
+					"message": "event content could not be parsed.",
+				}, w); err != nil {
+					log.Println(err)
+					w.Close()
+					break
+				}
+				w.Close()
+				continue
 			}
 
 			if err := req.Validate(); err != nil {
-				errMsg = err.Error()
-				break
+				if err := c.WriteJSONtoSocket(map[string]string{
+					"code":    "INVALID_EVENT_FIELDS",
+					"message": "event fields are invalid.",
+				}, w); err != nil {
+					log.Println(err)
+					w.Close()
+					break
+				}
+				w.Close()
+				continue
 			}
 
 			sendMessageCmd := req.ToCommand(authDetails.IssuedBy)
-			c.handleSubscribe(r.Context(), &wsConn, SubscribeRequest{
+			joined, err := c.handleJoinChannel(r.Context(), &wsConn, SubscribeRequest{
 				ServerID:  sendMessageCmd.ServerID,
 				ChannelID: sendMessageCmd.ChannelID,
 			})
-
-			_, err = c.service.CreateMessage(r.Context(), sendMessageCmd)
-			if err != nil {
-				log.Fatal("Could not create message: ", err)
-				errMsg = err.Error()
-				break
+			if err != nil || !joined {
+				if err := c.WriteJSONtoSocket(map[string]string{
+					"code":    "MESSAGE_FAILED",
+					"message": "cannot send message in this channel",
+				}, w); err != nil {
+					log.Println(err)
+					w.Close()
+					break
+				}
+				w.Close()
+				continue
 			}
 
-			ack, err := json.Marshal(message{
-				Event:   "message_ack",
-				Content: "Message received",
-			})
-			if err != nil {
-				errMsg = err.Error()
+			if _, err := c.service.CreateMessage(r.Context(), sendMessageCmd); err != nil {
+				log.Println("Could not create message: ", err)
+				w.Close()
 				break
 			}
-			_, err = w.Write(ack)
-			if err != nil {
-				errMsg = err.Error()
+
+			if err := c.WriteJSONtoSocket(message{
+				Event: "message_ack",
+				Content: map[string]string{
+					"message": "success",
+				},
+			}, w); err != nil {
+				log.Println(err)
+				w.Close()
 				break
 			}
-		} else if msg.Event == "subscribe" {
+		} else if msg.Event == "join_channel" {
 			contentBytes, err := json.Marshal(msg.Content)
 			if err != nil {
-				errMsg = "invalid message format"
+				log.Println("event content is not valid json: ", err)
+				w.Close()
 				break
 			}
-
 			var req SubscribeRequest
 			err = json.Unmarshal(contentBytes, &req)
 			if err != nil {
-				errMsg = "invalid message format"
-				break
+				if err := c.WriteJSONtoSocket(map[string]string{
+					"code":    "INVALID_EVENT_FIELDS",
+					"message": "event fields are invalid.",
+				}, w); err != nil {
+					log.Println(err)
+					w.Close()
+					break
+				}
+				w.Close()
+				continue
 			}
 
-			err = c.handleSubscribe(r.Context(), &wsConn, req)
-			if err != nil {
-				errMsg = err.Error()
-				break
+			joined, err := c.handleJoinChannel(r.Context(), &wsConn, req)
+			if err != nil || !joined {
+				if err := c.WriteJSONtoSocket(map[string]string{
+					"code":    "MESSAGE_FAILED",
+					"message": "cannot send message in this channel",
+				}, w); err != nil {
+					log.Println(err)
+					w.Close()
+					break
+				}
+				w.Close()
+				continue
 			}
-
 		}
 		if err = w.Close(); err != nil {
-			errMsg = err.Error()
+			log.Println(err)
 			break
 		}
 	}
-	println(errMsg)
 	conn.Close()
 }

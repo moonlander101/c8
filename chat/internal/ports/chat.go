@@ -47,4 +47,5 @@ type ChatServicePort interface {
 	ListCategories(ctx context.Context, req ListCategoriesQuery) ([]domain.CategoryWithChannels, error)
 	ListMessages(ctx context.Context, req ListMessagesCommand) (ListMessagesResponse, error)
 	CreateMessage(ctx context.Context, req CreateMessageCommand) (CreateMessageResponse, error)
+	CanUserJoinChannel(ctx context.Context, userID string, channelID string) (bool, error)
 }

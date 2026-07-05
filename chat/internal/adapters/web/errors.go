@@ -1,8 +1,10 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 
+	"github.com/moonlander101/c8-chat/internal/domain"
 	"github.com/moonlander101/c8-chat/internal/ports"
 )
 
@@ -25,6 +27,8 @@ func mapErrorToStatus(err error) int {
 	switch {
 	case isAuthError(err):
 		return http.StatusUnauthorized
+	case errors.Is(err, domain.ErrUserCannotJoinChannel):
+		return http.StatusUnauthorized
 	default:
 		return http.StatusInternalServerError
 	}
@@ -35,3 +39,7 @@ func isAuthError(err error) bool {
 		err == ports.ErrInvalidToken ||
 		err == ports.ErrAuthFailed
 }
+
+var (
+	ErrInvalidEventJSON = errors.New("invalid event JSON")
+)

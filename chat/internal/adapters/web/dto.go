@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/moonlander101/c8-chat/internal/domain"
@@ -23,16 +24,16 @@ type CreateMessageRequest struct {
 
 func (r *CreateMessageRequest) Validate() error {
 	if r.ServerID == "" {
-		return errors.New("server_id is required")
+		return fmt.Errorf("%w : server_id is required", ErrInvalidEventJSON)
 	}
 	if r.ChannelID == "" {
-		return errors.New("channel_id is required")
+		return fmt.Errorf("%w : channel_id is required", ErrInvalidEventJSON)
 	}
 	if r.TypeOf == "" {
-		return errors.New("type_of is required")
+		return fmt.Errorf("%w : type_of is required", ErrInvalidEventJSON)
 	}
 	if r.Content == "" {
-		return errors.New("content is required")
+		return fmt.Errorf("%w : content is required", ErrInvalidEventJSON)
 	}
 	return nil
 }
@@ -55,7 +56,7 @@ type ListCategoriesRequest struct {
 
 func (r *ListCategoriesRequest) Validate() error {
 	if r.ServerID == "" {
-		return errors.New("server_id is required")
+		return fmt.Errorf("%w : server_id is required", ErrInvalidEventJSON)
 	}
 	return nil
 }
