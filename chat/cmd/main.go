@@ -37,15 +37,15 @@ func main() {
 	repo := mongo.NewRepository(client)
 	service := service.NewChatService(repo, redisClient)
 
-	tokenCache := adapters.NewTokenCache()
 	authClient := adapters.NewAuthClientWithCredentials(
 		os.Getenv("AUTH_URL"),
 		os.Getenv("CLIENT_ID"),
 		os.Getenv("SECRET"),
-		tokenCache,
 	)
 
-	wsClient := web.NewWSClient(service, authClient, redisClient)
+	workspaceClient := adapters.NewWorkspaceClient(os.Getenv("WORKSPACE_URL"), authClient)
+
+	wsClient := web.NewWSClient(service, authClient, redisClient, workspaceClient)
 	httpHandler := web.NewHTTPHandler(service, authClient)
 
 	mux := http.NewServeMux()

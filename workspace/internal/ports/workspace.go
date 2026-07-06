@@ -93,4 +93,5 @@ type WorkspaceService interface {
 	GetMediaURL(ctx context.Context, user User, mediaID string) (string, error)
 	AddMember(ctx context.Context, user User, cmd AddMemberCommand) error
 	JoinWorkspace(ctx context.Context, user User, workspaceID string) error
+	IsMember(ctx context.Context, user User, workspaceID, userID string) (bool, error)
 }

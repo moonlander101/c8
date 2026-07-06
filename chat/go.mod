@@ -7,6 +7,7 @@ require (
 	github.com/gorilla/websocket v1.5.3
 	github.com/joho/godotenv v1.5.1
 	github.com/moonlander101/c8-auth v0.0.0
+	github.com/moonlander101/c8-workspace v0.0.0
 	github.com/redis/go-redis/v9 v9.18.0
 	github.com/rs/cors v1.11.1
 	go.mongodb.org/mongo-driver/v2 v2.5.0
@@ -28,3 +29,4 @@ require (
 )
 
 replace github.com/moonlander101/c8-auth => ../auth
+replace github.com/moonlander101/c8-workspace => ../workspace

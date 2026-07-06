@@ -279,3 +279,15 @@ func (s *WorkspaceService) GetWorkspacesByUserID(ctx context.Context, user ports
 
 	return workspaces, nil
 }
+
+func (s *WorkspaceService) IsMember(ctx context.Context, user ports.User, workspaceID, userID string) (bool, error) {
+	if workspaceID == "" || userID == "" {
+		return false, domain.ErrInvalidInput
+	}
+
+	if user.Type != ports.UserTypeServiceAccount && user.ID != userID {
+		return false, domain.ErrForbidden
+	}
+
+	return s.repo.IsMember(ctx, workspaceID, userID)
+}

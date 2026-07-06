@@ -100,6 +100,10 @@ type WorkspaceDetailsResponse struct {
 	BannerRef string `json:"banner_ref"`
 }
 
+type MembershipResponse struct {
+	IsMember bool `json:"is_member"`
+}
+
 func NewGenericResponse(msg string, code string, httpCode int) GenericResponse {
 	payload, _ := json.Marshal(map[string]string{
 		"code":    code,

@@ -33,18 +33,20 @@ type message struct {
 }
 
 type ChatWSClient struct {
-	service      ports.ChatServicePort
-	authProvider ports.AuthProvider
-	subscriber   ports.EventSubscriber
-	conns        []*WSConnection
-	mu           sync.Mutex
+	service           ports.ChatServicePort
+	authProvider      ports.AuthProvider
+	subscriber        ports.EventSubscriber
+	workspaceProvider ports.WorkspaceProvider
+	conns             []*WSConnection
+	mu                sync.Mutex
 }
 
-func NewWSClient(service ports.ChatServicePort, authProvider ports.AuthProvider, subscriber ports.EventSubscriber) *ChatWSClient {
+func NewWSClient(service ports.ChatServicePort, authProvider ports.AuthProvider, subscriber ports.EventSubscriber, workspaceProvider ports.WorkspaceProvider) *ChatWSClient {
 	client := &ChatWSClient{
-		service:      service,
-		authProvider: authProvider,
-		subscriber:   subscriber,
+		service:           service,
+		authProvider:      authProvider,
+		subscriber:        subscriber,
+		workspaceProvider: workspaceProvider,
 	}
 
 	client.Start(context.Background())
@@ -149,6 +151,17 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 	}
 
 	log.Println("Auth details:", authDetails)
+
+	isMember, err := c.workspaceProvider.IsUserInServer(r.Context(), authDetails.IssuedBy, serverId)
+	if err != nil {
+		log.Println("Error checking workspace membership: ", err)
+		writeJSON(w, "could not verify workspace membership", http.StatusForbidden)
+		return
+	}
+	if !isMember {
+		writeJSON(w, "not a member of this server", http.StatusForbidden)
+		return
+	}
 
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {

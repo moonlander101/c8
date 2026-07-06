@@ -28,7 +28,9 @@ const (
 )
 
 type Client struct {
-	BaseURL string
+	BaseURL  string
+	clientID string
+	secret   string
 }
 
 type Principal struct {

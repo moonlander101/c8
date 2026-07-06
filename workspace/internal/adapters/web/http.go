@@ -282,6 +282,37 @@ func (h *HTTPHandler) JoinWorkspace(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, "joined workspace successfully", http.StatusOK)
 }
 
+func (h *HTTPHandler) CheckMembership(w http.ResponseWriter, r *http.Request) {
+	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+		TokenHeader: r.Header.Get("Authorization"),
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	workspaceID := r.PathValue("id")
+	if workspaceID == "" {
+		writeJSON(w, "missing id path parameter", http.StatusBadRequest)
+		return
+	}
+
+	userID := r.URL.Query().Get("user_id")
+	if userID == "" {
+		writeJSON(w, "missing user_id query parameter", http.StatusBadRequest)
+		return
+	}
+
+	isMember, err := h.workspaceService.IsMember(r.Context(), user, workspaceID, userID)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(MembershipResponse{IsMember: isMember})
+}
+
 func (h *HTTPHandler) resolveIconURLs(ctx context.Context, user ports.User, workspaces []*domain.Workspace) map[string]string {
 	iconURLs := make(map[string]string)
 	for _, ws := range workspaces {

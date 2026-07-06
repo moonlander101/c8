@@ -1,6 +1,9 @@
 package ports
 
-import "errors"
+import (
+	"errors"
+	"net/http"
+)
 
 type Ticket struct {
 	ID        string `json:"id"`
@@ -25,6 +28,7 @@ type AuthUser struct {
 type AuthProvider interface {
 	ClaimTicket(cmd ClaimTicketCommand) (Ticket, error)
 	VerifyToken(cmd VerifyTokenCmd) (AuthUser, error)
+	ExecuteWithAuth(req *http.Request) (*http.Response, error)
 }
 
 var (
