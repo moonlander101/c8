@@ -3,6 +3,7 @@ package mongo
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/moonlander101/c8-auth/internal/domain"
 	"github.com/moonlander101/c8-auth/internal/ports"
@@ -25,7 +26,13 @@ func NewRepository(client *mongo.Client) ports.AuthRepository {
 func (r *AuthRepository) Create(ctx context.Context, auth *domain.AuthUser) error {
 	collection := r.database.Collection("users")
 	_, err := collection.InsertOne(ctx, ToDTO(auth))
-	return err
+	if err == nil {
+		return nil
+	}
+	if mongo.IsDuplicateKeyError(err) {
+		return fmt.Errorf("%w: %w", domain.ErrUsernameExists, err)
+	}
+	return classifyInfraErr(err)
 }
 
 func (r *AuthRepository) FindByUsername(ctx context.Context, username string) (*domain.AuthUser, error) {
@@ -36,7 +43,7 @@ func (r *AuthRepository) FindByUsername(ctx context.Context, username string) (*
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, nil
 		}
-		return nil, err
+		return nil, classifyInfraErr(err)
 	}
 	return &auth, nil
 }
@@ -49,7 +56,7 @@ func (r *AuthRepository) FindByClientID(ctx context.Context, clientID string) (*
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, nil
 		}
-		return nil, err
+		return nil, classifyInfraErr(err)
 	}
 	return ServiceAccountToDomain(&serviceAccount), nil
 }
@@ -57,5 +64,11 @@ func (r *AuthRepository) FindByClientID(ctx context.Context, clientID string) (*
 func (r *AuthRepository) CreateServiceAccount(ctx context.Context, sa *domain.ServiceAccount) error {
 	collection := r.database.Collection("service-accounts")
 	_, err := collection.InsertOne(ctx, ServiceAccountToDTO(sa))
-	return err
+	if err == nil {
+		return nil
+	}
+	if mongo.IsDuplicateKeyError(err) {
+		return fmt.Errorf("%w: %w", domain.ErrClientIDExists, err)
+	}
+	return classifyInfraErr(err)
 }

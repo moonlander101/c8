@@ -29,8 +29,6 @@ func writeError(w http.ResponseWriter, ctx context.Context, err error, logger *s
 	status := mapErrorToStatus(err)
 
 	if status == http.StatusInternalServerError {
-		// Unknown/unmapped error: log the real detail server-side (with the
-		// request_id from ctx), hide it from the client.
 		logger.ErrorContext(ctx, "unhandled error", slog.Any("err", err))
 		writeInternalError(w)
 		return
@@ -59,8 +57,13 @@ func mapErrorToStatus(err error) int {
 		return http.StatusUnauthorized
 	case errors.Is(err, domain.ErrInvalidCredentials):
 		return http.StatusUnauthorized
-	case errors.Is(err, domain.ErrUsernameExists):
+	case errors.Is(err, domain.ErrUsernameExists),
+		errors.Is(err, domain.ErrClientIDExists):
 		return http.StatusConflict
+	case errors.Is(err, domain.ErrRepositoryTransient):
+		return http.StatusServiceUnavailable
+	case errors.Is(err, domain.ErrRepository):
+		return http.StatusInternalServerError
 	default:
 		return http.StatusInternalServerError
 	}
@@ -86,8 +89,14 @@ func mapErrorToCode(err error) string {
 		return "MISSING_AUTHORIZATION"
 	case errors.Is(err, domain.ErrUsernameExists):
 		return "USERNAME_EXISTS"
+	case errors.Is(err, domain.ErrClientIDExists):
+		return "CLIENT_ID_EXISTS"
 	case errors.Is(err, domain.ErrInvalidCredentials):
 		return "INVALID_CREDENTIALS"
+	case errors.Is(err, domain.ErrRepositoryTransient):
+		return "REPOSITORY_UNAVAILABLE"
+	case errors.Is(err, domain.ErrRepository):
+		return "REPOSITORY_ERROR"
 	default:
 		return "INTERNAL_SERVER_ERROR"
 	}

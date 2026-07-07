@@ -25,7 +25,7 @@ func NewTicketRepository(client *mongo.Client) ports.TicketRepository {
 func (r *TicketRepository) Create(ctx context.Context, ticket *domain.Ticket) error {
 	collection := r.database.Collection("tickets")
 	_, err := collection.InsertOne(ctx, TicketToDTO(ticket))
-	return err
+	return classifyInfraErr(err)
 }
 
 func (r *TicketRepository) FindByID(ctx context.Context, id string) (*domain.Ticket, error) {
@@ -36,7 +36,7 @@ func (r *TicketRepository) FindByID(ctx context.Context, id string) (*domain.Tic
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, nil
 		}
-		return nil, err
+		return nil, classifyInfraErr(err)
 	}
 	return TicketToDomain(&dto), nil
 }
@@ -44,5 +44,5 @@ func (r *TicketRepository) FindByID(ctx context.Context, id string) (*domain.Tic
 func (r *TicketRepository) Update(ctx context.Context, ticket *domain.Ticket) error {
 	collection := r.database.Collection("tickets")
 	_, err := collection.ReplaceOne(ctx, bson.M{"_id": ticket.ID}, TicketToDTO(ticket))
-	return err
+	return classifyInfraErr(err)
 }
