@@ -2,8 +2,7 @@ package service
 
 import (
 	"context"
-	"errors"
-	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,13 +14,18 @@ type AuthService struct {
 	repo              ports.AuthRepository
 	authTokenProvider ports.AuthTokenProvider
 	passwordHasher    ports.PasswordHasher
+	logger            *slog.Logger
 }
 
-func NewAuthService(repo ports.AuthRepository, authTokenProvider ports.AuthTokenProvider, passwordHasher ports.PasswordHasher) ports.AuthService {
+func NewAuthService(repo ports.AuthRepository, authTokenProvider ports.AuthTokenProvider, passwordHasher ports.PasswordHasher, logger *slog.Logger) ports.AuthService {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &AuthService{
 		repo:              repo,
 		authTokenProvider: authTokenProvider,
 		passwordHasher:    passwordHasher,
+		logger:            logger.With(slog.String("component", "auth_service")),
 	}
 }
 
@@ -39,11 +43,17 @@ func (s *AuthService) Register(ctx context.Context, cmd ports.RegisterCommand) e
 		return err
 	}
 
-	return s.repo.Create(ctx, &domain.AuthUser{
+	err = s.repo.Create(ctx, &domain.AuthUser{
 		ID:           uuid.New().String(),
 		Username:     cmd.Username,
 		PasswordHash: passwordHash,
 	})
+	if err != nil {
+		return err
+	}
+
+	s.logger.DebugContext(ctx, "user registered", slog.String("username", cmd.Username))
+	return nil
 }
 
 func (s *AuthService) Login(ctx context.Context, cmd ports.LoginCommand) (*ports.LoginResult, error) {
@@ -52,13 +62,13 @@ func (s *AuthService) Login(ctx context.Context, cmd ports.LoginCommand) (*ports
 		return nil, err
 	}
 	if user == nil {
-		fmt.Println("No user")
+		s.logger.WarnContext(ctx, "failed login: unknown user", slog.String("username", cmd.Username))
 		return nil, domain.ErrInvalidCredentials
 	}
 
 	ok := s.passwordHasher.Compare(user.PasswordHash, cmd.Password)
 	if !ok {
-		fmt.Print("Wrontg passwrod")
+		s.logger.WarnContext(ctx, "failed login: bad password", slog.String("username", cmd.Username))
 		return nil, domain.ErrInvalidCredentials
 	}
 
@@ -69,11 +79,11 @@ func (s *AuthService) Login(ctx context.Context, cmd ports.LoginCommand) (*ports
 		CreatedAt: now,
 		ExpiresAt: now + 3600,
 	})
-
 	if err != nil {
 		return nil, err
 	}
 
+	s.logger.DebugContext(ctx, "login successful", slog.String("user_id", user.ID))
 	return &ports.LoginResult{
 		UserID:      user.ID,
 		AccessToken: token,
@@ -82,14 +92,17 @@ func (s *AuthService) Login(ctx context.Context, cmd ports.LoginCommand) (*ports
 
 func (s *AuthService) LoginServiceAccount(ctx context.Context, cmd ports.LoginServiceAccountCommand) (*ports.LoginServiceAccountResult, error) {
 	account, err := s.repo.FindByClientID(ctx, cmd.ClientID)
-	if errors.Is(err, domain.ErrServiceAccNotFound) {
+	if err != nil {
 		return nil, err
-	} else if err != nil {
-		return nil, err
+	}
+	if account == nil {
+		s.logger.WarnContext(ctx, "failed service account login: unknown client id", slog.String("client_id", cmd.ClientID))
+		return nil, domain.ErrInvalidCredentials
 	}
 
 	correctSecret := s.passwordHasher.Compare(account.Secret, cmd.Secret)
 	if !correctSecret {
+		s.logger.WarnContext(ctx, "failed service account login: bad secret", slog.String("client_id", cmd.ClientID))
 		return nil, domain.ErrInvalidCredentials
 	}
 
@@ -106,6 +119,7 @@ func (s *AuthService) LoginServiceAccount(ctx context.Context, cmd ports.LoginSe
 		return nil, err
 	}
 
+	s.logger.DebugContext(ctx, "service account login successful", slog.String("client_id", account.ID))
 	res := &ports.LoginServiceAccountResult{
 		ClientID:    account.ID,
 		AccessToken: accessToken,

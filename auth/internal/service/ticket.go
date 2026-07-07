@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"log/slog"
 	"time"
 
 	"github.com/moonlander101/c8-auth/internal/domain"
@@ -13,12 +14,17 @@ import (
 type TicketService struct {
 	repo        ports.TicketRepository
 	jwtProvider ports.AuthTokenProvider
+	logger      *slog.Logger
 }
 
-func NewTicketService(repo ports.TicketRepository, jwtProvider ports.AuthTokenProvider) ports.TicketService {
+func NewTicketService(repo ports.TicketRepository, jwtProvider ports.AuthTokenProvider, logger *slog.Logger) ports.TicketService {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &TicketService{
 		repo:        repo,
 		jwtProvider: jwtProvider,
+		logger:      logger.With(slog.String("component", "ticket_service")),
 	}
 }
 
@@ -50,6 +56,7 @@ func (s *TicketService) IssueTicket(ctx context.Context, token string) (*domain.
 		return nil, err
 	}
 
+	s.logger.DebugContext(ctx, "ticket issued", slog.String("ticket_id", ticketID), slog.String("issued_by", authToken.Subject))
 	return ticket, nil
 }
 
@@ -77,5 +84,6 @@ func (s *TicketService) ClaimTicket(ctx context.Context, cmd ports.ClaimTicketCo
 		return nil, err
 	}
 
+	s.logger.DebugContext(ctx, "ticket claimed", slog.String("ticket_id", ticket.ID))
 	return ticket, nil
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"flag"
 	"log"
+	"log/slog"
 
 	"github.com/joho/godotenv"
 	"github.com/moonlander101/c8-auth/internal/adapters"
@@ -53,7 +54,7 @@ func main() {
 		return
 	}
 
-	client, err := mongo.NewClient()
+	client, err := mongo.NewClient(slog.Default())
 	if err != nil {
 		log.Fatal("Error creating MongoDB client: ", err)
 		return

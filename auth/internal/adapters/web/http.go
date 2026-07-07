@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -13,13 +14,18 @@ type HTTPHandler struct {
 	service       ports.AuthService
 	ticketService ports.TicketService
 	tokenProvider ports.AuthTokenProvider
+	logger        *slog.Logger
 }
 
-func NewHTTPHandler(service ports.AuthService, ticketService ports.TicketService, tokenProvider ports.AuthTokenProvider) *HTTPHandler {
+func NewHTTPHandler(service ports.AuthService, ticketService ports.TicketService, tokenProvider ports.AuthTokenProvider, logger *slog.Logger) *HTTPHandler {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &HTTPHandler{
 		service:       service,
 		ticketService: ticketService,
 		tokenProvider: tokenProvider,
+		logger:        logger.With(slog.String("component", "http_handler")),
 	}
 }
 
@@ -32,7 +38,7 @@ func (h *HTTPHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 	err := h.service.Register(r.Context(), cmd)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -49,7 +55,7 @@ func (h *HTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	result, err := h.service.Login(r.Context(), cmd)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -61,7 +67,7 @@ func (h *HTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) IssueTicket(w http.ResponseWriter, r *http.Request) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" {
-		writeError(w, domain.ErrMissingAuthHeader)
+		writeError(w, r.Context(), domain.ErrMissingAuthHeader, h.logger)
 		return
 	}
 
@@ -73,7 +79,7 @@ func (h *HTTPHandler) IssueTicket(w http.ResponseWriter, r *http.Request) {
 
 	ticket, err := h.ticketService.IssueTicket(r.Context(), tokenString)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -91,7 +97,7 @@ func (h *HTTPHandler) ClaimTicket(w http.ResponseWriter, r *http.Request) {
 
 	ticket, err := h.ticketService.ClaimTicket(r.Context(), req)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -102,7 +108,7 @@ func (h *HTTPHandler) ClaimTicket(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) VerifyToken(w http.ResponseWriter, r *http.Request) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" {
-		writeError(w, domain.ErrMissingAuthHeader)
+		writeError(w, r.Context(), domain.ErrMissingAuthHeader, h.logger)
 		return
 	}
 
@@ -114,7 +120,7 @@ func (h *HTTPHandler) VerifyToken(w http.ResponseWriter, r *http.Request) {
 
 	authToken, err := h.tokenProvider.ValidateToken(tokenString)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -131,7 +137,7 @@ func (h *HTTPHandler) LoginServiceAccount(w http.ResponseWriter, r *http.Request
 
 	res, err := h.service.LoginServiceAccount(r.Context(), cmd)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 

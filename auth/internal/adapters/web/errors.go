@@ -1,8 +1,10 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/moonlander101/c8-auth/internal/domain"
@@ -14,8 +16,26 @@ func writeJSON(w http.ResponseWriter, msg string, status int) {
 	json.NewEncoder(w).Encode(map[string]string{"message": msg})
 }
 
-func writeError(w http.ResponseWriter, err error) {
+func writeInternalError(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusInternalServerError)
+	json.NewEncoder(w).Encode(map[string]string{
+		"code":    "INTERNAL_SERVER_ERROR",
+		"message": "internal server error",
+	})
+}
+
+func writeError(w http.ResponseWriter, ctx context.Context, err error, logger *slog.Logger) {
 	status := mapErrorToStatus(err)
+
+	if status == http.StatusInternalServerError {
+		// Unknown/unmapped error: log the real detail server-side (with the
+		// request_id from ctx), hide it from the client.
+		logger.ErrorContext(ctx, "unhandled error", slog.Any("err", err))
+		writeInternalError(w)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(map[string]string{
@@ -37,8 +57,9 @@ func mapErrorToStatus(err error) int {
 		errors.Is(err, domain.ErrInvalidClaims),
 		errors.Is(err, domain.ErrMissingAuthHeader):
 		return http.StatusUnauthorized
-	case errors.Is(err, domain.ErrUsernameExists),
-		errors.Is(err, domain.ErrInvalidCredentials):
+	case errors.Is(err, domain.ErrInvalidCredentials):
+		return http.StatusUnauthorized
+	case errors.Is(err, domain.ErrUsernameExists):
 		return http.StatusConflict
 	default:
 		return http.StatusInternalServerError

@@ -59,7 +59,7 @@ func (p *JWTProvider) GenerateServiceAccountToken(saToken domain.ServiceAccountT
 	claims["iat"] = saToken.CreatedAt
 	claims["exp"] = saToken.ExpiresAt
 
-	claims["type"] = domain.TokenTypeServiceAccount
+	claims["typ"] = domain.TokenTypeServiceAccount
 	claims["scopes"] = saToken.Scopes
 
 	token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims)

@@ -12,6 +12,5 @@ var (
 	ErrTokenExpired       = errors.New("token expired")
 	ErrInvalidClaims      = errors.New("invalid claims")
 	ErrUnexpectedSigning  = errors.New("unexpected signing method")
-	ErrMissingAuthHeader  = errors.New("missing authorization header")
-	ErrServiceAccNotFound = errors.New("service account not found")
+	ErrMissingAuthHeader = errors.New("missing authorization header")
 )

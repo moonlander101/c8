@@ -10,6 +10,7 @@ import (
 	"github.com/moonlander101/c8-auth/internal/adapters/db/mongo"
 	"github.com/moonlander101/c8-auth/internal/adapters/tokens"
 	"github.com/moonlander101/c8-auth/internal/adapters/web"
+	"github.com/moonlander101/c8-auth/internal/logging"
 	"github.com/moonlander101/c8-auth/internal/service"
 	"github.com/rs/cors"
 
@@ -23,7 +24,9 @@ func main() {
 		return
 	}
 
-	client, err := mongo.NewClient()
+	logger := logging.NewLogger(os.Getenv("STAGE"))
+
+	client, err := mongo.NewClient(logger)
 	if err != nil {
 		log.Fatal("Error creating MongoDB client: ", err)
 		return
@@ -35,15 +38,15 @@ func main() {
 		return
 	}
 	publicKey := privateKey.Public().(ed25519.PublicKey)
-	log.Println("Ed25519 key pair loaded, kid:", keyID)
+	logger.Info("Ed25519 key pair loaded", "kid", keyID)
 
 	repo := mongo.NewRepository(client)
 	ticketRepo := mongo.NewTicketRepository(client)
 	hasher := adapters.NewPasswordHasher(adapters.DefaultParams)
 	authTokenProvider := tokens.NewJWTProvider(os.Getenv("SECRET_KEY"), privateKey, publicKey, keyID)
-	authService := service.NewAuthService(repo, authTokenProvider, hasher)
-	ticketService := service.NewTicketService(ticketRepo, authTokenProvider)
-	httpHandler := web.NewHTTPHandler(authService, ticketService, authTokenProvider)
+	authService := service.NewAuthService(repo, authTokenProvider, hasher, logger)
+	ticketService := service.NewTicketService(ticketRepo, authTokenProvider, logger)
+	httpHandler := web.NewHTTPHandler(authService, ticketService, authTokenProvider, logger)
 	jwksHandler := web.NewJWKSHandler(authTokenProvider)
 
 	mux := http.NewServeMux()
@@ -59,10 +62,10 @@ func main() {
 		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},
 		AllowCredentials: true,
 		AllowedHeaders:   []string{"*"},
-		Debug:            os.Getenv("STAGE") != "production",
+		Debug:            false,
 	})
 
-	handler := c.Handler(mux)
+	handler := c.Handler(web.LoggingMiddleware(logger, web.RecoverMiddleware(logger, mux)))
 	err = http.ListenAndServe(":8081", handler)
 	if err != nil {
 		log.Fatal("Server Stopped: ", err)

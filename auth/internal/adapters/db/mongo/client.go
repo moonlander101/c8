@@ -2,7 +2,7 @@ package mongo
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"os"
 	"time"
 
@@ -10,7 +10,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-func NewClient() (*mongo.Client, error) {
+func NewClient(logger *slog.Logger) (*mongo.Client, error) {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	logger = logger.With(slog.String("component", "mongo_client"))
+
 	uri := os.Getenv("MONGODB_URI")
 	if uri == "" {
 		uri = "mongodb://admin:password@localhost:57018/?authSource=admin"
@@ -29,6 +34,6 @@ func NewClient() (*mongo.Client, error) {
 		return nil, err
 	}
 
-	log.Println("Connected to MongoDB")
+	logger.Info("connected to MongoDB")
 	return client, nil
 }
