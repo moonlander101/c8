@@ -53,7 +53,11 @@ func main() {
 	}
 
 	workspaceService := service.NewWorkspaceService(repo, mediaRepo, mediaStore)
-	authClient := adapters.NewAuthClient(os.Getenv("AUTH_SERVICE_URL"))
+	authClient := adapters.NewAuthClient(
+		os.Getenv("AUTH_SERVICE_URL"),
+		os.Getenv("CLIENT_ID"),
+		os.Getenv("SECRET"),
+	)
 	httpHandler := web.NewHTTPHandler(workspaceService, authClient)
 
 	mux := http.NewServeMux()

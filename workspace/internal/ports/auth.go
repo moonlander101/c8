@@ -1,6 +1,9 @@
 package ports
 
-import "errors"
+import (
+	"context"
+	"errors"
+)
 
 type User struct {
 	ID     string
@@ -18,7 +21,7 @@ type VerifyTokenCmd struct {
 }
 
 type AuthProvider interface {
-	VerifyToken(cmd VerifyTokenCmd) (User, error)
+	VerifyToken(ctx context.Context, cmd VerifyTokenCmd) (User, error)
 }
 
 var (

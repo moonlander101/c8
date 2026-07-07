@@ -38,6 +38,7 @@ func (p *JWTProvider) GenerateToken(authToken domain.AuthToken) (string, error) 
 	claims := jwt.MapClaims{}
 
 	claims["sub"] = authToken.Subject
+	claims["typ"] = domain.TokenTypeUser
 	claims["iat"] = authToken.CreatedAt
 	claims["exp"] = authToken.ExpiresAt
 
@@ -57,6 +58,8 @@ func (p *JWTProvider) GenerateServiceAccountToken(saToken domain.ServiceAccountT
 	claims["sub"] = saToken.Subject
 	claims["iat"] = saToken.CreatedAt
 	claims["exp"] = saToken.ExpiresAt
+
+	claims["type"] = domain.TokenTypeServiceAccount
 	claims["scopes"] = saToken.Scopes
 
 	token := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims)
@@ -104,6 +107,10 @@ func (p *JWTProvider) ValidateToken(tokenString string) (domain.AuthToken, error
 		case "sub":
 			if val, ok := value.(string); ok {
 				authToken.Subject = val
+			}
+		case "type":
+			if val, ok := value.(string); ok {
+				authToken.Type = val
 			}
 		case "iat":
 			if val, ok := value.(float64); ok {
@@ -153,6 +160,10 @@ func (p *JWTProvider) ValidateServiceAccountToken(tokenString string) (domain.Se
 		case "sub":
 			if val, ok := value.(string); ok {
 				saToken.Subject = val
+			}
+		case "type":
+			if val, ok := value.(string); ok {
+				saToken.Type = val
 			}
 		case "iat":
 			if val, ok := value.(float64); ok {

@@ -1,6 +1,7 @@
 package ports
 
 import (
+	"context"
 	"errors"
 	"net/http"
 )
@@ -26,9 +27,9 @@ type AuthUser struct {
 }
 
 type AuthProvider interface {
-	ClaimTicket(cmd ClaimTicketCommand) (Ticket, error)
-	VerifyToken(cmd VerifyTokenCmd) (AuthUser, error)
-	ExecuteWithAuth(req *http.Request) (*http.Response, error)
+	ClaimTicket(ctx context.Context, cmd ClaimTicketCommand) (Ticket, error)
+	VerifyToken(ctx context.Context, cmd VerifyTokenCmd) (AuthUser, error)
+	ExecuteWithAuth(ctx context.Context, req *http.Request) (*http.Response, error)
 }
 
 var (

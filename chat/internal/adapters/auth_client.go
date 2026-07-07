@@ -1,6 +1,7 @@
 package adapters
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -13,19 +14,15 @@ type AuthClient struct {
 	client  *authclient.Client
 }
 
-func NewAuthClient(BaseURL string) *AuthClient {
-	return &AuthClient{BaseURL: BaseURL, client: authclient.New(BaseURL)}
-}
-
-func NewAuthClientWithCredentials(BaseURL, clientID, secret string) *AuthClient {
+func NewAuthClient(BaseURL, clientID, secret string) *AuthClient {
 	return &AuthClient{
 		BaseURL: BaseURL,
-		client:  authclient.NewWithServiceAccount(BaseURL, clientID, secret),
+		client:  authclient.New(BaseURL, clientID, secret),
 	}
 }
 
-func (a *AuthClient) ClaimTicket(cmd ports.ClaimTicketCommand) (ports.Ticket, error) {
-	claimedTicket, err := a.client.ClaimTicket(cmd.Ticket)
+func (a *AuthClient) ClaimTicket(ctx context.Context, cmd ports.ClaimTicketCommand) (ports.Ticket, error) {
+	claimedTicket, err := a.client.ClaimTicket(ctx, cmd.Ticket)
 	if err != nil {
 		return ports.Ticket{}, err
 	}
@@ -39,8 +36,8 @@ func (a *AuthClient) ClaimTicket(cmd ports.ClaimTicketCommand) (ports.Ticket, er
 	}, nil
 }
 
-func (a *AuthClient) VerifyToken(cmd ports.VerifyTokenCmd) (ports.AuthUser, error) {
-	principal, err := a.client.VerifyToken(cmd.TokenHeader)
+func (a *AuthClient) VerifyToken(ctx context.Context, cmd ports.VerifyTokenCmd) (ports.AuthUser, error) {
+	principal, err := a.client.VerifyToken(ctx, cmd.TokenHeader)
 	if err != nil {
 		return ports.AuthUser{}, mapAuthClientError(err)
 	}
@@ -48,8 +45,8 @@ func (a *AuthClient) VerifyToken(cmd ports.VerifyTokenCmd) (ports.AuthUser, erro
 	return ports.AuthUser{ID: principal.Subject}, nil
 }
 
-func (a *AuthClient) ExecuteWithAuth(req *http.Request) (*http.Response, error) {
-	return a.client.ExecuteWithAuth(req)
+func (a *AuthClient) ExecuteWithAuth(ctx context.Context, req *http.Request) (*http.Response, error) {
+	return a.client.ExecuteWithAuth(ctx, req)
 }
 
 func mapAuthClientError(err error) error {

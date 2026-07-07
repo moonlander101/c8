@@ -21,7 +21,7 @@ func NewHTTPHandler(service ports.ChatServicePort, authProvider ports.AuthProvid
 }
 
 func (h *HTTPHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -52,7 +52,7 @@ func (h *HTTPHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HTTPHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -119,7 +119,7 @@ func (h *HTTPHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HTTPHandler) CreateMessage(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {

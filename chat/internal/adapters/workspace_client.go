@@ -28,7 +28,7 @@ func (w *WorkspaceClient) IsUserInServer(ctx context.Context, userID, serverID s
 		return false, err
 	}
 
-	res, err := w.authProvider.ExecuteWithAuth(req)
+	res, err := w.authProvider.ExecuteWithAuth(ctx, req)
 	if err != nil {
 		return false, err
 	}

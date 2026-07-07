@@ -29,7 +29,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -109,7 +109,7 @@ func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HTTPHandler) GetWorkspaceDetails(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -137,7 +137,7 @@ func (h *HTTPHandler) GetWorkspaceDetails(w http.ResponseWriter, r *http.Request
 }
 
 func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -167,7 +167,7 @@ func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -203,7 +203,7 @@ func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *HTTPHandler) GetMedia(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -227,7 +227,7 @@ func (h *HTTPHandler) GetMedia(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -260,7 +260,7 @@ func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HTTPHandler) JoinWorkspace(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -283,7 +283,7 @@ func (h *HTTPHandler) JoinWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HTTPHandler) CheckMembership(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(ports.VerifyTokenCmd{
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {

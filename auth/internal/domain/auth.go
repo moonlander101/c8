@@ -16,9 +16,15 @@ type ServiceAccount struct {
 
 type AuthToken struct {
 	Subject   string `json:"sub" bson:"sub"`
+	Type      string `json:"typ" bson:"typ"`
 	CreatedAt int64  `json:"created_at" bson:"created_at"`
 	ExpiresAt int64  `json:"expires_at" bson:"expires_at"`
 }
+
+const (
+	TokenTypeUser           = "user"
+	TokenTypeServiceAccount = "service_account"
+)
 
 type ServiceAccountToken struct {
 	AuthToken

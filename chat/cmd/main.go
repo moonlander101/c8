@@ -37,7 +37,7 @@ func main() {
 	repo := mongo.NewRepository(client)
 	service := service.NewChatService(repo, redisClient)
 
-	authClient := adapters.NewAuthClientWithCredentials(
+	authClient := adapters.NewAuthClient(
 		os.Getenv("AUTH_URL"),
 		os.Getenv("CLIENT_ID"),
 		os.Getenv("SECRET"),

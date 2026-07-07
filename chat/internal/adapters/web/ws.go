@@ -143,7 +143,7 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	authDetails, err := c.authProvider.ClaimTicket(ports.ClaimTicketCommand{Ticket: ticket})
+	authDetails, err := c.authProvider.ClaimTicket(r.Context(), ports.ClaimTicketCommand{Ticket: ticket})
 	if err != nil {
 		log.Println("Error claiming ticket: ", err)
 		writeJSON(w, "invalid ticket", http.StatusUnauthorized)
