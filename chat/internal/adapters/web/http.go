@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -9,21 +10,22 @@ import (
 )
 
 type HTTPHandler struct {
-	service      ports.ChatServicePort
-	authProvider ports.AuthProvider
+	service ports.ChatServicePort
+	logger  *slog.Logger
 }
 
-func NewHTTPHandler(service ports.ChatServicePort, authProvider ports.AuthProvider) *HTTPHandler {
+func NewHTTPHandler(service ports.ChatServicePort, logger *slog.Logger) *HTTPHandler {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &HTTPHandler{
-		service:      service,
-		authProvider: authProvider,
+		service: service,
+		logger:  logger.With(slog.String("component", "http_handler")),
 	}
 }
 
 func (h *HTTPHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
-		TokenHeader: r.Header.Get("Authorization"),
-	})
+	user, err := h.service.AuthorizeRequest(r.Context(), r.Header.Get("Authorization"))
 	if err != nil {
 		writeError(w, err)
 		return
@@ -52,9 +54,7 @@ func (h *HTTPHandler) ListCategories(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HTTPHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
-		TokenHeader: r.Header.Get("Authorization"),
-	})
+	user, err := h.service.AuthorizeRequest(r.Context(), r.Header.Get("Authorization"))
 	if err != nil {
 		writeError(w, err)
 		return
@@ -119,9 +119,7 @@ func (h *HTTPHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HTTPHandler) CreateMessage(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
-		TokenHeader: r.Header.Get("Authorization"),
-	})
+	user, err := h.service.AuthorizeRequest(r.Context(), r.Header.Get("Authorization"))
 	if err != nil {
 		writeError(w, err)
 		return

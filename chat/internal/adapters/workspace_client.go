@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/moonlander101/c8-chat/internal/ports"
@@ -13,12 +14,17 @@ import (
 type WorkspaceClient struct {
 	client       *workspaceclient.WorkspaceClient
 	authProvider ports.AuthProvider
+	logger       *slog.Logger
 }
 
-func NewWorkspaceClient(baseURL string, authProvider ports.AuthProvider) *WorkspaceClient {
+func NewWorkspaceClient(baseURL string, authProvider ports.AuthProvider, logger *slog.Logger) *WorkspaceClient {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &WorkspaceClient{
 		client:       &workspaceclient.WorkspaceClient{BaseURL: baseURL},
 		authProvider: authProvider,
+		logger:       logger.With(slog.String("component", "workspace_client")),
 	}
 }
 

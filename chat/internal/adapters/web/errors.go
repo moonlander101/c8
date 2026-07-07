@@ -29,6 +29,8 @@ func mapErrorToStatus(err error) int {
 		return http.StatusUnauthorized
 	case errors.Is(err, domain.ErrUserCannotJoinChannel):
 		return http.StatusUnauthorized
+	case errors.Is(err, domain.ErrNotMember):
+		return http.StatusForbidden
 	default:
 		return http.StatusInternalServerError
 	}

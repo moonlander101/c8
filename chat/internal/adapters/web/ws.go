@@ -2,16 +2,18 @@ package web
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
 	"sync"
 
 	"github.com/gorilla/websocket"
-	"github.com/moonlander101/c8-chat/internal/domain"
+	"github.com/moonlander101/c8-chat/internal/logging"
 	"github.com/moonlander101/c8-chat/internal/ports"
 )
 
@@ -22,6 +24,7 @@ var upgrader = websocket.Upgrader{
 
 type WSConnection struct {
 	conn           *websocket.Conn
+	connID         string
 	serverChannels map[string][]string
 	userId         string
 	mu             sync.Mutex
@@ -33,24 +36,31 @@ type message struct {
 }
 
 type ChatWSClient struct {
-	service           ports.ChatServicePort
-	authProvider      ports.AuthProvider
-	subscriber        ports.EventSubscriber
-	workspaceProvider ports.WorkspaceProvider
-	conns             []*WSConnection
-	mu                sync.Mutex
+	service    ports.ChatServicePort
+	subscriber ports.EventSubscriber
+	conns      []*WSConnection
+	mu         sync.Mutex
+	logger     *slog.Logger
 }
 
-func NewWSClient(service ports.ChatServicePort, authProvider ports.AuthProvider, subscriber ports.EventSubscriber, workspaceProvider ports.WorkspaceProvider) *ChatWSClient {
+func NewWSClient(service ports.ChatServicePort, subscriber ports.EventSubscriber, logger *slog.Logger) *ChatWSClient {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	client := &ChatWSClient{
-		service:           service,
-		authProvider:      authProvider,
-		subscriber:        subscriber,
-		workspaceProvider: workspaceProvider,
+		service:    service,
+		subscriber: subscriber,
+		logger:     logger.With(slog.String("component", "ws_client")),
 	}
 
 	client.Start(context.Background())
 	return client
+}
+
+func newConnectionID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
 }
 
 func (c *ChatWSClient) WriteJSONtoSocket(data any, w io.WriteCloser) error {
@@ -69,60 +79,71 @@ func (c *ChatWSClient) broadcastMessage(ctx context.Context, evt ports.MessageCr
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	eventCtx := logging.WithEventValue(context.Background(), evt.ID)
+
 	var responseDTO CreateMessageResponse
 	responseDTO.FromResponse(ports.CreateMessageResponse{
 		Message: evt.Message,
 		User:    evt.User,
 	})
 
-	for _, wsConn := range c.conns {
-		for _, channelIds := range wsConn.serverChannels { // could be optimized if msg event has the server data
-			if slices.Contains(channelIds, evt.Message.ChannelID) {
-				res, err := json.Marshal(message{
-					Event:   "message",
-					Content: responseDTO,
-				})
-				if err != nil {
-					continue
-				}
+	data, err := json.Marshal(message{
+		Event:   "message",
+		Content: responseDTO,
+	})
+	if err != nil {
+		c.logger.ErrorContext(eventCtx, "failed to marshal broadcast payload", slog.Any("err", err))
+		return err
+	}
 
-				w := wsConn.conn
-				if err := w.WriteMessage(websocket.TextMessage, res); err != nil {
-					continue
+	matched, delivered, failed := 0, 0, 0
+
+	for _, wsConn := range c.conns {
+		for _, channelIds := range wsConn.serverChannels {
+			if slices.Contains(channelIds, evt.Message.ChannelID) {
+				matched++
+				if err := wsConn.conn.WriteMessage(websocket.TextMessage, data); err != nil {
+					failed++
+					c.logger.ErrorContext(eventCtx, "ws write failed",
+						slog.String("connection_id", wsConn.connID),
+						slog.Any("err", err),
+					)
+				} else {
+					delivered++
 				}
+				break
 			}
 		}
 	}
 
+	c.logger.InfoContext(eventCtx, "message broadcast",
+		slog.Int("matched", matched),
+		slog.Int("delivered", delivered),
+		slog.Int("failed", failed),
+	)
+
 	return nil
 }
 
-func (c *ChatWSClient) handleJoinChannel(ctx context.Context, conn *WSConnection, req SubscribeRequest) (bool, error) {
-	canJoin, err := c.service.CanUserJoinChannel(ctx, conn.userId, req.ChannelID)
-	if err != nil {
-		return false, err
-	}
-	if !canJoin {
-		return false, domain.ErrUserCannotJoinChannel
-	}
-
+// subscribeChannel records the channel subscription on the connection's
+// in-memory bookkeeping map. This is the only genuine adapter responsibility
+// in the join flow — the policy decision (can the user join?) lives in the
+// service and has already been made by the time this is called.
+func subscribeChannel(conn *WSConnection, serverID, channelID string) {
 	conn.mu.Lock()
 	defer conn.mu.Unlock()
 
-	channelIds, ok := conn.serverChannels[req.ServerID]
+	channelIds, ok := conn.serverChannels[serverID]
 	if !ok {
-		conn.serverChannels[req.ServerID] = []string{req.ChannelID}
-		return true, nil
+		conn.serverChannels[serverID] = []string{channelID}
+		return
 	}
 	for _, cId := range channelIds {
-		if strings.Compare(cId, req.ChannelID) == 0 {
-			return true, nil
+		if strings.Compare(cId, channelID) == 0 {
+			return
 		}
 	}
-	conn.serverChannels[req.ServerID] = append(conn.serverChannels[req.ServerID], req.ChannelID)
-
-	log.Default().Println(conn)
-	return true, nil
+	conn.serverChannels[serverID] = append(conn.serverChannels[serverID], channelID)
 }
 
 func (c *ChatWSClient) Start(ctx context.Context) error {
@@ -133,45 +154,44 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 	ticket := r.URL.Query().Get("ticket")
 	serverId := r.URL.Query().Get("server_id")
 	if ticket == "" {
-		log.Println("ticket is required")
+		c.logger.WarnContext(r.Context(), "ws connect rejected: missing ticket")
 		writeJSON(w, "ticket is required", http.StatusBadRequest)
 		return
 	}
 	if serverId == "" {
-		log.Println("server_id is required")
+		c.logger.WarnContext(r.Context(), "ws connect rejected: missing server_id")
 		writeJSON(w, "server_id is required", http.StatusBadRequest)
 		return
 	}
 
-	authDetails, err := c.authProvider.ClaimTicket(r.Context(), ports.ClaimTicketCommand{Ticket: ticket})
+	principal, err := c.service.AuthorizeConnection(r.Context(), ticket, serverId)
 	if err != nil {
-		log.Println("Error claiming ticket: ", err)
-		writeJSON(w, "invalid ticket", http.StatusUnauthorized)
-		return
-	}
-
-	log.Println("Auth details:", authDetails)
-
-	isMember, err := c.workspaceProvider.IsUserInServer(r.Context(), authDetails.IssuedBy, serverId)
-	if err != nil {
-		log.Println("Error checking workspace membership: ", err)
-		writeJSON(w, "could not verify workspace membership", http.StatusForbidden)
-		return
-	}
-	if !isMember {
-		writeJSON(w, "not a member of this server", http.StatusForbidden)
+		c.logger.WarnContext(r.Context(), "ws connect rejected",
+			slog.String("server_id", serverId),
+			slog.Any("err", err),
+		)
+		writeError(w, err)
 		return
 	}
 
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Println(err)
+		c.logger.ErrorContext(r.Context(), "ws upgrade failed", slog.Any("err", err))
 		return
+	}
+
+	connID := newConnectionID()
+	connCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	connCtx = logging.WithConnectionValue(connCtx, connID)
+	if reqID, ok := logging.RequestIDFromContext(r.Context()); ok {
+		connCtx = logging.WithRequestValue(connCtx, reqID)
 	}
 
 	wsConn := WSConnection{
 		conn:           conn,
-		userId:         authDetails.IssuedBy,
+		connID:         connID,
+		userId:         principal.ID,
 		serverChannels: map[string][]string{},
 	}
 
@@ -179,45 +199,61 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 	c.conns = append(c.conns, &wsConn)
 	c.mu.Unlock()
 
+	c.logger.InfoContext(connCtx, "ws connected",
+		slog.String("user_id", principal.ID),
+		slog.String("server_id", serverId),
+	)
+	defer c.logger.InfoContext(connCtx, "ws disconnected")
+
 	for {
 		msg := message{}
 		err := conn.ReadJSON(&msg)
 		if err != nil {
-			log.Println(err)
+			if websocket.IsUnexpectedCloseError(err,
+				websocket.CloseNormalClosure,
+				websocket.CloseGoingAway,
+				websocket.CloseNoStatusReceived,
+			) {
+				c.logger.WarnContext(connCtx, "ws read failed", slog.Any("err", err))
+			} else {
+				c.logger.DebugContext(connCtx, "ws closed", slog.Any("err", err))
+			}
 			break
 		}
 
 		w, err := conn.NextWriter(websocket.TextMessage)
 		if err != nil {
-			log.Println(err)
+			c.logger.WarnContext(connCtx, "ws next writer failed", slog.Any("err", err))
 			break
 		}
 
 		if msg.Event == "ping" {
+			c.logger.DebugContext(connCtx, "ws ping received")
 			err := c.WriteJSONtoSocket(message{
 				Event:   "ping",
 				Content: "pong",
 			}, w)
 			if err != nil {
-				log.Println(err)
+				c.logger.WarnContext(connCtx, "ws write failed (ping)", slog.Any("err", err))
 				w.Close()
 				break
 			}
 		} else if msg.Event == "message" {
 			contentBytes, err := json.Marshal(msg.Content)
 			if err != nil {
-				log.Println("event content is not valid json: ", err)
+				c.logger.ErrorContext(connCtx, "ws event content re-marshal failed", slog.Any("err", err))
 				w.Close()
 				break
 			}
 			var req CreateMessageRequest
 			err = json.Unmarshal(contentBytes, &req)
 			if err != nil {
+				c.logger.WarnContext(connCtx, "ws event content rejected: invalid schema", slog.Any("err", err))
 				if err := c.WriteJSONtoSocket(map[string]string{
 					"code":    "INVALID_EVENT_CONTENT",
 					"message": "event content could not be parsed.",
 				}, w); err != nil {
-					log.Println(err)
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
 					w.Close()
 					break
 				}
@@ -226,11 +262,16 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 			}
 
 			if err := req.Validate(); err != nil {
+				c.logger.WarnContext(connCtx, "ws event rejected: invalid fields",
+					slog.String("server_id", req.ServerID),
+					slog.String("channel_id", req.ChannelID),
+					slog.Any("err", err),
+				)
 				if err := c.WriteJSONtoSocket(map[string]string{
 					"code":    "INVALID_EVENT_FIELDS",
 					"message": "event fields are invalid.",
 				}, w); err != nil {
-					log.Println(err)
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
 					w.Close()
 					break
 				}
@@ -238,26 +279,32 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				continue
 			}
 
-			sendMessageCmd := req.ToCommand(authDetails.IssuedBy)
-			joined, err := c.handleJoinChannel(r.Context(), &wsConn, SubscribeRequest{
-				ServerID:  sendMessageCmd.ServerID,
-				ChannelID: sendMessageCmd.ChannelID,
-			})
-			if err != nil || !joined {
+			sendMessageCmd := req.ToCommand(principal.ID)
+			if err := c.service.CanUserJoinChannel(connCtx, wsConn.userId, req.ChannelID); err != nil {
+				c.logger.WarnContext(connCtx, "ws message rejected: cannot join channel",
+					slog.String("server_id", sendMessageCmd.ServerID),
+					slog.String("channel_id", sendMessageCmd.ChannelID),
+					slog.Any("err", err),
+				)
 				if err := c.WriteJSONtoSocket(map[string]string{
 					"code":    "MESSAGE_FAILED",
 					"message": "cannot send message in this channel",
 				}, w); err != nil {
-					log.Println(err)
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
 					w.Close()
 					break
 				}
 				w.Close()
 				continue
 			}
+			subscribeChannel(&wsConn, sendMessageCmd.ServerID, sendMessageCmd.ChannelID)
 
-			if _, err := c.service.CreateMessage(r.Context(), sendMessageCmd); err != nil {
-				log.Println("Could not create message: ", err)
+			if _, err := c.service.CreateMessage(connCtx, sendMessageCmd); err != nil {
+				c.logger.ErrorContext(connCtx, "create message failed",
+					slog.String("server_id", sendMessageCmd.ServerID),
+					slog.String("channel_id", sendMessageCmd.ChannelID),
+					slog.Any("err", err),
+				)
 				w.Close()
 				break
 			}
@@ -268,25 +315,26 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 					"message": "success",
 				},
 			}, w); err != nil {
-				log.Println(err)
+				c.logger.WarnContext(connCtx, "ws write failed (ack)", slog.Any("err", err))
 				w.Close()
 				break
 			}
 		} else if msg.Event == "join_channel" {
 			contentBytes, err := json.Marshal(msg.Content)
 			if err != nil {
-				log.Println("event content is not valid json: ", err)
+				c.logger.ErrorContext(connCtx, "ws event content re-marshal failed", slog.Any("err", err))
 				w.Close()
 				break
 			}
 			var req SubscribeRequest
 			err = json.Unmarshal(contentBytes, &req)
 			if err != nil {
+				c.logger.WarnContext(connCtx, "ws join_channel rejected: invalid schema", slog.Any("err", err))
 				if err := c.WriteJSONtoSocket(map[string]string{
 					"code":    "INVALID_EVENT_FIELDS",
 					"message": "event fields are invalid.",
 				}, w); err != nil {
-					log.Println(err)
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
 					w.Close()
 					break
 				}
@@ -294,22 +342,27 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				continue
 			}
 
-			joined, err := c.handleJoinChannel(r.Context(), &wsConn, req)
-			if err != nil || !joined {
+			if err := c.service.CanUserJoinChannel(connCtx, wsConn.userId, req.ChannelID); err != nil {
+				c.logger.WarnContext(connCtx, "ws join_channel rejected",
+					slog.String("server_id", req.ServerID),
+					slog.String("channel_id", req.ChannelID),
+					slog.Any("err", err),
+				)
 				if err := c.WriteJSONtoSocket(map[string]string{
 					"code":    "MESSAGE_FAILED",
 					"message": "cannot send message in this channel",
 				}, w); err != nil {
-					log.Println(err)
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
 					w.Close()
 					break
 				}
 				w.Close()
 				continue
 			}
+			subscribeChannel(&wsConn, req.ServerID, req.ChannelID)
 		}
 		if err = w.Close(); err != nil {
-			log.Println(err)
+			c.logger.WarnContext(connCtx, "ws writer close failed", slog.Any("err", err))
 			break
 		}
 	}

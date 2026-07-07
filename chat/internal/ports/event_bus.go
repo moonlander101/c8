@@ -6,9 +6,18 @@ import (
 	"github.com/moonlander101/c8-chat/internal/domain"
 )
 
+// Event is the base struct for all events published to the message bus.
+// Its ID survives serialization across the Redis hop and is the only
+// correlation handle available to subscribers, since their handler runs on a
+// separate goroutine with no inherited context.
+type Event struct {
+	ID string
+}
+
 type MessageCreatedEvent struct {
-	domain.Message
-	User domain.User
+	Event
+	Message domain.Message
+	User    domain.User
 }
 
 type EventPublisher interface {

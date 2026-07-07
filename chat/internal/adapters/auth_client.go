@@ -3,6 +3,7 @@ package adapters
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	authclient "github.com/moonlander101/c8-auth/pkg/client"
@@ -12,12 +13,17 @@ import (
 type AuthClient struct {
 	BaseURL string
 	client  *authclient.Client
+	logger  *slog.Logger
 }
 
-func NewAuthClient(BaseURL, clientID, secret string) *AuthClient {
+func NewAuthClient(BaseURL, clientID, secret string, logger *slog.Logger) *AuthClient {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &AuthClient{
 		BaseURL: BaseURL,
 		client:  authclient.New(BaseURL, clientID, secret),
+		logger:  logger.With(slog.String("component", "auth_client")),
 	}
 }
 

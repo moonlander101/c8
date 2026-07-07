@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"log/slog"
 
 	"github.com/moonlander101/c8-chat/internal/ports"
 	"github.com/redis/go-redis/v9"
@@ -11,9 +12,15 @@ import (
 
 type RedisClient struct {
 	client *redis.Client
+	logger *slog.Logger
 }
 
-func NewRedisClient(addr string) (*RedisClient, error) {
+func NewRedisClient(addr string, logger *slog.Logger) (*RedisClient, error) {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	logger = logger.With(slog.String("component", "redis"))
+
 	client := redis.NewClient(&redis.Options{
 		Addr: addr,
 	})
@@ -24,19 +31,19 @@ func NewRedisClient(addr string) (*RedisClient, error) {
 		log.Fatalln(err)
 		return nil, err
 	}
-	log.Println(res)
-	return &RedisClient{client: client}, nil
+	logger.Info("connected to Redis", slog.String("response", res))
+	return &RedisClient{client: client, logger: logger}, nil
 }
 
 func (p *RedisClient) PublishMessagePosted(ctx context.Context, evt ports.MessageCreatedEvent) error {
 	data, err := json.Marshal(evt)
 	if err != nil {
-		log.Println(err)
+		p.logger.ErrorContext(ctx, "failed to marshal event", slog.Any("err", err))
 		return err
 	}
 	_, err = p.client.Publish(ctx, "message_posted", data).Result()
 	if err != nil {
-		log.Println(err)
+		p.logger.ErrorContext(ctx, "failed to publish event", slog.Any("err", err))
 		return err
 	}
 	return nil
@@ -46,7 +53,7 @@ func (p *RedisClient) SubscribeMessagePosted(handler func(context.Context, ports
 	pubsub := p.client.Subscribe(context.Background(), "message_posted")
 	_, err := pubsub.Receive(context.Background())
 	if err != nil {
-		log.Println(err)
+		p.logger.Error("failed to subscribe to message_posted", slog.Any("err", err))
 		return err
 	}
 
@@ -54,16 +61,15 @@ func (p *RedisClient) SubscribeMessagePosted(handler func(context.Context, ports
 
 	go func() {
 		for msg := range ch {
-			log.Println("Received Message")
 			var evt ports.MessageCreatedEvent
 			err := json.Unmarshal([]byte(msg.Payload), &evt)
 			if err != nil {
-				log.Println(err)
+				p.logger.Error("failed to unmarshal event payload", slog.Any("err", err))
 				continue
 			}
 			err = handler(context.Background(), evt)
 			if err != nil {
-				log.Println(err)
+				p.logger.Error("event handler failed", slog.Any("err", err), slog.String("event_id", evt.ID))
 			}
 		}
 	}()

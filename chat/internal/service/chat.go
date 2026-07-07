@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -10,12 +11,24 @@ import (
 )
 
 type ChatService struct {
-	repo      ports.ChatRepositoryPort
-	publisher ports.EventPublisher
+	repo              ports.ChatRepositoryPort
+	publisher         ports.EventPublisher
+	authProvider      ports.AuthProvider
+	workspaceProvider ports.WorkspaceProvider
+	logger            *slog.Logger
 }
 
-func NewChatService(repo ports.ChatRepositoryPort, publisher ports.EventPublisher) *ChatService {
-	return &ChatService{repo: repo, publisher: publisher}
+func NewChatService(repo ports.ChatRepositoryPort, publisher ports.EventPublisher, authProvider ports.AuthProvider, workspaceProvider ports.WorkspaceProvider, logger *slog.Logger) *ChatService {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &ChatService{
+		repo:              repo,
+		publisher:         publisher,
+		authProvider:      authProvider,
+		workspaceProvider: workspaceProvider,
+		logger:            logger.With(slog.String("component", "chat_service")),
+	}
 }
 
 func (s *ChatService) ListCategories(ctx context.Context, req ports.ListCategoriesQuery) ([]domain.CategoryWithChannels, error) {
@@ -51,7 +64,11 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 		return ports.CreateMessageResponse{}, err
 	}
 
-	err = s.publisher.PublishMessagePosted(ctx, ports.MessageCreatedEvent{Message: message, User: user})
+	err = s.publisher.PublishMessagePosted(ctx, ports.MessageCreatedEvent{
+		Event:   ports.Event{ID: uuid.New().String()},
+		Message: message,
+		User:    user,
+	})
 	if err != nil {
 		return ports.CreateMessageResponse{}, err
 	}
@@ -62,7 +79,26 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 	}, nil
 }
 
-func (s *ChatService) CanUserJoinChannel(ctx context.Context, userID string, channelID string) (bool, error) {
-	// TODO: implement authorization checks
-	return true, nil
+func (s *ChatService) CanUserJoinChannel(ctx context.Context, userID string, channelID string) error {
+	// TODO: implement authorization checks once the permission system is in place.
+	return nil
+}
+
+func (s *ChatService) AuthorizeConnection(ctx context.Context, ticket, serverID string) (ports.AuthUser, error) {
+	t, err := s.authProvider.ClaimTicket(ctx, ports.ClaimTicketCommand{Ticket: ticket})
+	if err != nil {
+		return ports.AuthUser{}, err
+	}
+	isMember, err := s.workspaceProvider.IsUserInServer(ctx, t.IssuedBy, serverID)
+	if err != nil {
+		return ports.AuthUser{}, err
+	}
+	if !isMember {
+		return ports.AuthUser{}, domain.ErrNotMember
+	}
+	return ports.AuthUser{ID: t.IssuedBy}, nil
+}
+
+func (s *ChatService) AuthorizeRequest(ctx context.Context, tokenHeader string) (ports.AuthUser, error) {
+	return s.authProvider.VerifyToken(ctx, ports.VerifyTokenCmd{TokenHeader: tokenHeader})
 }

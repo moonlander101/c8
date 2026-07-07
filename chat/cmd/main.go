@@ -9,6 +9,7 @@ import (
 	"github.com/moonlander101/c8-chat/internal/adapters/db/mongo"
 	"github.com/moonlander101/c8-chat/internal/adapters/mq"
 	"github.com/moonlander101/c8-chat/internal/adapters/web"
+	"github.com/moonlander101/c8-chat/internal/logging"
 	"github.com/moonlander101/c8-chat/internal/service"
 	"github.com/rs/cors"
 
@@ -22,31 +23,34 @@ func main() {
 		return
 	}
 
-	client, err := mongo.NewClient()
+	logger := logging.NewLogger(os.Getenv("STAGE"))
+
+	client, err := mongo.NewClient(logger)
 	if err != nil {
 		log.Fatal("Error creating MongoDB client: ", err)
 		return
 	}
 
-	redisClient, err := mq.NewRedisClient(os.Getenv("REDIS_ADDR"))
+	redisClient, err := mq.NewRedisClient(os.Getenv("REDIS_ADDR"), logger)
 	if err != nil {
 		log.Fatal("Error creating Redis client: ", err)
 		return
 	}
 
-	repo := mongo.NewRepository(client)
-	service := service.NewChatService(repo, redisClient)
-
 	authClient := adapters.NewAuthClient(
 		os.Getenv("AUTH_URL"),
 		os.Getenv("CLIENT_ID"),
 		os.Getenv("SECRET"),
+		logger,
 	)
 
-	workspaceClient := adapters.NewWorkspaceClient(os.Getenv("WORKSPACE_URL"), authClient)
+	workspaceClient := adapters.NewWorkspaceClient(os.Getenv("WORKSPACE_URL"), authClient, logger)
 
-	wsClient := web.NewWSClient(service, authClient, redisClient, workspaceClient)
-	httpHandler := web.NewHTTPHandler(service, authClient)
+	repo := mongo.NewRepository(client)
+	service := service.NewChatService(repo, redisClient, authClient, workspaceClient, logger)
+
+	wsClient := web.NewWSClient(service, redisClient, logger)
+	httpHandler := web.NewHTTPHandler(service, logger)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws/", wsClient.HandleWSConnection)
@@ -61,7 +65,7 @@ func main() {
 		Debug:            os.Getenv("STAGE") != "production",
 	})
 
-	handler := c.Handler(mux)
+	handler := web.LoggingMiddleware(logger, web.RecoverMiddleware(logger, c.Handler(mux)))
 	err = http.ListenAndServe(":8080", handler)
 	if err != nil {
 		log.Fatal("Server Stopped: ", err)
