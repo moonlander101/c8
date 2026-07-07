@@ -31,6 +31,12 @@ func mapErrorToStatus(err error) int {
 		return http.StatusUnauthorized
 	case errors.Is(err, domain.ErrNotMember):
 		return http.StatusForbidden
+	case errors.Is(err, ports.ErrRepositoryTransient),
+		errors.Is(err, ports.ErrWorkspaceUnavailable):
+		return http.StatusServiceUnavailable
+	case errors.Is(err, ports.ErrRepository),
+		errors.Is(err, ports.ErrWorkspaceConfig):
+		return http.StatusInternalServerError
 	default:
 		return http.StatusInternalServerError
 	}

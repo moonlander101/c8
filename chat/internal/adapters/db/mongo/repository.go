@@ -31,13 +31,13 @@ func (r *Repository) GetAllCategoriesByServerID(ctx context.Context, serverID st
 
 	cursor, err := collection.Aggregate(ctx, pipeline)
 	if err != nil {
-		return nil, err
+		return nil, mapInfraError(err)
 	}
 	defer cursor.Close(ctx)
 
 	var results []CategoryWithChannelsDTO
 	if err = cursor.All(ctx, &results); err != nil {
-		return nil, err
+		return nil, mapInfraError(err)
 	}
 
 	domains := make([]domain.CategoryWithChannels, len(results))
@@ -74,13 +74,13 @@ func (r *Repository) GetMessagesByChannelID(ctx context.Context, channelID strin
 
 	cursor, err := collection.Aggregate(ctx, pipeline)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, mapInfraError(err)
 	}
 	defer cursor.Close(ctx)
 
 	var results []MessageWithUserDTO
 	if err = cursor.All(ctx, &results); err != nil {
-		return nil, 0, err
+		return nil, 0, mapInfraError(err)
 	}
 
 	domains := make([]domain.MessageWithUser, len(results))
@@ -90,7 +90,7 @@ func (r *Repository) GetMessagesByChannelID(ctx context.Context, channelID strin
 
 	totalCount, err := collection.CountDocuments(ctx, matchFilter)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, mapInfraError(err)
 	}
 
 	return domains, int(totalCount), nil
@@ -103,7 +103,7 @@ func (r *Repository) CreateMessage(ctx context.Context, message domain.Message) 
 
 	_, err := collection.InsertOne(ctx, messageRec)
 	if err != nil {
-		return domain.Message{}, err
+		return domain.Message{}, mapInfraError(err)
 	}
 	return message, nil
 }
@@ -117,7 +117,7 @@ func (r *Repository) GetChatUserByID(ctx context.Context, userID string) (domain
 	var user UserDTO
 	err := collection.FindOne(ctx, filter).Decode(&user)
 	if err != nil {
-		return domain.User{}, err
+		return domain.User{}, mapInfraError(err)
 	}
 
 	return *user.ToDomain(), nil

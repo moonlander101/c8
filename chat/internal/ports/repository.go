@@ -2,8 +2,14 @@ package ports
 
 import (
 	"context"
+	"errors"
 
 	"github.com/moonlander101/c8-chat/internal/domain"
+)
+
+var (
+	ErrRepository          = errors.New("repository error")
+	ErrRepositoryTransient = errors.New("transient repository error")
 )
 
 type ChatRepositoryPort interface {

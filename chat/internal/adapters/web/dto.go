@@ -76,11 +76,7 @@ type CreateMessageResponse struct {
 	TypeOf    string    `json:"type_of"`
 	Content   string    `json:"content"`
 	ChannelID string    `json:"channel_id"`
-	User      struct {
-		ID       string `json:"id"`
-		Username string `json:"username"`
-		RoleID   string `json:"role_id"`
-	} `json:"user"`
+	UserID    string    `json:"user_id"`
 }
 
 func (r *CreateMessageResponse) FromResponse(response ports.CreateMessageResponse) {
@@ -89,9 +85,7 @@ func (r *CreateMessageResponse) FromResponse(response ports.CreateMessageRespons
 	r.TypeOf = response.Message.TypeOf
 	r.Content = response.Message.Content
 	r.ChannelID = response.Message.ChannelID
-	r.User.ID = response.User.ID
-	r.User.Username = response.User.Username
-	r.User.RoleID = response.User.RoleID
+	r.UserID = response.Message.UserID
 }
 
 type CategoryResponse struct {

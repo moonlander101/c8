@@ -25,7 +25,6 @@ type CreateMessageCommand struct {
 
 type CreateMessageResponse struct {
 	domain.Message
-	User domain.User
 }
 
 type ListMessagesCommand struct {

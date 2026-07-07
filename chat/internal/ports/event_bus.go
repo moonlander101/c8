@@ -17,7 +17,6 @@ type Event struct {
 type MessageCreatedEvent struct {
 	Event
 	Message domain.Message
-	User    domain.User
 }
 
 type EventPublisher interface {

@@ -84,7 +84,6 @@ func (c *ChatWSClient) broadcastMessage(ctx context.Context, evt ports.MessageCr
 	var responseDTO CreateMessageResponse
 	responseDTO.FromResponse(ports.CreateMessageResponse{
 		Message: evt.Message,
-		User:    evt.User,
 	})
 
 	data, err := json.Marshal(message{

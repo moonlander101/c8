@@ -49,7 +49,6 @@ func (s *ChatService) ListMessages(ctx context.Context, req ports.ListMessagesCo
 }
 
 func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessageCommand) (ports.CreateMessageResponse, error) {
-	user, err := s.repo.GetChatUserByID(ctx, req.UserID)
 	newMessage := domain.Message{
 		ID:        uuid.New().String(),
 		CreatedAt: time.Now(),
@@ -67,7 +66,6 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 	err = s.publisher.PublishMessagePosted(ctx, ports.MessageCreatedEvent{
 		Event:   ports.Event{ID: uuid.New().String()},
 		Message: message,
-		User:    user,
 	})
 	if err != nil {
 		return ports.CreateMessageResponse{}, err
@@ -75,7 +73,6 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 
 	return ports.CreateMessageResponse{
 		Message: message,
-		User:    user,
 	}, nil
 }
 
