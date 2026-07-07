@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -27,6 +28,10 @@ const (
 	PrincipalTypeUser           PrincipalType = "user"
 	PrincipalTypeServiceAccount PrincipalType = "service_account"
 )
+
+type ClientTokens struct {
+	AccessToken string `json:"access_token"`
+}
 
 type Client struct {
 	BaseURL    string
@@ -64,6 +69,56 @@ type authClientError struct {
 
 type claimTicketRequest struct {
 	Ticket string `json:"ticket"`
+}
+
+type serviceAccountLoginRequest struct {
+	ClientID string `json:"client_id"`
+	Secret   string `json:"secret"`
+}
+
+type serviceAccountLoginResponse struct {
+	ClientID    string `json:"service_account_id"`
+	AccessToken string `json:"access_token"`
+}
+
+func New(baseURL, clientID, secret string) *Client {
+	return &Client{
+		BaseURL:    strings.TrimRight(baseURL, "/"),
+		clientID:   clientID,
+		secret:     secret,
+		httpClient: &http.Client{Timeout: defaultTimeout},
+		jwks:       &jwksCache{},
+	}
+}
+
+func (c *Client) loginServiceAccount(ctx context.Context) (string, error) {
+	if c.clientID == "" || c.secret == "" {
+		return "", ErrConfigMissing
+	}
+
+	req, err := newJSONRequest(ctx, http.MethodPost, c.url("/login/service"), serviceAccountLoginRequest{
+		ClientID: c.clientID,
+		Secret:   c.secret,
+	})
+	if err != nil {
+		return "", err
+	}
+
+	var loginResp serviceAccountLoginResponse
+	if err := c.doJSON(req, &loginResp); err != nil {
+		return "", err
+	}
+
+	return loginResp.AccessToken, nil
+}
+
+func (c *Client) ExecuteWithAuth(ctx context.Context, req *http.Request) (*http.Response, error) {
+	token, err := c.loginServiceAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	return c.httpClient.Do(req)
 }
 
 func (c *Client) VerifyToken(ctx context.Context, authorizationHeader string) (Principal, error) {
@@ -156,7 +211,7 @@ func (c *Client) doJSON(req *http.Request, out any) error {
 	}
 	defer res.Body.Close()
 
-	if res.StatusCode != http.StatusOK {
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		var errContent authClientError
 		if err := json.NewDecoder(res.Body).Decode(&errContent); err != nil {
 			return fmt.Errorf("%w: status %d", ErrAuthFailed, res.StatusCode)
