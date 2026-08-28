@@ -82,7 +82,7 @@ export const useFetchWorkspaceDetails = function (workspaceId: string | null) {
   const fetchWorkspaceDetails = async function () {
     if (!workspaceId) throw new Error("Workspace ID is required")
     try {
-      const response = await client.get<WorkspaceDetails>(BASE_URL + "/workspaces/details/" + workspaceId)
+      const response = await client.get<WorkspaceDetails>(BASE_URL + "/workspaces/" + workspaceId + "/details")
       return response.data
     } catch (err) {
       throwApiError(err)

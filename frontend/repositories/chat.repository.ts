@@ -49,6 +49,17 @@ interface MessagesResponse {
   page: number
 }
 
+export const messageQueryKeys = {
+  all: ["fetchMessages"] as const,
+  list: (
+    serverId: string | null,
+    categoryId: string | null,
+    channelId: string | null,
+    page: number,
+    count: number,
+  ) => ["fetchMessages", serverId, categoryId, channelId, page, count] as const,
+}
+
 export const useFetchMessages = function (
   serverId: string | null,
   categoryId: string | null,
@@ -75,7 +86,7 @@ export const useFetchMessages = function (
   }
 
   return useQuery({
-    queryKey: ["fetchMessages", serverId, categoryId, channelId, page, count],
+    queryKey: messageQueryKeys.list(serverId, categoryId, channelId, page, count),
     queryFn: fetchMessages,
     enabled: !!serverId && !!categoryId && !!channelId,
     retry: retryUnlessApiError,

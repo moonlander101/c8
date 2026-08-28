@@ -62,7 +62,7 @@ func main() {
 		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},
 		AllowCredentials: true,
 		AllowedHeaders:   []string{"*"},
-		Debug:            os.Getenv("STAGE") != "production",
+		// Debug:            os.Getenv("STAGE") != "production",
 	})
 
 	handler := web.LoggingMiddleware(logger, web.RecoverMiddleware(logger, c.Handler(mux)))

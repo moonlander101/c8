@@ -1,6 +1,8 @@
 "use client"
 
 import { User, Bot, ArrowUpIcon } from "lucide-react"
+import { useWorkspace } from "@/contexts/workspace"
+import { useWebSocket } from "@/contexts/websocket"
 import { cn } from "@/lib/utils"
 import { useEffect, useRef, useState, KeyboardEvent } from "react"
 
@@ -19,21 +21,26 @@ interface ConversationProps {
 }
 
 export function Conversation({ chatId, initialMessages = [], className }: ConversationProps) {
-  const [messagesByChat, setMessagesByChat] = useState<Record<string, Message[]>>({
-    [chatId]: initialMessages,
-  })
+  const workspace = useWorkspace()
+  const { status, sendMessage } = useWebSocket()
   const [input, setInput] = useState("")
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-  const messages = messagesByChat[chatId] || []
+  const messages = initialMessages
+  const canSend = status === "connected" && !!workspace?.id && !!input.trim()
 
   useEffect(() => {
-    setMessagesByChat((prev) => ({
-      ...prev,
-      [chatId]: initialMessages,
-    }))
-  }, [chatId, initialMessages])
+    if (status !== "connected" || !workspace?.id) return
+
+    sendMessage({
+      event: "join_channel",
+      content: {
+        server_id: workspace.id,
+        channel_id: chatId,
+      },
+    })
+  }, [chatId, sendMessage, status, workspace?.id])
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -52,21 +59,20 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
   }, [input])
 
   const handleSend = () => {
-    if (!input.trim()) return
+    const content = input.trim()
+    if (!content || !workspace?.id || status !== "connected") return
 
-    const newMessage: Message = {
-      id: Date.now().toString(),
-      sender: { name: "You" },
-      content: input.trim(),
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      isCurrentUser: true,
-    }
+    const sent = sendMessage({
+      event: "message",
+      content: {
+        server_id: workspace.id,
+        channel_id: chatId,
+        type_of: "text",
+        content,
+      },
+    })
 
-    setMessagesByChat((prev) => ({
-      ...prev,
-      [chatId]: [...(prev[chatId] || []), newMessage],
-    }))
-    setInput("")
+    if (sent) setInput("")
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -111,7 +117,7 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
               {/* Bubble + meta */}
               <div
                 className={cn(
-                  "flex flex-col min-w-0 max-w-[72%] w-full",
+                  "flex flex-col min-w-0 max-w-[72%] w-fit",
                   message.isCurrentUser && "items-end"
                 )}
               >
@@ -126,7 +132,7 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
                 </div>
                 <div
                   className={cn(
-                    "rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words min-w-0 w-full",
+                    "rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words min-w-0 w-fit",
                     message.isCurrentUser
                       ? "bg-primary text-primary-foreground rounded-tr-sm"
                       : "bg-muted text-foreground rounded-tl-sm"
@@ -148,17 +154,18 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Type a message..."
+            placeholder={status === "connected" ? "Type a message..." : "Chat is disconnected"}
+            disabled={status !== "connected"}
             rows={1}
             className="flex-1 min-h-[44px] max-h-[200px] px-4 py-3 pr-14 bg-transparent text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none resize-none overflow-hidden text-sm"
             style={{ height: '44px' }}
           />
           <button
             onClick={handleSend}
-            disabled={!input.trim()}
+            disabled={!canSend}
             className={cn(
               "absolute right-2 bottom-1.5 flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-150",
-              input.trim()
+              canSend
                 ? "bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
                 : "bg-muted text-muted-foreground cursor-not-allowed"
             )}
@@ -167,7 +174,13 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
           </button>
         </div>
         <p className="mt-1.5 text-[11px] text-muted-foreground/60 text-center">
-          Press <kbd className="font-mono">Enter</kbd> to send · <kbd className="font-mono">Shift+Enter</kbd> for new line
+          {status === "connected" ? (
+            <>Press <kbd className="font-mono">Enter</kbd> to send · <kbd className="font-mono">Shift+Enter</kbd> for new line</>
+          ) : status === "connecting" ? (
+            "Connecting to chat..."
+          ) : (
+            "Chat is disconnected"
+          )}
         </p>
       </div>
     </div>

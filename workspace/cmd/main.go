@@ -67,9 +67,9 @@ func main() {
 	mux.HandleFunc("GET /workspaces/user", httpHandler.GetUserWorkspaces)
 	mux.HandleFunc("GET /workspaces/{id}", httpHandler.GetWorkspaceByID)
 	mux.HandleFunc("GET /workspaces/{id}/membership", httpHandler.CheckMembership)
-	mux.HandleFunc("GET /workspaces/details/{id}", httpHandler.GetWorkspaceDetails)
+	mux.HandleFunc("GET /workspaces/{id}/details", httpHandler.GetWorkspaceDetails)
 	mux.HandleFunc("POST /workspaces/join/{id}", httpHandler.JoinWorkspace)
-	mux.HandleFunc("GET /workspaces/media/{id}", httpHandler.GetMedia)
+	mux.HandleFunc("GET /workspaces/{id}/media", httpHandler.GetMedia)
 
 	c := cors.New(cors.Options{
 		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},

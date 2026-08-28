@@ -11,9 +11,22 @@ type LoginResponse = {
   access_token: string;
 };
 
-export const useLogin = function () {
-  const BASE_URL = "http://localhost:8081";
+type TicketResponse = {
+  ticket: string;
+};
 
+const BASE_URL = "http://localhost:8081";
+
+export async function issueWebSocketTicket(signal?: AbortSignal) {
+  const response = await client.post<TicketResponse>(
+    BASE_URL + "/tickets/issue",
+    undefined,
+    { signal },
+  );
+  return response.data.ticket;
+}
+
+export const useLogin = function () {
   const login = async function (credentials: LoginRequest) {
     const response = await client.post<LoginResponse>(
       BASE_URL + "/login",

@@ -2,24 +2,30 @@
 
 import { ChatLayout } from "@/components/chat/chat-layout"
 import { Conversation } from "@/components/chat/conversation"
-import { useFetchCategories, useFetchMessages } from "@/repositories/chat.repository"
-import { useMemo, useState } from "react"
+import { useFetchCategories, useFetchMessages, type Category } from "@/repositories/chat.repository"
+import { useState } from "react"
 import { useWorkspace } from "@/contexts/workspace"
+import { useAuth } from "@/hooks/use-auth"
+
+function findSelectedChannel(categories: Category[], selectedChatId: string | null) {
+  if (!selectedChatId) return null
+
+  for (const category of categories) {
+    const channel = category.channels.find(channel => channel.id === selectedChatId)
+    if (channel) return { ...channel, categoryId: category.id }
+  }
+
+  return null
+}
 
 export default function ChatPage() {
   const workspace = useWorkspace()
+  const {userId} = useAuth()
   const [selectedChatId, setSelectedChatId] = useState<string | null>(null)
 
-  const { data: categories = [], isLoading } = useFetchCategories(workspace?.id!)
+  const { data: categories = [], isLoading } = useFetchCategories(workspace?.id ? workspace?.id : "")
 
-  const selectedChannel = useMemo(() => {
-    if (!selectedChatId) return null
-    for (const cat of categories) {
-      const ch = cat.channels.find(c => c.id === selectedChatId)
-      if (ch) return { ...ch, categoryId: cat.id }
-    }
-    return null
-  }, [categories, selectedChatId])
+  const selectedChannel = findSelectedChannel(categories, selectedChatId)
 
   const { data: messagesData, isLoading: messagesLoading } = useFetchMessages(
     workspace?.id ?? null,
@@ -46,12 +52,12 @@ export default function ChatPage() {
         ) : (
           <Conversation
             chatId={selectedChatId}
-            initialMessages={(messagesData?.messages ?? []).map(m => ({
+            initialMessages={(messagesData?.messages ?? []).sort((a,b)=>{return (new Date(a.created_at)).getTime() - (new Date(b.created_at)).getTime()}).map(m => ({
               id: m.id,
               sender: { name: m.user.username },
               content: m.content,
               timestamp: new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-              isCurrentUser: false,
+              isCurrentUser: m.user.id == userId,
             }))}
           />
         )

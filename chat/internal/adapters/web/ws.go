@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +21,11 @@ import (
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
+	CheckOrigin: func(r *http.Request) bool {
+		allowedOrigin := strings.TrimRight(os.Getenv("FRONTEND_URL"), "/")
+		requestOrigin := strings.TrimRight(r.Header.Get("Origin"), "/")
+		return allowedOrigin != "" && requestOrigin == allowedOrigin
+	},
 }
 
 type WSConnection struct {
@@ -220,15 +226,15 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 			break
 		}
 
-		w, err := conn.NextWriter(websocket.TextMessage)
-		if err != nil {
-			c.logger.WarnContext(connCtx, "ws next writer failed", slog.Any("err", err))
-			break
-		}
-
 		if msg.Event == "ping" {
+			w, err := conn.NextWriter(websocket.TextMessage)
+			if err != nil {
+				c.logger.WarnContext(connCtx, "ws next writer failed", slog.Any("err", err))
+				break
+			}
+
 			c.logger.DebugContext(connCtx, "ws ping received")
-			err := c.WriteJSONtoSocket(message{
+			err = c.WriteJSONtoSocket(message{
 				Event:   "ping",
 				Content: "pong",
 			}, w)
@@ -238,6 +244,12 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				break
 			}
 		} else if msg.Event == "message" {
+			w, err := conn.NextWriter(websocket.TextMessage)
+			if err != nil {
+				c.logger.WarnContext(connCtx, "ws next writer failed", slog.Any("err", err))
+				break
+			}
+
 			contentBytes, err := json.Marshal(msg.Content)
 			if err != nil {
 				c.logger.ErrorContext(connCtx, "ws event content re-marshal failed", slog.Any("err", err))
@@ -322,12 +334,17 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 			contentBytes, err := json.Marshal(msg.Content)
 			if err != nil {
 				c.logger.ErrorContext(connCtx, "ws event content re-marshal failed", slog.Any("err", err))
-				w.Close()
 				break
 			}
 			var req SubscribeRequest
 			err = json.Unmarshal(contentBytes, &req)
 			if err != nil {
+				w, err := conn.NextWriter(websocket.TextMessage)
+				if err != nil {
+					c.logger.WarnContext(connCtx, "ws next writer failed", slog.Any("err", err))
+					break
+				}
+
 				c.logger.WarnContext(connCtx, "ws join_channel rejected: invalid schema", slog.Any("err", err))
 				if err := c.WriteJSONtoSocket(map[string]string{
 					"code":    "INVALID_EVENT_FIELDS",
@@ -347,6 +364,12 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 					slog.String("channel_id", req.ChannelID),
 					slog.Any("err", err),
 				)
+				w, err := conn.NextWriter(websocket.TextMessage)
+				if err != nil {
+					c.logger.WarnContext(connCtx, "ws next writer failed", slog.Any("err", err))
+					break
+				}
+
 				if err := c.WriteJSONtoSocket(map[string]string{
 					"code":    "MESSAGE_FAILED",
 					"message": "cannot send message in this channel",
@@ -360,10 +383,15 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 			}
 			subscribeChannel(&wsConn, req.ServerID, req.ChannelID)
 		}
-		if err = w.Close(); err != nil {
-			c.logger.WarnContext(connCtx, "ws writer close failed", slog.Any("err", err))
+	}
+	conn.Close()
+
+	c.mu.Lock()
+	for i, wsConn := range c.conns {
+		if wsConn.connID == connID {
+			c.conns = append(c.conns[:i], c.conns[i+1:]...)
 			break
 		}
 	}
-	conn.Close()
+	c.mu.Unlock()
 }
