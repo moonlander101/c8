@@ -112,7 +112,7 @@ func (h *HTTPHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var responseDTO ListMessagesResponse
-	responseDTO.FromResponse(result)
+	responseDTO.FromServiceResponse(result)
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(responseDTO)
@@ -143,7 +143,38 @@ func (h *HTTPHandler) CreateMessage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var responseDTO CreateMessageResponse
-	responseDTO.FromResponse(result)
+	responseDTO.FromServiceResponse(result)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(responseDTO)
+}
+
+func (h *HTTPHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
+	user, err := h.service.AuthorizeRequest(r.Context(), r.Header.Get("Authorization"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	var req CreateCategoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if err := req.Validate(); err != nil {
+		writeJSON(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	result, err := h.service.CreateCategory(r.Context(), req.ToCommand(user.ID))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	responseDTO := FromServiceResponse(result)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)

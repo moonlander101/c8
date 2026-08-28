@@ -88,7 +88,7 @@ func (c *ChatWSClient) broadcastMessage(ctx context.Context, evt ports.MessageCr
 	eventCtx := logging.WithEventValue(context.Background(), evt.ID)
 
 	var responseDTO CreateMessageResponse
-	responseDTO.FromResponse(ports.CreateMessageResponse{
+	responseDTO.FromServiceResponse(ports.CreateMessageResponse{
 		Message: evt.Message,
 	})
 

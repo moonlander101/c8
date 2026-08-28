@@ -76,6 +76,33 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 	}, nil
 }
 
+func (s *ChatService) CreateCategory(ctx context.Context, req ports.CreateCategoryCmd) (ports.CreateCategoryRes, error) {
+	isMember, err := s.workspaceProvider.IsUserInServer(ctx, req.UserID, req.ServerID)
+	if err != nil {
+		return ports.CreateCategoryRes{}, err
+	}
+	if !isMember {
+		return ports.CreateCategoryRes{}, domain.ErrNotMember
+	}
+
+	category := domain.Category{
+		ID:        uuid.NewString(),
+		ServerID:  req.ServerID,
+		Name:      req.Name,
+		Icon:      req.Icon,
+		CreatedAt: time.Now(),
+	}
+	err = s.repo.CreateCategory(ctx, category)
+
+	if err != nil {
+		return ports.CreateCategoryRes{}, err
+	}
+
+	return ports.CreateCategoryRes{
+		Category: category,
+	}, nil
+}
+
 func (s *ChatService) CanUserJoinChannel(ctx context.Context, userID string, channelID string) error {
 	// TODO: implement authorization checks once the permission system is in place.
 	return nil

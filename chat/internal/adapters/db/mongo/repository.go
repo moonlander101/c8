@@ -122,3 +122,16 @@ func (r *Repository) GetChatUserByID(ctx context.Context, userID string) (domain
 
 	return *user.ToDomain(), nil
 }
+
+func (r *Repository) CreateCategory(ctx context.Context, category domain.Category) error {
+	collection := r.database.Collection("categories")
+
+	catRec := CategoryFromDomain(&category)
+
+	_, err := collection.InsertOne(ctx, catRec)
+	if err != nil {
+		return mapInfraError(err)
+	}
+
+	return nil
+}

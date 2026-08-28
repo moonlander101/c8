@@ -79,7 +79,7 @@ type CreateMessageResponse struct {
 	UserID    string    `json:"user_id"`
 }
 
-func (r *CreateMessageResponse) FromResponse(response ports.CreateMessageResponse) {
+func (r *CreateMessageResponse) FromServiceResponse(response ports.CreateMessageResponse) {
 	r.ID = response.Message.ID
 	r.CreatedAt = response.Message.CreatedAt
 	r.TypeOf = response.Message.TypeOf
@@ -221,7 +221,7 @@ type ListMessagesResponse struct {
 	Page       int               `json:"page"`
 }
 
-func (r *ListMessagesResponse) FromResponse(response ports.ListMessagesResponse) {
+func (r *ListMessagesResponse) FromServiceResponse(response ports.ListMessagesResponse) {
 	messages := make([]MessageResponse, len(response.Messages))
 	for i, m := range response.Messages {
 		messages[i] = ToMessageResponse(m)
@@ -245,5 +245,48 @@ func NewGenericResponse(msg string, code string, httpCode int) GenericResponse {
 	return GenericResponse{
 		Response: payload,
 		Code:     httpCode,
+	}
+}
+
+type CreateCategoryRequest struct {
+	Name     string `json:"name"`
+	Icon     string `json:"icon"`
+	ServerID string `json:"server_id"`
+}
+
+func (r *CreateCategoryRequest) Validate() error {
+	if r.ServerID == "" {
+		return errors.New("server_id is required")
+	}
+	if r.Name == "" {
+		return errors.New("name is required")
+	}
+	return nil
+}
+
+func (r *CreateCategoryRequest) ToCommand(userID string) ports.CreateCategoryCmd {
+	return ports.CreateCategoryCmd{
+		ServerID: r.ServerID,
+		Icon:     r.Icon,
+		Name:     r.Name,
+		AuthDetails: ports.AuthDetails{
+			UserID: userID,
+		},
+	}
+}
+
+type CreateCategoryResponse struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Icon     string `json:"icon"`
+	ServerID string `json:"server_id"`
+}
+
+func FromServiceResponse(res ports.CreateCategoryRes) CreateCategoryResponse {
+	return CreateCategoryResponse{
+		ID:       res.ID,
+		Name:     res.Name,
+		Icon:     res.Icon,
+		ServerID: res.ServerID,
 	}
 }

@@ -55,6 +55,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws/", wsClient.HandleWSConnection)
 	mux.HandleFunc("GET /categories", httpHandler.ListCategories)
+	mux.HandleFunc("POST /categories", httpHandler.CreateCategory)
 	mux.HandleFunc("GET /messages", httpHandler.ListMessages)
 	mux.HandleFunc("POST /messages", httpHandler.CreateMessage)
 

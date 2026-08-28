@@ -27,6 +27,17 @@ type CreateMessageResponse struct {
 	domain.Message
 }
 
+type CreateCategoryCmd struct {
+	ServerID string
+	Name     string
+	Icon     string
+	AuthDetails
+}
+
+type CreateCategoryRes struct {
+	domain.Category
+}
+
 type ListMessagesCommand struct {
 	ServerID   string
 	CategoryID string
@@ -49,4 +60,5 @@ type ChatServicePort interface {
 	CanUserJoinChannel(ctx context.Context, userID string, channelID string) error
 	AuthorizeConnection(ctx context.Context, ticket, serverID string) (AuthUser, error)
 	AuthorizeRequest(ctx context.Context, tokenHeader string) (AuthUser, error)
+	CreateCategory(ctx context.Context, req CreateCategoryCmd) (CreateCategoryRes, error)
 }
