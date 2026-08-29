@@ -35,19 +35,20 @@ export function handleMessage(
   messageEvent: MessageEvent,
   queryClient: QueryClient,
 ) {
+  const data = messageEvent.data;
+
+  if (typeof data !== "string" || data.trim() === "") {
+    return;
+  }
+
   try {
-    const event = JSON.parse(
-      messageEvent.data,
-    ) as WebSocketEvent;
+    const event = JSON.parse(data) as WebSocketEvent;
 
     if (event.event === "message") {
       handleChatMessage(event.content, queryClient);
     }
   } catch {
-    console.error(
-      "Invalid WebSocket message:",
-      messageEvent.data,
-    );
+    console.error("Invalid WebSocket message:", data);
   }
 }
 
