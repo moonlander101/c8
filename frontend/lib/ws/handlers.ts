@@ -52,6 +52,6 @@ export function handleMessage(
   }
 }
 
-export function handleError(error: Event) {
-  console.error("WebSocket error:", error);
+export function handleError() {
+  console.warn("WebSocket connection error");
 }

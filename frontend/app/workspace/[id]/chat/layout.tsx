@@ -1,18 +1,18 @@
 "use client"
 
 import { useWebSocket } from "@/contexts/websocket"
-import { useWorkspace } from "@/contexts/workspace"
 import { issueWebSocketTicket } from "@/repositories/auth.repository"
 import axios from "axios"
+import { useParams } from "next/navigation"
 import { useEffect, type ReactNode } from "react"
 
 export default function ChatRouteLayout({ children }: { children: ReactNode }) {
-  const workspace = useWorkspace()
+  const params = useParams<{ id: string }>()
   const { connect, disconnect } = useWebSocket()
 
   useEffect(() => {
-    if (!workspace?.id) return
-    const serverId = workspace.id
+    if (!params.id) return
+    const serverId = params.id
 
     const controller = new AbortController()
 
@@ -35,7 +35,7 @@ export default function ChatRouteLayout({ children }: { children: ReactNode }) {
       controller.abort()
       disconnect()
     }
-  }, [connect, disconnect, workspace?.id])
+  }, [connect, disconnect, params.id])
 
   return children
 }

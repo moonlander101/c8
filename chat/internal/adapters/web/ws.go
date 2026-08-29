@@ -230,6 +230,7 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				websocket.CloseNormalClosure,
 				websocket.CloseGoingAway,
 				websocket.CloseNoStatusReceived,
+				websocket.CloseAbnormalClosure,
 			) {
 				c.logger.WarnContext(connCtx, "ws read failed", slog.Any("err", err))
 			} else {

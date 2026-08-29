@@ -90,7 +90,7 @@ export function WebSocketProvider({
     }
 
     socketRef.current = null;
-    socket.close();
+    socket.close(1000, "client navigated");
     setStatus("disconnected");
   }, []);
 
