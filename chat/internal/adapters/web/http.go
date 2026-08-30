@@ -185,7 +185,7 @@ func (h *HTTPHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) UploadMedia(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, upload.MaxImageUploadBytes)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		writeJSON(w, "invalid form data", http.StatusBadRequest)
+		writeError(w, err)
 		return
 	}
 
@@ -211,7 +211,7 @@ func (h *HTTPHandler) UploadMedia(w http.ResponseWriter, r *http.Request) {
 	result, err := h.service.UploadMedia(r.Context(), ports.UploadMediaCommand{
 		ServerID:  serverID,
 		ChannelID: channelID,
-		File:      ports.MediaInput{
+		File: ports.MediaInput{
 			Name: file.Name,
 			Data: file.Data,
 		},

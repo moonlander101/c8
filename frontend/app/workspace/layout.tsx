@@ -27,14 +27,14 @@ export default function WorkspaceLayout({
 
   return (
     <WorkspaceProvider workspace={currentWorkspace}>
-      <SidebarProvider>
-        <div className="flex h-screen w-screen overflow-hidden">
+      <SidebarProvider className="min-w-0 overflow-hidden">
+        <div className="flex h-screen w-screen min-w-0 max-w-full overflow-hidden">
           <WorkspaceSelector
             workspaces={workspaces ?? []}
             isLoading={isLoading}
             isError={isError}
           />
-          <div className="relative flex min-h-0 flex-1">
+          <div className="relative flex min-h-0 min-w-0 max-w-full flex-1 overflow-hidden">
             {children}
           </div>
         </div>

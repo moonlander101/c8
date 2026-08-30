@@ -1,5 +1,5 @@
 import client from "@/lib/api"
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import axios from "axios"
 import { Category, Message } from "@/types/chat"
 import type { ApiError } from "@/types/api"
@@ -95,16 +95,16 @@ export const useFetchMessages = function (
   })
 }
 
-async function fetchMediaUrl(mediaId: string): Promise<string> {
-  try {
-    const response = await client.get<{ url: string }>(`${BASE_URL}/media/${mediaId}`)
-    return response.data.url
-  } catch (err) {
-    throwApiError(err)
-  }
-}
-
 export const useMediaUrl = function (mediaId: string | null) {
+  const fetchMediaUrl = async function (mediaId: string): Promise<string> {
+    try {
+      const response = await client.get<{ url: string }>(`${BASE_URL}/media/${mediaId}`)
+      return response.data.url
+    } catch (err) {
+      throwApiError(err)
+    }
+  }
+
   return useQuery({
     queryKey: ["mediaUrl", mediaId],
     queryFn: () => fetchMediaUrl(mediaId as string),
@@ -114,3 +114,36 @@ export const useMediaUrl = function (mediaId: string | null) {
   })
 }
 
+interface UploadMediaInput {
+  file: File
+  serverId: string
+  channelId: string
+}
+
+interface UploadMediaResponse {
+  media_id: string
+}
+
+export const useUploadMedia = function () {
+  const uploadMedia = async function (input: UploadMediaInput): Promise<UploadMediaResponse> {
+    const formData = new FormData()
+    formData.append("file", input.file)
+    formData.append("server_id", input.serverId)
+    formData.append("channel_id", input.channelId)
+
+    try {
+      const response = await client.post<UploadMediaResponse>(BASE_URL + "/media", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      })
+      return response.data
+    } catch (err) {
+      throwApiError(err)
+    }
+  }
+
+  return useMutation({
+    mutationFn: uploadMedia,
+  })
+}

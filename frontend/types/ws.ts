@@ -15,7 +15,7 @@ export type ChatMessageContent = {
 export type SendChatMessageEvent = WebSocketEvent<{
   server_id: string;
   channel_id: string;
-  type_of: "text";
+  type_of: "text" | "image";
   content: string;
 }> & {
   event: "message";
