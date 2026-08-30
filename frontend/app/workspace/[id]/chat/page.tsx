@@ -41,6 +41,7 @@ export default function ChatPage() {
           id: m.id,
           sender: { id: m.user.id, name: m.user.username },
           content: m.content,
+          typeOf: m.type_of,
           timestamp: new Date(m.created_at),
           isCurrentUser: m.user.id === userId,
         })),

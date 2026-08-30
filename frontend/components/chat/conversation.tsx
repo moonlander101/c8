@@ -1,10 +1,12 @@
 "use client"
 
 import { User, Bot, ArrowUpIcon } from "lucide-react"
+import { MessageContent } from "@/components/chat/message-content"
 import { useWorkspace } from "@/contexts/workspace"
 import { useWebSocket } from "@/contexts/websocket"
 import { cn } from "@/lib/utils"
 import { formatDayLabel, formatTime, isSameDay } from "@/lib/dates"
+import type { MessageType } from "@/types/chat"
 import { Fragment, useEffect, useMemo, useRef, useState, KeyboardEvent } from "react"
 
 const GROUP_GAP_MS = 5 * 60 * 1000
@@ -13,6 +15,7 @@ interface Message {
   id: string
   sender: { id: string; name: string; avatar?: string }
   content: string
+  typeOf: MessageType
   timestamp: Date
   isCurrentUser: boolean
 }
@@ -181,17 +184,11 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
                       </span>
                     </div>
                   )}
-                  <div
-                    className={cn(
-                      "rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word min-w-0 w-fit",
-                      message.isCurrentUser
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted text-foreground",
-                      message.isCurrentUser ? "rounded-tr-sm" : "rounded-tl-sm"
-                    )}
-                  >
-                    {message.content}
-                  </div>
+                  <MessageContent
+                    content={message.content}
+                    typeOf={message.typeOf}
+                    isCurrentUser={message.isCurrentUser}
+                  />
                 </div>
                 {isGrouped && (
                   <span className="self-center whitespace-nowrap text-[11px] text-muted-foreground/80 opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100">

@@ -6,6 +6,8 @@ import type { ApiError } from "@/types/api"
 
 const BASE_URL = "http://localhost:8080"
 
+const MEDIA_URL_STALE_TIME = 4 * 60 * 1000
+
 export type { Category }
 export type { Message }
 export type { ApiError }
@@ -89,6 +91,25 @@ export const useFetchMessages = function (
     queryKey: messageQueryKeys.list(serverId, categoryId, channelId, page, count),
     queryFn: fetchMessages,
     enabled: !!serverId && !!categoryId && !!channelId,
+    retry: retryUnlessApiError,
+  })
+}
+
+async function fetchMediaUrl(mediaId: string): Promise<string> {
+  try {
+    const response = await client.get<{ url: string }>(`${BASE_URL}/media/${mediaId}`)
+    return response.data.url
+  } catch (err) {
+    throwApiError(err)
+  }
+}
+
+export const useMediaUrl = function (mediaId: string | null) {
+  return useQuery({
+    queryKey: ["mediaUrl", mediaId],
+    queryFn: () => fetchMediaUrl(mediaId as string),
+    enabled: !!mediaId,
+    staleTime: MEDIA_URL_STALE_TIME,
     retry: retryUnlessApiError,
   })
 }

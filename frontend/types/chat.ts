@@ -15,10 +15,12 @@ export type Category = {
   channels: Channel[]
 }
 
+export type MessageType = "text" | "image"
+
 export type Message = {
   id: string
   created_at: string
-  type_of: string
+  type_of: MessageType
   content: string
   channel_id: string
   user: {
