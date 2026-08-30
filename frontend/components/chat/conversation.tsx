@@ -4,13 +4,16 @@ import { User, Bot, ArrowUpIcon } from "lucide-react"
 import { useWorkspace } from "@/contexts/workspace"
 import { useWebSocket } from "@/contexts/websocket"
 import { cn } from "@/lib/utils"
-import { useEffect, useRef, useState, KeyboardEvent } from "react"
+import { formatDayLabel, formatTime, isSameDay } from "@/lib/dates"
+import { Fragment, useEffect, useMemo, useRef, useState, KeyboardEvent } from "react"
+
+const GROUP_GAP_MS = 5 * 60 * 1000
 
 interface Message {
   id: string
-  sender: { name: string; avatar?: string }
+  sender: { id: string; name: string; avatar?: string }
   content: string
-  timestamp: string
+  timestamp: Date
   isCurrentUser: boolean
 }
 
@@ -29,6 +32,28 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
 
   const messages = initialMessages
   const canSend = status === "connected" && !!workspace?.id && !!input.trim()
+
+  const renderItems = useMemo(() => {
+    return messages.map((message, index) => {
+      let showSeparator = false
+      let isGrouped = false
+
+      if (index === 0) {
+        showSeparator = true
+      } else {
+        const prev = messages[index - 1]
+        showSeparator = !isSameDay(message.timestamp, prev.timestamp)
+        const sameSender =
+          prev.isCurrentUser === message.isCurrentUser && prev.sender.id === message.sender.id
+        isGrouped =
+          !showSeparator &&
+          sameSender &&
+          message.timestamp.getTime() - prev.timestamp.getTime() <= GROUP_GAP_MS
+      }
+
+      return { message, showSeparator, isGrouped }
+    })
+  }, [messages])
 
   useEffect(() => {
     if (status !== "connected" || !workspace?.id) return
@@ -84,7 +109,7 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
 
   return (
     <div className={cn("flex h-full flex-col min-w-0 w-full", className)}>
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-8.5 py-4 space-y-5">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-8.5 py-4">
         {messages.length === 0 ? (
           <div className="flex items-center justify-center h-full text-center">
             <div className="max-w-md">
@@ -92,56 +117,89 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
             </div>
           </div>
         ) : (
-          messages.map((message, index) => (
-            <div
-              key={message.id}
-              className={cn(
-                "flex gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300",
-                message.isCurrentUser && "flex-row-reverse"
+          renderItems.map(({ message, showSeparator, isGrouped }, index) => (
+            <Fragment key={message.id}>
+              {showSeparator && (
+                <div className="mt-6 mb-1 flex items-center gap-3 animate-in fade-in duration-500">
+                  <span className="h-px flex-1 bg-border/60" />
+                  <span className="h-1 w-1 rotate-45 bg-primary/50 shrink-0" />
+                  <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground shrink-0 whitespace-nowrap">
+                    {formatDayLabel(message.timestamp)}
+                  </span>
+                  <span className="h-1 w-1 rotate-45 bg-primary/50 shrink-0" />
+                  <span className="h-px flex-1 bg-border/60" />
+                </div>
               )}
-              style={{ animationDelay: `${index * 50}ms` }}
-            >
-              {/* Avatar */}
-              <div className="shrink-0 mt-0.5">
-                {message.isCurrentUser ? (
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                    <User className="h-4 w-4" />
-                  </div>
-                ) : (
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                    <Bot className="h-4 w-4" />
-                  </div>
-                )}
-              </div>
-
-              {/* Bubble + meta */}
               <div
                 className={cn(
-                  "flex flex-col min-w-0 max-w-[72%] w-fit",
-                  message.isCurrentUser && "items-end"
+                  "group flex gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300",
+                  message.isCurrentUser && "flex-row-reverse",
+                  index > 0 && (showSeparator ? "mt-2" : isGrouped ? "mt-1" : "mt-5")
                 )}
+                style={{ animationDelay: `${index * 50}ms` }}
               >
+                {/* Avatar / hover-time gutter */}
+                {isGrouped ? (
+                  <div
+                    className={cn(
+                      "w-8 shrink-0 flex",
+                      message.isCurrentUser ? "justify-end" : "justify-start"
+                    )}
+                  >
+                  </div>
+                ) : (
+                  <div className="shrink-0 mt-0.5">
+                    {message.isCurrentUser ? (
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        <User className="h-4 w-4" />
+                      </div>
+                    ) : (
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                        <Bot className="h-4 w-4" />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Bubble + meta */}
                 <div
                   className={cn(
-                    "flex items-baseline gap-2 mb-1",
-                    message.isCurrentUser && "flex-row-reverse"
+                    "flex flex-col min-w-0 max-w-[72%] w-fit",
+                    message.isCurrentUser && "items-end"
                   )}
                 >
-                  <span className="font-medium text-xs text-foreground">{message.sender.name}</span>
-                  <span className="text-[11px] text-muted-foreground shrink-0">{message.timestamp}</span>
-                </div>
-                <div
-                  className={cn(
-                    "rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words min-w-0 w-fit",
-                    message.isCurrentUser
-                      ? "bg-primary text-primary-foreground rounded-tr-sm"
-                      : "bg-muted text-foreground rounded-tl-sm"
+                  {!isGrouped && (
+                    <div
+                      className={cn(
+                        "flex items-baseline gap-2 mb-1",
+                        message.isCurrentUser && "flex-row-reverse"
+                      )}
+                    >
+                      <span className="font-medium text-xs text-foreground">{message.sender.name}</span>
+                      <span className="text-[11px] text-muted-foreground shrink-0">
+                        {formatTime(message.timestamp)}
+                      </span>
+                    </div>
                   )}
-                >
-                  {message.content}
+                  <div
+                    className={cn(
+                      "rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap wrap-break-word min-w-0 w-fit",
+                      message.isCurrentUser
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted text-foreground",
+                      message.isCurrentUser ? "rounded-tr-sm" : "rounded-tl-sm"
+                    )}
+                  >
+                    {message.content}
+                  </div>
                 </div>
+                {isGrouped && (
+                  <span className="self-center whitespace-nowrap text-[11px] text-muted-foreground/80 opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100">
+                    {formatTime(message.timestamp)}
+                  </span>
+                )}
               </div>
-            </div>
+            </Fragment>
           ))
         )}
       </div>
@@ -157,7 +215,7 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
             placeholder={status === "connected" ? "Type a message..." : "Chat is disconnected"}
             disabled={status !== "connected"}
             rows={1}
-            className="flex-1 min-h-[44px] max-h-[200px] px-4 py-3 pr-14 bg-transparent text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none resize-none overflow-hidden text-sm"
+            className="flex-1 min-h-11 max-h-50 px-4 py-3 pr-14 bg-transparent text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-none resize-none overflow-hidden text-sm"
             style={{ height: '44px' }}
           />
           <button

@@ -3,7 +3,7 @@
 import { ChatLayout } from "@/components/chat/chat-layout"
 import { Conversation } from "@/components/chat/conversation"
 import { useFetchCategories, useFetchMessages, type Category } from "@/repositories/chat.repository"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useWorkspace } from "@/contexts/workspace"
 import { useAuth } from "@/hooks/use-auth"
 
@@ -33,6 +33,20 @@ export default function ChatPage() {
     selectedChannel?.id ?? null,
   )
 
+  const initialMessages = useMemo(
+    () =>
+      [...(messagesData?.messages ?? [])]
+        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+        .map((m) => ({
+          id: m.id,
+          sender: { id: m.user.id, name: m.user.username },
+          content: m.content,
+          timestamp: new Date(m.created_at),
+          isCurrentUser: m.user.id === userId,
+        })),
+    [messagesData, userId]
+  )
+
   return (
     <ChatLayout
       selectedChatId={selectedChatId ?? undefined}
@@ -50,16 +64,7 @@ export default function ChatPage() {
             <p className="text-muted-foreground">Loading messages...</p>
           </div>
         ) : (
-          <Conversation
-            chatId={selectedChatId}
-            initialMessages={(messagesData?.messages ?? []).sort((a,b)=>{return (new Date(a.created_at)).getTime() - (new Date(b.created_at)).getTime()}).map(m => ({
-              id: m.id,
-              sender: { name: m.user.username },
-              content: m.content,
-              timestamp: new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-              isCurrentUser: m.user.id == userId,
-            }))}
-          />
+          <Conversation chatId={selectedChatId} initialMessages={initialMessages} />
         )
       ) : (
         <div className="flex items-center justify-center w-full h-full">
