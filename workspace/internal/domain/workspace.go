@@ -101,9 +101,8 @@ const (
 )
 
 var AllowedImageTypes = map[string]bool{
-	".png":  true,
-	".jpg":  true,
-	".jpeg": true,
+	".png": true,
+	".jpg": true,
 }
 
 type Member struct {

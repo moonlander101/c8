@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/moonlander101/c8-common/upload"
 	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
 )
@@ -24,7 +25,8 @@ func NewHTTPHandler(workspaceService ports.WorkspaceService, authProvider ports.
 }
 
 func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseMultipartForm(1024 * 1024 * 1024 * 10); err != nil {
+	r.Body = http.MaxBytesReader(w, r.Body, upload.MaxImageUploadBytes)
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
 		writeJSON(w, "invalid form data", http.StatusBadRequest)
 		return
 	}
@@ -37,7 +39,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	bannerFile, err := optionalUploadedFile(r, "banner")
+	bannerFile, err := upload.ReadOptionalFile(r, "banner")
 	if err != nil {
 		log.Println("Error reading banner file: ", err)
 		writeJSON(w, "invalid banner file", http.StatusBadRequest)
@@ -49,7 +51,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		banner = &ports.WorkspaceFile{Name: bannerFile.Name, Data: bannerFile.Data}
 	}
 
-	iconFile, err := optionalUploadedFile(r, "icon")
+	iconFile, err := upload.ReadOptionalFile(r, "icon")
 	if err != nil {
 		log.Println("Error reading icon file: ", err)
 		writeJSON(w, "invalid icon file", http.StatusBadRequest)

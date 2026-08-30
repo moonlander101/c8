@@ -3,19 +3,18 @@ module github.com/moonlander101/c8-workspace
 go 1.25.5
 
 require (
-	github.com/moonlander101/c8-auth v0.0.0
-	github.com/aws/aws-sdk-go-v2 v1.41.5
-	github.com/aws/aws-sdk-go-v2/credentials v1.19.14
-	github.com/aws/aws-sdk-go-v2/service/s3 v1.98.0
 	github.com/google/uuid v1.6.0
 	github.com/joho/godotenv v1.5.1
+	github.com/moonlander101/c8-auth v0.0.0
+	github.com/moonlander101/c8-common v0.0.0
 	github.com/rs/cors v1.11.1
-	github.com/supabase-community/storage-go v0.8.1
 	go.mongodb.org/mongo-driver/v2 v2.5.0
 )
 
 require (
+	github.com/aws/aws-sdk-go-v2 v1.41.5 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.8 // indirect
+	github.com/aws/aws-sdk-go-v2/credentials v1.19.14 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.4.21 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.7.21 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/v4a v1.4.22 // indirect
@@ -23,6 +22,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/internal/checksum v1.9.13 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.13.21 // indirect
 	github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.19.21 // indirect
+	github.com/aws/aws-sdk-go-v2/service/s3 v1.98.0 // indirect
 	github.com/aws/smithy-go v1.24.2 // indirect
 	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
 	github.com/klauspost/compress v1.17.6 // indirect
@@ -36,3 +36,5 @@ require (
 )
 
 replace github.com/moonlander101/c8-auth => ../auth
+
+replace github.com/moonlander101/c8-common => ../common

@@ -9,7 +9,7 @@ var (
 	ErrInvalidInput          = errors.New("invalid input")
 	ErrUnauthorized          = errors.New("unauthorized")
 	ErrForbidden             = errors.New("forbidden")
-	ErrUnsupportedFileType   = errors.New("unsupported file type: only png, jpg, jpeg are allowed")
+	ErrUnsupportedFileType   = errors.New("unsupported file type: only png and jpg images are allowed")
 	ErrInvalidAccess         = errors.New("access must be 'public' or 'private'")
 	ErrInvalidIconURN        = errors.New("invalid icon_urn: must be one of the allowed preset icons")
 	ErrMediaNotFound         = errors.New("media file not found")

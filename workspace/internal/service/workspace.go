@@ -3,17 +3,16 @@ package service
 import (
 	"context"
 	"log"
-	"path/filepath"
-	"strings"
 
 	"github.com/google/uuid"
+	"github.com/moonlander101/c8-common/upload"
 	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
 )
 
-func validateImageType(filename string) (string, error) {
-	ext := strings.ToLower(filepath.Ext(filename))
-	if !domain.AllowedImageTypes[ext] {
+func validateImageType(data []byte) (string, error) {
+	ext, ok := upload.DetectImageType(data)
+	if !ok || !domain.AllowedImageTypes[ext] {
 		return "", domain.ErrUnsupportedFileType
 	}
 	return ext, nil
@@ -44,7 +43,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, user ports.User,
 
 	var bannerID string
 	if cmd.Metadata.Banner != nil && len(cmd.Metadata.Banner.Data) > 0 {
-		bannerExt, err := validateImageType(cmd.Metadata.Banner.Name)
+		bannerExt, err := validateImageType(cmd.Metadata.Banner.Data)
 		if err != nil {
 			return nil, err
 		}
@@ -71,7 +70,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, user ports.User,
 	var iconBgColor string
 
 	if cmd.Metadata.Icon != nil && len(cmd.Metadata.Icon.Data) > 0 {
-		iconExt, err := validateImageType(cmd.Metadata.Icon.Name)
+		iconExt, err := validateImageType(cmd.Metadata.Icon.Data)
 		if err != nil {
 			return nil, err
 		}

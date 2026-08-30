@@ -7,9 +7,9 @@ import (
 	"os"
 	"time"
 
+	"github.com/moonlander101/c8-common/media"
 	"github.com/moonlander101/c8-workspace/internal/adapters"
 	"github.com/moonlander101/c8-workspace/internal/adapters/db/mongo"
-	media "github.com/moonlander101/c8-workspace/internal/adapters/media_store"
 	"github.com/moonlander101/c8-workspace/internal/adapters/web"
 	"github.com/moonlander101/c8-workspace/internal/service"
 	"github.com/rs/cors"
