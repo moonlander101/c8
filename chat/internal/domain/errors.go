@@ -5,4 +5,11 @@ import "errors"
 var (
 	ErrUserCannotJoinChannel = errors.New("User cannot join channel")
 	ErrNotMember             = errors.New("user is not a member of this server")
+	ErrInvalidInput          = errors.New("invalid input")
+	ErrChannelNotFound       = errors.New("channel not found")
+	ErrChannelNotInServer    = errors.New("channel does not belong to this server")
+	ErrUnsupportedFileType   = errors.New("unsupported file type: only png, jpg, gif and webp images are allowed")
+	ErrMediaTooLarge         = errors.New("file exceeds the 25MB upload limit")
+	ErrMediaNotFound         = errors.New("media file not found")
+	ErrInvalidMedia          = errors.New("invalid media reference for image message")
 )

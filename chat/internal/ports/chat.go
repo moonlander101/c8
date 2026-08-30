@@ -61,4 +61,6 @@ type ChatServicePort interface {
 	AuthorizeConnection(ctx context.Context, ticket, serverID string) (AuthUser, error)
 	AuthorizeRequest(ctx context.Context, tokenHeader string) (AuthUser, error)
 	CreateCategory(ctx context.Context, req CreateCategoryCmd) (CreateCategoryRes, error)
+	UploadMedia(ctx context.Context, req UploadMediaCommand) (UploadMediaResponse, error)
+	GetMediaURL(ctx context.Context, req GetMediaCommand) (string, error)
 }

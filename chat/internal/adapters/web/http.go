@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/moonlander101/c8-chat/internal/ports"
+	"github.com/moonlander101/c8-common/upload"
 )
 
 type HTTPHandler struct {
@@ -179,4 +180,78 @@ func (h *HTTPHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(responseDTO)
+}
+
+func (h *HTTPHandler) UploadMedia(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, upload.MaxImageUploadBytes)
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		writeJSON(w, "invalid form data", http.StatusBadRequest)
+		return
+	}
+
+	user, err := h.service.AuthorizeRequest(r.Context(), r.Header.Get("Authorization"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	file, err := upload.ReadFile(r, "file")
+	if err != nil {
+		writeJSON(w, "missing file", http.StatusBadRequest)
+		return
+	}
+
+	serverID := r.FormValue("server_id")
+	channelID := r.FormValue("channel_id")
+	if serverID == "" || channelID == "" {
+		writeJSON(w, "server_id and channel_id are required", http.StatusBadRequest)
+		return
+	}
+
+	result, err := h.service.UploadMedia(r.Context(), ports.UploadMediaCommand{
+		ServerID:  serverID,
+		ChannelID: channelID,
+		File:      ports.MediaInput{
+			Name: file.Name,
+			Data: file.Data,
+		},
+		AuthDetails: ports.AuthDetails{
+			UserID: user.ID,
+		},
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(UploadMediaResponse{MediaID: result.MediaID})
+}
+
+func (h *HTTPHandler) GetMedia(w http.ResponseWriter, r *http.Request) {
+	user, err := h.service.AuthorizeRequest(r.Context(), r.Header.Get("Authorization"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	mediaID := r.PathValue("id")
+	if mediaID == "" {
+		writeJSON(w, "missing id path parameter", http.StatusBadRequest)
+		return
+	}
+
+	url, err := h.service.GetMediaURL(r.Context(), ports.GetMediaCommand{
+		MediaID: mediaID,
+		AuthDetails: ports.AuthDetails{
+			UserID: user.ID,
+		},
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	http.Redirect(w, r, url, http.StatusFound)
 }

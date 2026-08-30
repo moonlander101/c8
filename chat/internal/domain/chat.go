@@ -33,6 +33,13 @@ const (
 	MessageTypeImage = "image"
 )
 
+var AllowedImageTypes = map[string]bool{
+	".png":  true,
+	".jpg":  true,
+	".gif":  true,
+	".webp": true,
+}
+
 type Message struct {
 	ID        string
 	CreatedAt time.Time

@@ -12,18 +12,22 @@ import (
 
 type ChatService struct {
 	repo              ports.ChatRepositoryPort
+	mediaRepo         ports.MediaRepository
+	mediaStore        ports.MediaStore
 	publisher         ports.EventPublisher
 	authProvider      ports.AuthProvider
 	workspaceProvider ports.WorkspaceProvider
 	logger            *slog.Logger
 }
 
-func NewChatService(repo ports.ChatRepositoryPort, publisher ports.EventPublisher, authProvider ports.AuthProvider, workspaceProvider ports.WorkspaceProvider, logger *slog.Logger) *ChatService {
+func NewChatService(repo ports.ChatRepositoryPort, mediaRepo ports.MediaRepository, publisher ports.EventPublisher, authProvider ports.AuthProvider, workspaceProvider ports.WorkspaceProvider, mediaStore ports.MediaStore, logger *slog.Logger) *ChatService {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &ChatService{
 		repo:              repo,
+		mediaRepo:         mediaRepo,
+		mediaStore:        mediaStore,
 		publisher:         publisher,
 		authProvider:      authProvider,
 		workspaceProvider: workspaceProvider,
@@ -49,6 +53,19 @@ func (s *ChatService) ListMessages(ctx context.Context, req ports.ListMessagesCo
 }
 
 func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessageCommand) (ports.CreateMessageResponse, error) {
+	if req.TypeOf == domain.MessageTypeImage {
+		mediaFile, err := s.mediaRepo.FindByID(ctx, req.Content)
+		if err != nil {
+			return ports.CreateMessageResponse{}, err
+		}
+		if mediaFile == nil ||
+			mediaFile.SenderID != req.UserID ||
+			mediaFile.ServerID != req.ServerID ||
+			mediaFile.ChannelID != req.ChannelID {
+			return ports.CreateMessageResponse{}, domain.ErrInvalidMedia
+		}
+	}
+
 	newMessage := domain.Message{
 		ID:        uuid.New().String(),
 		CreatedAt: time.Now(),

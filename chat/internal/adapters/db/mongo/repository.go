@@ -2,6 +2,7 @@ package mongo
 
 import (
 	"context"
+	"errors"
 
 	"github.com/moonlander101/c8-chat/internal/domain"
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -134,4 +135,34 @@ func (r *Repository) CreateCategory(ctx context.Context, category domain.Categor
 	}
 
 	return nil
+}
+
+func (r *Repository) GetChannelServerID(ctx context.Context, channelID string) (string, error) {
+	var channel struct {
+		CategoryID string `bson:"category_id"`
+	}
+	err := r.database.Collection("channels").FindOne(ctx, bson.D{
+		{Key: "_id", Value: channelID},
+	}).Decode(&channel)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return "", nil
+		}
+		return "", mapInfraError(err)
+	}
+
+	var category struct {
+		ServerID string `bson:"server_id"`
+	}
+	err = r.database.Collection("categories").FindOne(ctx, bson.D{
+		{Key: "_id", Value: channel.CategoryID},
+	}).Decode(&category)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return "", nil
+		}
+		return "", mapInfraError(err)
+	}
+
+	return category.ServerID, nil
 }

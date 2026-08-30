@@ -1,9 +1,11 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/moonlander101/c8-chat/internal/adapters"
 	"github.com/moonlander101/c8-chat/internal/adapters/db/mongo"
@@ -11,6 +13,7 @@ import (
 	"github.com/moonlander101/c8-chat/internal/adapters/web"
 	"github.com/moonlander101/c8-chat/internal/logging"
 	"github.com/moonlander101/c8-chat/internal/service"
+	"github.com/moonlander101/c8-common/media"
 	"github.com/rs/cors"
 
 	"github.com/joho/godotenv"
@@ -46,8 +49,25 @@ func main() {
 
 	workspaceClient := adapters.NewWorkspaceClient(os.Getenv("WORKSPACE_URL"), authClient, logger)
 
+	mediaStore := media.NewS3Store(
+		os.Getenv("S3_ENDPOINT"),
+		os.Getenv("S3_REGION"),
+		os.Getenv("S3_ACCESS_KEY"),
+		os.Getenv("S3_SECRET_KEY"),
+	)
+
+	initTimeout := 30 * time.Second
+	ctx, cancel := context.WithTimeout(context.Background(), initTimeout)
+	err = mediaStore.InitializeBucket(ctx, "chat_media")
+	cancel()
+	if err != nil {
+		log.Fatal("Error initializing media bucket: ", err)
+	}
+
+	mediaRepo := mongo.NewMediaRepository(client)
+
 	repo := mongo.NewRepository(client)
-	service := service.NewChatService(repo, redisClient, authClient, workspaceClient, logger)
+	service := service.NewChatService(repo, mediaRepo, redisClient, authClient, workspaceClient, mediaStore, logger)
 
 	wsClient := web.NewWSClient(service, redisClient, logger)
 	httpHandler := web.NewHTTPHandler(service, logger)
@@ -58,6 +78,8 @@ func main() {
 	mux.HandleFunc("POST /categories", httpHandler.CreateCategory)
 	mux.HandleFunc("GET /messages", httpHandler.ListMessages)
 	mux.HandleFunc("POST /messages", httpHandler.CreateMessage)
+	mux.HandleFunc("POST /media", httpHandler.UploadMedia)
+	mux.HandleFunc("GET /media/{id}", httpHandler.GetMedia)
 
 	c := cors.New(cors.Options{
 		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},

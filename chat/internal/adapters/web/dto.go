@@ -32,6 +32,9 @@ func (r *CreateMessageRequest) Validate() error {
 	if r.TypeOf == "" {
 		return fmt.Errorf("%w : type_of is required", ErrInvalidEventJSON)
 	}
+	if r.TypeOf != domain.MessageTypeText && r.TypeOf != domain.MessageTypeImage {
+		return fmt.Errorf("%w : type_of must be one of: text, image", ErrInvalidEventJSON)
+	}
 	if r.Content == "" {
 		return fmt.Errorf("%w : content is required", ErrInvalidEventJSON)
 	}
@@ -229,6 +232,10 @@ func (r *ListMessagesResponse) FromServiceResponse(response ports.ListMessagesRe
 	r.Messages = messages
 	r.TotalCount = response.TotalCount
 	r.Page = response.Page
+}
+
+type UploadMediaResponse struct {
+	MediaID string `json:"media_id"`
 }
 
 type GenericResponse struct {
