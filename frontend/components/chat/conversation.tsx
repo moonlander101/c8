@@ -8,11 +8,13 @@ import { useWebSocket } from "@/contexts/websocket"
 import { cn } from "@/lib/utils"
 import { formatDayLabel, formatTime, isSameDay } from "@/lib/dates"
 import type { MessageType } from "@/types/chat"
-import { Fragment, useEffect, useMemo, useRef, useState, KeyboardEvent, ClipboardEvent } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState, ChangeEvent, KeyboardEvent, ClipboardEvent } from "react"
 import { useUploadMedia } from "@/repositories/chat.repository"
 import { toast } from "sonner"
+import TypingIndicator from "./typing-indicator"
 
 const GROUP_GAP_MS = 5 * 60 * 1000
+const TYPING_HEARTBEAT_MS = 1000
 
 interface Message {
   id: string
@@ -32,13 +34,17 @@ interface ConversationProps {
 export function Conversation({ chatId, initialMessages = [], className }: ConversationProps) {
   const workspace = useWorkspace()
   const { status, sendMessage } = useWebSocket()
+  const { mutateAsync: uploadMedia } = useUploadMedia()
+
   const [input, setInput] = useState("")
   const [inputFiles, setInputFiles] = useState<File[]>([])
   const [errorIndexes, setErrorIndexes] = useState<number[]>([])
   const [isUploading, setIsUploading] = useState(false)
+  const [sentTypingEvent, setSentTypingEvent] = useState<boolean>(false);
+
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const { mutateAsync: uploadMedia } = useUploadMedia()
+  const typingHeartBeatRef = useRef(0)
 
   const messages = initialMessages
   const canSend =
@@ -82,6 +88,30 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
   }, [chatId, sendMessage, status, workspace?.id])
 
   useEffect(() => {
+    typingHeartBeatRef.current = 0
+  }, [chatId])
+
+  const handleInputChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    const value = e.target.value
+    setInput(value)
+
+    if (!value.trim() || !workspace?.id || status !== "connected") return
+    const now = Date.now()
+    if (now - typingHeartBeatRef.current < TYPING_HEARTBEAT_MS) return
+    typingHeartBeatRef.current = now
+
+    sendMessage({
+      event: "typing",
+      content: {
+        server_id: workspace.id,
+        channel_id: chatId,
+        typing: true
+      },
+    })
+    setSentTypingEvent(true);
+  }
+
+  useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight
     }
@@ -101,6 +131,18 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
     const content = input.trim()
     if (!workspace?.id || status !== "connected" || isUploading) return
     if (!content && inputFiles.length === 0) return
+
+    if (content && sentTypingEvent) {
+      sendMessage({
+        event: "typing",
+        content: {
+          server_id: workspace.id,
+          channel_id: chatId,
+          typing: false
+        },
+      })
+      setSentTypingEvent(false);
+    }
 
     const serverId = workspace.id
 
@@ -291,7 +333,8 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
       </div>
 
       {/* Input area */}
-      <div className="w-full min-w-0 max-w-full shrink-0 overflow-hidden px-6 py-4">
+      <div className="relative w-full min-w-0 max-w-full shrink-0 px-6 py-4">
+        <TypingIndicator channelId={chatId}/>
         <div className="relative flex w-full min-w-0 max-w-full flex-col items-end overflow-hidden rounded-xl border border-input bg-input focus-within:ring-2 focus-within:ring-primary/50">
           {inputFiles.length > 0 && (
             <div className="w-full min-w-0 max-w-full touch-pan-x overflow-x-auto overflow-y-hidden overscroll-x-contain [contain:inline-size]">
@@ -318,7 +361,7 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
             <textarea
             ref={textareaRef}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             placeholder={status === "connected" ? "Type a message..." : "Chat is disconnected"}

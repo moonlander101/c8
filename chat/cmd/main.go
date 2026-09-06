@@ -69,7 +69,7 @@ func main() {
 	repo := mongo.NewRepository(client)
 	service := service.NewChatService(repo, mediaRepo, redisClient, authClient, workspaceClient, mediaStore, logger)
 
-	wsClient := web.NewWSClient(service, redisClient, logger)
+	wsClient := web.NewWSClient(service, redisClient, redisClient, logger)
 	httpHandler := web.NewHTTPHandler(service, logger)
 
 	mux := http.NewServeMux()

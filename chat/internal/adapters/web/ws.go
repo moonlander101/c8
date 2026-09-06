@@ -11,7 +11,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/moonlander101/c8-chat/internal/logging"
 	"github.com/moonlander101/c8-chat/internal/ports"
@@ -30,9 +32,41 @@ var upgrader = websocket.Upgrader{
 type WSConnection struct {
 	conn           *websocket.Conn
 	connID         string
+	serverID       string
+	userID         string
+	username       string
 	serverChannels map[string][]string
-	userId         string
+	typingLimiter  typingLimiter
 	mu             sync.Mutex
+}
+
+const (
+	typingRatePerSecond = 2.0
+	typingRateBurst     = 4.0
+)
+
+type typingLimiter struct {
+	tokens float64
+	last   time.Time
+}
+
+func (l *typingLimiter) allow(now time.Time) bool {
+	if l.last.IsZero() {
+		l.tokens = typingRateBurst
+	} else {
+		elapsed := now.Sub(l.last).Seconds()
+		l.tokens += elapsed * typingRatePerSecond
+		if l.tokens > typingRateBurst {
+			l.tokens = typingRateBurst
+		}
+	}
+	l.last = now
+
+	if l.tokens >= 1 {
+		l.tokens--
+		return true
+	}
+	return false
 }
 
 type message struct {
@@ -43,22 +77,26 @@ type message struct {
 type ChatWSClient struct {
 	service    ports.ChatServicePort
 	subscriber ports.EventSubscriber
+	publisher  ports.EventPublisher
 	conns      []*WSConnection
 	mu         sync.Mutex
 	logger     *slog.Logger
 }
 
-func NewWSClient(service ports.ChatServicePort, subscriber ports.EventSubscriber, logger *slog.Logger) *ChatWSClient {
+func NewWSClient(service ports.ChatServicePort, publisher ports.EventPublisher, subscriber ports.EventSubscriber, logger *slog.Logger) *ChatWSClient {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	client := &ChatWSClient{
 		service:    service,
+		publisher:  publisher,
 		subscriber: subscriber,
 		logger:     logger.With(slog.String("component", "ws_client")),
 	}
 
-	client.Start(context.Background())
+	if err := client.Start(context.Background()); err != nil {
+		logger.Error("failed to start ws client subscriptions", slog.Any("err", err))
+	}
 	return client
 }
 
@@ -93,10 +131,61 @@ func (c *WSConnection) writeEventError(code, text string) error {
 	})
 }
 
-func (c *ChatWSClient) broadcastMessage(ctx context.Context, evt ports.MessageCreatedEvent) error {
+func (c *WSConnection) isSubscribedTo(channelID string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	for _, channelIDs := range c.serverChannels {
+		if slices.Contains(channelIDs, channelID) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func (c *ChatWSClient) broadcast(ctx context.Context, msg message, filterFunc func(in []*WSConnection) []*WSConnection) error {
+	matched, delivered, failed := 0, 0, 0
+
+	c.mu.Lock()
+	conns := slices.Clone(c.conns)
+	c.mu.Unlock()
+
+	if filterFunc != nil {
+		conns = filterFunc(conns)
+	}
+
+	data, err := json.Marshal(msg)
+
+	if err != nil {
+		c.logger.ErrorContext(ctx, "failed to marshal broadcast payload", slog.Any("err", err))
+		return err
+	}
+
+	for _, wsConn := range conns {
+		matched++
+		if err := wsConn.writeMessage(websocket.TextMessage, data); err != nil {
+			failed++
+			c.logger.ErrorContext(ctx, "ws write failed",
+				slog.String("connection_id", wsConn.connID),
+				slog.Any("err", err),
+			)
+		} else {
+			delivered++
+		}
+	}
+
+	c.logger.InfoContext(ctx, "websocket broadcast",
+		slog.String("event", msg.Event),
+		slog.Int("matched", matched),
+		slog.Int("delivered", delivered),
+		slog.Int("failed", failed),
+	)
+
+	return nil
+}
+
+func (c *ChatWSClient) broadcastMessage(ctx context.Context, evt ports.MessageCreatedEvent) error {
 	eventCtx := logging.WithEventValue(context.Background(), evt.ID)
 
 	var responseDTO CreateMessageResponse
@@ -104,40 +193,55 @@ func (c *ChatWSClient) broadcastMessage(ctx context.Context, evt ports.MessageCr
 		Message: evt.Message,
 	})
 
-	data, err := json.Marshal(message{
+	err := c.broadcast(eventCtx, message{
 		Event:   "message",
 		Content: responseDTO,
+	}, func(in []*WSConnection) []*WSConnection {
+		filtered := make([]*WSConnection, 0, len(in))
+		for _, wsConn := range in {
+			if wsConn.isSubscribedTo(evt.Message.ChannelID) {
+				filtered = append(filtered, wsConn)
+			}
+		}
+		return filtered
 	})
+
 	if err != nil {
-		c.logger.ErrorContext(eventCtx, "failed to marshal broadcast payload", slog.Any("err", err))
+		c.logger.ErrorContext(eventCtx, "failed to broadcast message", slog.Any("err", err))
 		return err
 	}
 
-	matched, delivered, failed := 0, 0, 0
+	return nil
+}
 
-	for _, wsConn := range c.conns {
-		for _, channelIds := range wsConn.serverChannels {
-			if slices.Contains(channelIds, evt.Message.ChannelID) {
-				matched++
-				if err := wsConn.writeMessage(websocket.TextMessage, data); err != nil {
-					failed++
-					c.logger.ErrorContext(eventCtx, "ws write failed",
-						slog.String("connection_id", wsConn.connID),
-						slog.Any("err", err),
-					)
-				} else {
-					delivered++
-				}
-				break
+func (c *ChatWSClient) broadcastTyping(ctx context.Context, evt ports.TypingEvent) error {
+	eventCtx := logging.WithEventValue(context.Background(), evt.ID)
+
+	err := c.broadcast(eventCtx, message{
+		Event: "typing",
+		Content: TypingResponse{
+			ServerID:  evt.ServerID,
+			ChannelID: evt.ChannelID,
+			UserID:    evt.UserID,
+			Username:  evt.Username,
+			Typing:    evt.Typing,
+		},
+	}, func(in []*WSConnection) []*WSConnection {
+		filtered := make([]*WSConnection, 0, len(in))
+		for _, wsConn := range in {
+			if wsConn.serverID == evt.ServerID &&
+				wsConn.userID != evt.UserID &&
+				wsConn.isSubscribedTo(evt.ChannelID) {
+				filtered = append(filtered, wsConn)
 			}
 		}
-	}
+		return filtered
+	})
 
-	c.logger.InfoContext(eventCtx, "message broadcast",
-		slog.Int("matched", matched),
-		slog.Int("delivered", delivered),
-		slog.Int("failed", failed),
-	)
+	if err != nil {
+		c.logger.ErrorContext(eventCtx, "failed to broadcast typing event", slog.Any("err", err))
+		return err
+	}
 
 	return nil
 }
@@ -164,7 +268,10 @@ func subscribeChannel(conn *WSConnection, serverID, channelID string) {
 }
 
 func (c *ChatWSClient) Start(ctx context.Context) error {
-	return c.subscriber.SubscribeMessagePosted(c.broadcastMessage)
+	if err := c.subscriber.SubscribeMessagePosted(c.broadcastMessage); err != nil {
+		return err
+	}
+	return c.subscriber.SubscribeTyping(c.broadcastTyping)
 }
 
 func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request) {
@@ -208,7 +315,9 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 	wsConn := WSConnection{
 		conn:           conn,
 		connID:         connID,
-		userId:         principal.ID,
+		serverID:       serverId,
+		userID:         principal.ID,
+		username:       principal.Username,
 		serverChannels: map[string][]string{},
 	}
 
@@ -248,121 +357,186 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				c.logger.WarnContext(connCtx, "ws write failed (ping)", slog.Any("err", err))
 				break
 			}
-	} else if msg.Event == "message" {
-		contentBytes, err := json.Marshal(msg.Content)
-		if err != nil {
-			c.logger.ErrorContext(connCtx, "ws event content re-marshal failed", slog.Any("err", err))
-			break
-		}
-		var req CreateMessageRequest
-		err = json.Unmarshal(contentBytes, &req)
-		if err != nil {
-			c.logger.WarnContext(connCtx, "ws event content rejected: invalid schema", slog.Any("err", err))
-			if err := wsConn.writeEventError(
-				"INVALID_EVENT_CONTENT",
-				"event content could not be parsed.",
-			); err != nil {
-				c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+		} else if msg.Event == "message" {
+			contentBytes, err := json.Marshal(msg.Content)
+			if err != nil {
+				c.logger.ErrorContext(connCtx, "ws event content re-marshal failed", slog.Any("err", err))
 				break
 			}
-			continue
-		}
+			var req CreateMessageRequest
+			err = json.Unmarshal(contentBytes, &req)
+			if err != nil {
+				c.logger.WarnContext(connCtx, "ws event content rejected: invalid schema", slog.Any("err", err))
+				if err := wsConn.writeEventError(
+					"INVALID_EVENT_CONTENT",
+					"event content could not be parsed.",
+				); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+					break
+				}
+				continue
+			}
 
-		if err := req.Validate(); err != nil {
-			c.logger.WarnContext(connCtx, "ws event rejected: invalid fields",
-				slog.String("server_id", req.ServerID),
-				slog.String("channel_id", req.ChannelID),
-				slog.Any("err", err),
-			)
-			if err := wsConn.writeEventError(
-				"INVALID_EVENT_FIELDS",
-				"event fields are invalid.",
-			); err != nil {
-				c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+			if err := req.Validate(); err != nil {
+				c.logger.WarnContext(connCtx, "ws event rejected: invalid fields",
+					slog.String("server_id", req.ServerID),
+					slog.String("channel_id", req.ChannelID),
+					slog.Any("err", err),
+				)
+				if err := wsConn.writeEventError(
+					"INVALID_EVENT_FIELDS",
+					"event fields are invalid.",
+				); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+					break
+				}
+				continue
+			}
+
+			sendMessageCmd := req.ToCommand(principal.ID)
+			if err := c.service.CanUserJoinChannel(connCtx, wsConn.userID, req.ChannelID); err != nil {
+				c.logger.WarnContext(connCtx, "ws message rejected: cannot join channel",
+					slog.String("server_id", sendMessageCmd.ServerID),
+					slog.String("channel_id", sendMessageCmd.ChannelID),
+					slog.Any("err", err),
+				)
+				if err := wsConn.writeEventError(
+					"MESSAGE_FAILED",
+					"cannot send message in this channel",
+				); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+					break
+				}
+				continue
+			}
+			subscribeChannel(&wsConn, sendMessageCmd.ServerID, sendMessageCmd.ChannelID)
+
+			if _, err := c.service.CreateMessage(connCtx, sendMessageCmd); err != nil {
+				c.logger.ErrorContext(connCtx, "create message failed",
+					slog.String("server_id", sendMessageCmd.ServerID),
+					slog.String("channel_id", sendMessageCmd.ChannelID),
+					slog.Any("err", err),
+				)
+				if err := wsConn.writeEventError(
+					"MESSAGE_FAILED",
+					"message could not be delivered",
+				); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+				}
 				break
 			}
-			continue
-		}
 
-		sendMessageCmd := req.ToCommand(principal.ID)
-		if err := c.service.CanUserJoinChannel(connCtx, wsConn.userId, req.ChannelID); err != nil {
-			c.logger.WarnContext(connCtx, "ws message rejected: cannot join channel",
-				slog.String("server_id", sendMessageCmd.ServerID),
-				slog.String("channel_id", sendMessageCmd.ChannelID),
-				slog.Any("err", err),
-			)
-			if err := wsConn.writeEventError(
-				"MESSAGE_FAILED",
-				"cannot send message in this channel",
-			); err != nil {
-				c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+			if err := wsConn.writeJSON(message{
+				Event: "message_ack",
+				Content: map[string]string{
+					"message": "success",
+				},
+			}); err != nil {
+				c.logger.WarnContext(connCtx, "ws write failed (ack)", slog.Any("err", err))
 				break
 			}
-			continue
-		}
-		subscribeChannel(&wsConn, sendMessageCmd.ServerID, sendMessageCmd.ChannelID)
-
-		if _, err := c.service.CreateMessage(connCtx, sendMessageCmd); err != nil {
-			c.logger.ErrorContext(connCtx, "create message failed",
-				slog.String("server_id", sendMessageCmd.ServerID),
-				slog.String("channel_id", sendMessageCmd.ChannelID),
-				slog.Any("err", err),
-			)
-			if err := wsConn.writeEventError(
-				"MESSAGE_FAILED",
-				"message could not be delivered",
-			); err != nil {
-				c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
-			}
-			break
-		}
-
-		if err := wsConn.writeJSON(message{
-			Event: "message_ack",
-			Content: map[string]string{
-				"message": "success",
-			},
-		}); err != nil {
-			c.logger.WarnContext(connCtx, "ws write failed (ack)", slog.Any("err", err))
-			break
-		}
-	} else if msg.Event == "join_channel" {
-		contentBytes, err := json.Marshal(msg.Content)
-		if err != nil {
-			c.logger.ErrorContext(connCtx, "ws event content re-marshal failed", slog.Any("err", err))
-			break
-		}
-		var req SubscribeRequest
-		err = json.Unmarshal(contentBytes, &req)
-		if err != nil {
-			c.logger.WarnContext(connCtx, "ws join_channel rejected: invalid schema", slog.Any("err", err))
-			if err := wsConn.writeEventError(
-				"INVALID_EVENT_FIELDS",
-				"event fields are invalid.",
-			); err != nil {
-				c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+		} else if msg.Event == "join_channel" {
+			contentBytes, err := json.Marshal(msg.Content)
+			if err != nil {
+				c.logger.ErrorContext(connCtx, "ws event content re-marshal failed", slog.Any("err", err))
 				break
 			}
-			continue
-		}
+			var req SubscribeRequest
+			err = json.Unmarshal(contentBytes, &req)
+			if err != nil {
+				c.logger.WarnContext(connCtx, "ws join_channel rejected: invalid schema", slog.Any("err", err))
+				if err := wsConn.writeEventError(
+					"INVALID_EVENT_FIELDS",
+					"event fields are invalid.",
+				); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+					break
+				}
+				continue
+			}
 
-		if err := c.service.CanUserJoinChannel(connCtx, wsConn.userId, req.ChannelID); err != nil {
-			c.logger.WarnContext(connCtx, "ws join_channel rejected",
-				slog.String("server_id", req.ServerID),
-				slog.String("channel_id", req.ChannelID),
-				slog.Any("err", err),
-			)
-			if err := wsConn.writeEventError(
-				"MESSAGE_FAILED",
-				"cannot send message in this channel",
-			); err != nil {
-				c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+			if err := c.service.CanUserJoinChannel(connCtx, wsConn.userID, req.ChannelID); err != nil {
+				c.logger.WarnContext(connCtx, "ws join_channel rejected",
+					slog.String("server_id", req.ServerID),
+					slog.String("channel_id", req.ChannelID),
+					slog.Any("err", err),
+				)
+				if err := wsConn.writeEventError(
+					"MESSAGE_FAILED",
+					"cannot send message in this channel",
+				); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+					break
+				}
+				continue
+			}
+			subscribeChannel(&wsConn, req.ServerID, req.ChannelID)
+		} else if msg.Event == "typing" {
+			contentBytes, err := json.Marshal(msg.Content)
+			if err != nil {
+				c.logger.ErrorContext(connCtx, "ws event content re-marshal failed", slog.Any("err", err))
 				break
 			}
-			continue
+			var req TypingRequest
+			if err := json.Unmarshal(contentBytes, &req); err != nil {
+				c.logger.WarnContext(connCtx, "ws typing rejected: invalid schema", slog.Any("err", err))
+				if err := wsConn.writeEventError(
+					"INVALID_EVENT_CONTENT",
+					"event content could not be parsed.",
+				); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+					break
+				}
+				continue
+			}
+
+			if err := req.Validate(); err != nil {
+				c.logger.WarnContext(connCtx, "ws typing rejected: invalid fields",
+					slog.String("server_id", req.ServerID),
+					slog.String("channel_id", req.ChannelID),
+					slog.Any("err", err),
+				)
+				if err := wsConn.writeEventError(
+					"INVALID_EVENT_FIELDS",
+					"event fields are invalid.",
+				); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (rejection)", slog.Any("err", err))
+					break
+				}
+				continue
+			}
+
+			if req.ServerID != wsConn.serverID || !wsConn.isSubscribedTo(req.ChannelID) {
+				c.logger.WarnContext(connCtx, "ws typing rejected: channel not joined",
+					slog.String("server_id", req.ServerID),
+					slog.String("channel_id", req.ChannelID),
+				)
+				continue
+			}
+
+			if !wsConn.typingLimiter.allow(time.Now()) {
+				c.logger.WarnContext(connCtx, "ws typing rate limited",
+					slog.String("connection_id", connID),
+					slog.String("channel_id", req.ChannelID),
+				)
+				continue
+			}
+
+			typingEvt := ports.TypingEvent{
+				Event:     ports.Event{ID: uuid.NewString()},
+				ServerID:  req.ServerID,
+				ChannelID: req.ChannelID,
+				UserID:    wsConn.userID,
+				Username:  wsConn.username,
+				Typing:    req.Typing,
+			}
+			if err := c.publisher.PublishTyping(connCtx, typingEvt); err != nil {
+				c.logger.ErrorContext(connCtx, "failed to publish typing event",
+					slog.String("channel_id", req.ChannelID),
+					slog.Any("err", err),
+				)
+			}
 		}
-		subscribeChannel(&wsConn, req.ServerID, req.ChannelID)
-	}
 	}
 	conn.Close()
 

@@ -82,7 +82,7 @@ export function ChatSidebar({ selectedChatId, onChatSelect, categories = [] }: C
                   <ChevronDown className="h-4 w-4 transition-all duration-200 group-data-[state=open]/main-collapsible:rotate-180 text-muted-foreground font-bol" />
                 </SidebarMenuButton>
               </CollapsibleTrigger>
-              <CollapsibleContent className="overflow-hidden transition-all duration-200 data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down collapsible-content">
+              <CollapsibleContent className="overflow-hidden duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
                 <div className="mt-2 space-y-2 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-muted-foreground/20 hover:scrollbar-thumb-muted-foreground/40 scrollbar-track-transparent">
                   {categories.map((category) => (
                     <Collapsible
@@ -107,7 +107,7 @@ export function ChatSidebar({ selectedChatId, onChatSelect, categories = [] }: C
                             <ChevronDown className="ml-auto h-4 w-4 transition-all duration-200 group-data-[state=open]/collapsible:rotate-180 text-muted-foreground" />
                           </SidebarMenuButton>
                         </CollapsibleTrigger>
-                        <CollapsibleContent className="overflow-hidden transition-all duration-200 data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down collapsible-content">
+                        <CollapsibleContent className="overflow-hidden duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
                           <div className="relative mt-1">
                             <div className="absolute left-[15.5px] top-2 bottom-2 w-px bg-primary/60 my-3 z-10" />
                             <div className="relative flex flex-col gap-[2px]">

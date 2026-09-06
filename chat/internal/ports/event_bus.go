@@ -19,10 +19,21 @@ type MessageCreatedEvent struct {
 	Message domain.Message
 }
 
+type TypingEvent struct {
+	Event
+	ServerID  string
+	ChannelID string
+	UserID    string
+	Username  string
+	Typing    bool
+}
+
 type EventPublisher interface {
 	PublishMessagePosted(ctx context.Context, evt MessageCreatedEvent) error
+	PublishTyping(ctx context.Context, evt TypingEvent) error
 }
 
 type EventSubscriber interface {
 	SubscribeMessagePosted(handler func(context.Context, MessageCreatedEvent) error) error
+	SubscribeTyping(handler func(context.Context, TypingEvent) error) error
 }

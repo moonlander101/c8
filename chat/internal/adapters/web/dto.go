@@ -15,6 +15,30 @@ type SubscribeRequest struct {
 	ChannelID string `json:"channel_id"`
 }
 
+type TypingRequest struct {
+	ServerID  string `json:"server_id"`
+	ChannelID string `json:"channel_id"`
+	Typing    bool   `json:"typing"`
+}
+
+func (r *TypingRequest) Validate() error {
+	if r.ServerID == "" {
+		return fmt.Errorf("%w : server_id is required", ErrInvalidEventJSON)
+	}
+	if r.ChannelID == "" {
+		return fmt.Errorf("%w : channel_id is required", ErrInvalidEventJSON)
+	}
+	return nil
+}
+
+type TypingResponse struct {
+	ServerID  string `json:"server_id"`
+	ChannelID string `json:"channel_id"`
+	UserID    string `json:"user_id"`
+	Username  string `json:"username"`
+	Typing    bool   `json:"typing"`
+}
+
 type CreateMessageRequest struct {
 	ServerID  string `json:"server_id"`
 	ChannelID string `json:"channel_id"`

@@ -95,7 +95,7 @@ export function WorkspaceSelector({
           <UserCircle2 className="h-6 w-6" />
         </button>
         <Collapsible open={open}>
-          <CollapsibleContent className="collapsible-content gap-1 flex flex-col">
+          <CollapsibleContent className="flex flex-col gap-1 overflow-hidden duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up">
             {workspaceApps.map((app) => {
               const Icon = app.icon
               const isActive = currentApp == app.id

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  handleClose,
   handleError,
   handleMessage,
 } from "@/lib/ws/handlers";
@@ -75,6 +76,7 @@ export function WebSocketProvider({
     });
     socket.addEventListener("error", handleError);
     socket.addEventListener("close", () => {
+      handleClose();
       if (socketRef.current === socket) {
         socketRef.current = null;
         setStatus("disconnected");

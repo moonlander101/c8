@@ -28,6 +28,23 @@ export type JoinChannelEvent = WebSocketEvent<{
   event: "join_channel";
 };
 
+export type TypingContent = {
+  server_id: string;
+  channel_id: string;
+  user_id: string;
+  username: string;
+  typing: boolean;
+};
+
+export type SendTypingEvent = WebSocketEvent<{
+  server_id: string;
+  channel_id: string;
+  typing: boolean;
+}> & {
+  event: "typing";
+};
+
 export type ClientWebSocketEvent =
   | SendChatMessageEvent
-  | JoinChannelEvent;
+  | JoinChannelEvent
+  | SendTypingEvent;

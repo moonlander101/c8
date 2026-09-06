@@ -41,8 +41,7 @@ func (p *RedisClient) PublishMessagePosted(ctx context.Context, evt ports.Messag
 		p.logger.ErrorContext(ctx, "failed to marshal event", slog.Any("err", err))
 		return err
 	}
-	_, err = p.client.Publish(ctx, "message_posted", data).Result()
-	if err != nil {
+	if _, err := p.client.Publish(ctx, "message_posted", data).Result(); err != nil {
 		p.logger.ErrorContext(ctx, "failed to publish event", slog.Any("err", err))
 		return err
 	}
@@ -51,8 +50,7 @@ func (p *RedisClient) PublishMessagePosted(ctx context.Context, evt ports.Messag
 
 func (p *RedisClient) SubscribeMessagePosted(handler func(context.Context, ports.MessageCreatedEvent) error) error {
 	pubsub := p.client.Subscribe(context.Background(), "message_posted")
-	_, err := pubsub.Receive(context.Background())
-	if err != nil {
+	if _, err := pubsub.Receive(context.Background()); err != nil {
 		p.logger.Error("failed to subscribe to message_posted", slog.Any("err", err))
 		return err
 	}
@@ -62,14 +60,50 @@ func (p *RedisClient) SubscribeMessagePosted(handler func(context.Context, ports
 	go func() {
 		for msg := range ch {
 			var evt ports.MessageCreatedEvent
-			err := json.Unmarshal([]byte(msg.Payload), &evt)
-			if err != nil {
+			if err := json.Unmarshal([]byte(msg.Payload), &evt); err != nil {
 				p.logger.Error("failed to unmarshal event payload", slog.Any("err", err))
 				continue
 			}
-			err = handler(context.Background(), evt)
-			if err != nil {
+			if err := handler(context.Background(), evt); err != nil {
 				p.logger.Error("event handler failed", slog.Any("err", err), slog.String("event_id", evt.ID))
+			}
+		}
+	}()
+
+	return nil
+}
+
+func (p *RedisClient) PublishTyping(ctx context.Context, evt ports.TypingEvent) error {
+	data, err := json.Marshal(evt)
+	if err != nil {
+		p.logger.ErrorContext(ctx, "failed to marshal typing event", slog.Any("err", err))
+		return err
+	}
+	if _, err := p.client.Publish(ctx, "typing_changed", data).Result(); err != nil {
+		p.logger.ErrorContext(ctx, "failed to publish typing event", slog.Any("err", err))
+		return err
+	}
+	return nil
+}
+
+func (p *RedisClient) SubscribeTyping(handler func(context.Context, ports.TypingEvent) error) error {
+	pubsub := p.client.Subscribe(context.Background(), "typing_changed")
+	if _, err := pubsub.Receive(context.Background()); err != nil {
+		p.logger.Error("failed to subscribe to typing_changed", slog.Any("err", err))
+		return err
+	}
+
+	ch := pubsub.Channel()
+
+	go func() {
+		for msg := range ch {
+			var evt ports.TypingEvent
+			if err := json.Unmarshal([]byte(msg.Payload), &evt); err != nil {
+				p.logger.Error("failed to unmarshal typing event", slog.Any("err", err))
+				continue
+			}
+			if err := handler(context.Background(), evt); err != nil {
+				p.logger.Error("typing event handler failed", slog.Any("err", err), slog.String("event_id", evt.ID))
 			}
 		}
 	}()

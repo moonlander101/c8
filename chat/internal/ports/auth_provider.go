@@ -23,7 +23,8 @@ type VerifyTokenCmd struct {
 }
 
 type AuthUser struct {
-	ID string
+	ID       string
+	Username string
 }
 
 type AuthProvider interface {

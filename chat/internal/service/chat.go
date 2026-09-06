@@ -137,7 +137,11 @@ func (s *ChatService) AuthorizeConnection(ctx context.Context, ticket, serverID 
 	if !isMember {
 		return ports.AuthUser{}, domain.ErrNotMember
 	}
-	return ports.AuthUser{ID: t.IssuedBy}, nil
+	user, err := s.repo.GetChatUserByID(ctx, t.IssuedBy)
+	if err != nil {
+		return ports.AuthUser{}, err
+	}
+	return ports.AuthUser{ID: t.IssuedBy, Username: user.Username}, nil
 }
 
 func (s *ChatService) AuthorizeRequest(ctx context.Context, tokenHeader string) (ports.AuthUser, error) {

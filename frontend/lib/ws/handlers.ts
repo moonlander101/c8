@@ -1,6 +1,8 @@
 import { messageQueryKeys } from "@/repositories/chat.repository";
+import { setTyping, clearTyping } from "@/lib/typing-store";
 import type {
   ChatMessageContent,
+  TypingContent,
   WebSocketEvent,
 } from "@/types/ws";
 import type { QueryClient } from "@tanstack/react-query";
@@ -13,6 +15,23 @@ function isChatMessageContent(
     content !== null &&
     "channel_id" in content &&
     typeof content.channel_id === "string"
+  );
+}
+
+function isTypingContent(
+  content: unknown,
+): content is TypingContent {
+  return (
+    typeof content === "object" &&
+    content !== null &&
+    "channel_id" in content &&
+    typeof content.channel_id === "string" &&
+    "user_id" in content &&
+    typeof content.user_id === "string" &&
+    "username" in content &&
+    typeof content.username === "string" &&
+    "typing" in content &&
+    typeof content.typing === "boolean"
   );
 }
 
@@ -31,6 +50,23 @@ export function handleChatMessage(
   });
 }
 
+export function handleTyping(content: unknown) {
+  if (!isTypingContent(content)) {
+    throw new Error("Invalid typing content");
+  }
+
+  setTyping(
+    content.channel_id,
+    content.user_id,
+    content.username,
+    content.typing,
+  );
+}
+
+export function handleClose() {
+  clearTyping();
+}
+
 export function handleMessage(
   messageEvent: MessageEvent,
   queryClient: QueryClient,
@@ -46,6 +82,8 @@ export function handleMessage(
 
     if (event.event === "message") {
       handleChatMessage(event.content, queryClient);
+    } else if (event.event === "typing") {
+      handleTyping(event.content);
     }
   } catch {
     console.error("Invalid WebSocket message:", data);
