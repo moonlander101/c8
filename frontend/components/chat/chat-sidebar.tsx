@@ -3,8 +3,7 @@
 import {
   ChevronDown,
   MessageSquare,
-  Plus,
-  Search,
+  Settings,
 } from "lucide-react"
 import {
   Sidebar,
@@ -21,9 +20,11 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 import { ChatItem } from "@/components/chat/chat-item"
+import { ChatCommandMenu } from "@/components/chat/chat-command-menu"
 import type { Category } from "@/types/chat"
-import { ICON_BY_URN, PRESET_ICONS } from "@/lib/icons";
+import { ICON_BY_URN } from "@/lib/icons";
 import { useState } from "react"
+import { useWorkspace } from "@/contexts/workspace"
 
 interface ChatSidebarProps {
   selectedChatId?: string
@@ -33,38 +34,26 @@ interface ChatSidebarProps {
 
 export function ChatSidebar({ selectedChatId, onChatSelect, categories = [] }: ChatSidebarProps) {
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({})
+  const workspace = useWorkspace()
+
 
   return (
     <Sidebar
       collapsible="offcanvas"
       className="data-[side=left]:left-18"
     >
-      <SidebarHeader>
-        <div className="mt-2 px-2">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <button className="w-full justify-start text-muted-foreground hover:text-foreground">
-                  <Search className="h-4 w-4" />
-                  <span className="text-sm">Search chats...</span>
-                </button>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
+      <SidebarHeader className="bg-">
+        <SidebarMenu>
+        <div className="mt-2 px-2 flex flex-row">
+          <h1 className="align-middle my-auto w-full font-bold truncate pl-2">{workspace?.name}</h1>
+          <ChatCommandMenu />
+          <SidebarMenuItem>
+            <SidebarMenuButton className="w-auto text-muted-foreground hover:text-foreground hover:bg-muted/80">
+              <Settings />
+            </SidebarMenuButton>
+          </SidebarMenuItem>
         </div>
-
-        <div className="mt-2 px-2">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <button className="w-full justify-start text-primary bg-primary">
-                  <Plus className="h-4 w-4 text-background" />
-                  <span className="text-sm font-medium text-background">New Chat</span>
-                </button>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </div>
+        </SidebarMenu>
       </SidebarHeader>
 
       <SidebarContent className="flex flex-col h-full overflow-hidden">
