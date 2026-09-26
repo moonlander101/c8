@@ -1,5 +1,5 @@
 import client from "@/lib/api"
-import { useMutation, useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import axios from "axios"
 import { Category, Message } from "@/types/chat"
 import type { ApiError } from "@/types/api"
@@ -22,6 +22,36 @@ function throwApiError(err: unknown): never {
 const retryUnlessApiError = (failureCount: number, error: unknown) => {
   if (typeof error === "object" && error !== null && "code" in error) return false
   return failureCount < 3
+}
+
+interface CreateCategoryInput {
+  serverId: string
+  name: string
+  icon: string
+}
+
+export const useCreateCategory = function () {
+  const queryClient = useQueryClient()
+
+  const createCategory = async function (input: CreateCategoryInput): Promise<Category> {
+    try {
+      const response = await client.post<Category>(BASE_URL + "/categories", {
+        server_id: input.serverId,
+        name: input.name,
+        icon: input.icon,
+      })
+      return response.data
+    } catch (err) {
+      throwApiError(err)
+    }
+  }
+
+  return useMutation({
+    mutationFn: createCategory,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["fetchCategories"] })
+    },
+  })
 }
 
 export const useFetchCategories = function (serverId: string | null) {

@@ -24,6 +24,7 @@ import { ChatCommandMenu } from "@/components/chat/chat-command-menu"
 import type { Category } from "@/types/chat"
 import { ICON_BY_URN } from "@/lib/icons";
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { useWorkspace } from "@/contexts/workspace"
 
 interface ChatSidebarProps {
@@ -35,6 +36,7 @@ interface ChatSidebarProps {
 export function ChatSidebar({ selectedChatId, onChatSelect, categories = [] }: ChatSidebarProps) {
   const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({})
   const workspace = useWorkspace()
+  const router = useRouter()
 
 
   return (
@@ -48,7 +50,10 @@ export function ChatSidebar({ selectedChatId, onChatSelect, categories = [] }: C
           <h1 className="align-middle my-auto w-full font-bold truncate pl-2">{workspace?.name}</h1>
           <ChatCommandMenu />
           <SidebarMenuItem>
-            <SidebarMenuButton className="w-auto text-muted-foreground hover:text-foreground hover:bg-muted/80">
+            <SidebarMenuButton
+              className="w-auto text-muted-foreground hover:text-foreground hover:bg-muted/80"
+              onClick={() => workspace && router.push(`/workspace/${workspace.id}/settings`)}
+            >
               <Settings />
             </SidebarMenuButton>
           </SidebarMenuItem>

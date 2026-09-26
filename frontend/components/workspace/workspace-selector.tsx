@@ -10,6 +10,7 @@ import {
   GitPullRequest,
   AlertCircle,
   UserCircle2,
+  Settings
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -24,6 +25,7 @@ const workspaceApps = [
   { id: "chat", name: "Chat", icon: MessageSquare },
   { id: "docs", name: "Docs", icon: FileText },
   { id: "review", name: "Review", icon: GitPullRequest },
+  { id: "settings", name: "Settings", icon: Settings },
 ]
 
 export function WorkspaceSelector({
