@@ -8,7 +8,7 @@ import { useWebSocket } from "@/contexts/websocket"
 import { cn } from "@/lib/utils"
 import { formatDayLabel, formatTime, isSameDay } from "@/lib/dates"
 import type { MessageType } from "@/types/chat"
-import { Fragment, useEffect, useMemo, useRef, useState, ChangeEvent, KeyboardEvent, ClipboardEvent } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState, ChangeEvent, KeyboardEvent, ClipboardEvent, type ReactNode } from "react"
 import { useUploadMedia } from "@/repositories/chat.repository"
 import { toast } from "sonner"
 import TypingIndicator from "./typing-indicator"
@@ -23,12 +23,35 @@ interface Message {
   typeOf: MessageType
   timestamp: Date
   isCurrentUser: boolean
+  animateEntrance: boolean
 }
 
 interface ConversationProps {
   chatId: string
   initialMessages?: Message[]
   className?: string
+}
+
+interface MessageEntranceProps {
+  animateOnMount: boolean
+  className?: string
+  children: ReactNode
+}
+
+function MessageEntrance({ animateOnMount, className, children }: MessageEntranceProps) {
+  const [shouldAnimate] = useState(animateOnMount)
+
+  return (
+    <div
+      className={cn(
+        "group flex gap-3",
+        shouldAnimate && "animate-in fade-in slide-in-from-bottom-2 duration-300",
+        className
+      )}
+    >
+      {children}
+    </div>
+  )
 }
 
 export function Conversation({ chatId, initialMessages = [], className }: ConversationProps) {
@@ -41,12 +64,14 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
   const [errorIndexes, setErrorIndexes] = useState<number[]>([])
   const [isUploading, setIsUploading] = useState(false)
   const [sentTypingEvent, setSentTypingEvent] = useState<boolean>(false);
+  const [allowEntranceAnimations, setAllowEntranceAnimations] = useState(false)
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const typingHeartBeatRef = useRef(0)
 
   const messages = initialMessages
+
   const canSend =
     status === "connected" &&
     !!workspace?.id &&
@@ -90,6 +115,14 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
   useEffect(() => {
     typingHeartBeatRef.current = 0
   }, [chatId])
+
+  useEffect(() => {
+    const animationFrame = window.requestAnimationFrame(() => {
+      setAllowEntranceAnimations(true)
+    })
+
+    return () => window.cancelAnimationFrame(animationFrame)
+  }, [])
 
   const handleInputChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value
@@ -251,27 +284,27 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
             </div>
           </div>
         ) : (
-          renderItems.map(({ message, showSeparator, isGrouped }, index) => (
-            <Fragment key={message.id}>
-              {showSeparator && (
-                <div className="mt-6 mb-1 flex items-center gap-3 animate-in fade-in duration-500">
-                  <span className="h-px flex-1 bg-border/60" />
-                  <span className="h-1 w-1 rotate-45 bg-primary/50 shrink-0" />
-                  <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground shrink-0 whitespace-nowrap">
-                    {formatDayLabel(message.timestamp)}
-                  </span>
-                  <span className="h-1 w-1 rotate-45 bg-primary/50 shrink-0" />
-                  <span className="h-px flex-1 bg-border/60" />
-                </div>
-              )}
-              <div
-                className={cn(
-                  "group flex gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300",
-                  message.isCurrentUser && "flex-row-reverse",
-                  index > 0 && (showSeparator ? "mt-2" : isGrouped ? "mt-1" : "mt-5")
+          renderItems.map(({ message, showSeparator, isGrouped }, index) => {
+            return (
+              <Fragment key={message.id}>
+                {showSeparator && (
+                  <div className="mt-6 mb-1 flex items-center gap-3">
+                    <span className="h-px flex-1 bg-border/60" />
+                    <span className="h-1 w-1 rotate-45 bg-primary/50 shrink-0" />
+                    <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground shrink-0 whitespace-nowrap">
+                      {formatDayLabel(message.timestamp)}
+                    </span>
+                    <span className="h-1 w-1 rotate-45 bg-primary/50 shrink-0" />
+                    <span className="h-px flex-1 bg-border/60" />
+                  </div>
                 )}
-                style={{ animationDelay: `${index * 50}ms` }}
-              >
+                <MessageEntrance
+                  animateOnMount={allowEntranceAnimations && message.animateEntrance}
+                  className={cn(
+                    message.isCurrentUser && "flex-row-reverse",
+                    index > 0 && (showSeparator ? "mt-2" : isGrouped ? "mt-1" : "mt-5")
+                  )}
+                >
                 {/* Avatar / hover-time gutter */}
                 {isGrouped ? (
                   <div
@@ -326,9 +359,10 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
                     {formatTime(message.timestamp)}
                   </span>
                 )}
-              </div>
-            </Fragment>
-          ))
+                </MessageEntrance>
+              </Fragment>
+            )
+          })
         )}
       </div>
 

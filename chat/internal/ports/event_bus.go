@@ -16,7 +16,7 @@ type Event struct {
 
 type MessageCreatedEvent struct {
 	Event
-	Message domain.Message
+	Message domain.MessageWithUser
 }
 
 type TypingEvent struct {

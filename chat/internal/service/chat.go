@@ -66,6 +66,11 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 		}
 	}
 
+	user, err := s.repo.GetChatUserByID(ctx, req.UserID)
+	if err != nil {
+		return ports.CreateMessageResponse{}, err
+	}
+
 	newMessage := domain.Message{
 		ID:        uuid.New().String(),
 		CreatedAt: time.Now(),
@@ -81,8 +86,11 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 	}
 
 	err = s.publisher.PublishMessagePosted(ctx, ports.MessageCreatedEvent{
-		Event:   ports.Event{ID: uuid.New().String()},
-		Message: message,
+		Event: ports.Event{ID: uuid.New().String()},
+		Message: domain.MessageWithUser{
+			Message: message,
+			User:    user,
+		},
 	})
 	if err != nil {
 		return ports.CreateMessageResponse{}, err

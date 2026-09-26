@@ -188,10 +188,7 @@ func (c *ChatWSClient) broadcast(ctx context.Context, msg message, filterFunc fu
 func (c *ChatWSClient) broadcastMessage(ctx context.Context, evt ports.MessageCreatedEvent) error {
 	eventCtx := logging.WithEventValue(context.Background(), evt.ID)
 
-	var responseDTO CreateMessageResponse
-	responseDTO.FromServiceResponse(ports.CreateMessageResponse{
-		Message: evt.Message,
-	})
+	responseDTO := ToMessageResponse(evt.Message)
 
 	err := c.broadcast(eventCtx, message{
 		Event:   "message",

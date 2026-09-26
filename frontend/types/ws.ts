@@ -1,16 +1,11 @@
+import type { Message } from "@/types/chat";
+
 export type WebSocketEvent<TContent = unknown> = {
   event: string;
   content: TContent;
 };
 
-export type ChatMessageContent = {
-  id: string;
-  created_at: string;
-  type_of: string;
-  content: string;
-  channel_id: string;
-  user_id: string;
-};
+export type ChatMessageContent = Message;
 
 export type SendChatMessageEvent = WebSocketEvent<{
   server_id: string;

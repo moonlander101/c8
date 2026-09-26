@@ -44,6 +44,7 @@ export default function ChatPage() {
           typeOf: m.type_of,
           timestamp: new Date(m.created_at),
           isCurrentUser: m.user.id === userId,
+          animateEntrance: m.source === "websocket",
         })),
     [messagesData, userId]
   )
@@ -65,7 +66,11 @@ export default function ChatPage() {
             <p className="text-muted-foreground">Loading messages...</p>
           </div>
         ) : (
-          <Conversation chatId={selectedChatId} initialMessages={initialMessages} />
+          <Conversation
+            key={selectedChatId}
+            chatId={selectedChatId}
+            initialMessages={initialMessages}
+          />
         )
       ) : (
         <div className="flex items-center justify-center w-full h-full">

@@ -1,4 +1,8 @@
-import { messageQueryKeys } from "@/repositories/chat.repository";
+import {
+  messageQueryKeys,
+  type CachedMessage,
+  type MessagesResponse,
+} from "@/repositories/chat.repository";
 import { setTyping, clearTyping } from "@/lib/typing-store";
 import type {
   ChatMessageContent,
@@ -10,11 +14,24 @@ import type { QueryClient } from "@tanstack/react-query";
 function isChatMessageContent(
   content: unknown,
 ): content is ChatMessageContent {
+  if (typeof content !== "object" || content === null) {
+    return false;
+  }
+
+  const message = content as Record<string, unknown>;
+  const user = message.user;
+
   return (
-    typeof content === "object" &&
-    content !== null &&
-    "channel_id" in content &&
-    typeof content.channel_id === "string"
+    typeof message.id === "string" &&
+    typeof message.created_at === "string" &&
+    (message.type_of === "text" || message.type_of === "image") &&
+    typeof message.content === "string" &&
+    typeof message.channel_id === "string" &&
+    typeof user === "object" &&
+    user !== null &&
+    typeof (user as Record<string, unknown>).id === "string" &&
+    typeof (user as Record<string, unknown>).username === "string" &&
+    typeof (user as Record<string, unknown>).role_id === "string"
   );
 }
 
@@ -43,11 +60,34 @@ export function handleChatMessage(
     throw new Error("Invalid chat message content");
   }
 
-  void queryClient.invalidateQueries({
+  const incomingMessage: CachedMessage = {
+    ...content,
+    source: "websocket",
+  };
+
+  const matchingQueries = queryClient.getQueryCache().findAll({
     queryKey: messageQueryKeys.all,
     predicate: ({ queryKey }) =>
-      queryKey[3] === content.channel_id,
+      queryKey[3] === content.channel_id && queryKey[4] === 1,
   });
+
+  for (const query of matchingQueries) {
+    const requestedCount = typeof query.queryKey[5] === "number"
+      ? query.queryKey[5]
+      : 50;
+
+    queryClient.setQueryData<MessagesResponse>(query.queryKey, (current) => {
+      if (!current || current.messages.some((message) => message.id === content.id)) {
+        return current;
+      }
+
+      return {
+        ...current,
+        messages: [incomingMessage, ...current.messages].slice(0, requestedCount),
+        total_count: current.total_count + 1,
+      };
+    });
+  }
 }
 
 export function handleTyping(content: unknown) {

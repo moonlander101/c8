@@ -75,8 +75,12 @@ export const useFetchCategories = function (serverId: string | null) {
   })
 }
 
-interface MessagesResponse {
-  messages: Message[]
+export type CachedMessage = Message & {
+  source?: "websocket"
+}
+
+export interface MessagesResponse {
+  messages: CachedMessage[]
   total_count: number
   page: number
 }
