@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLogin } from "@/repositories/auth.repository";
 import { AxiosError } from "axios";
 import { toast } from "sonner";
-import { ArrowRight, Github, Hexagon, KeyRound, Mail, ShieldAlert, Sparkles } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
@@ -72,13 +72,20 @@ export default function LoginPage() {
 
         {/* Top: Logo */}
         <div className="relative z-10 flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-3 hover:opacity-80 transition-opacity">
-            <div 
-              className="w-12 h-12 bg-white flex items-center justify-center shadow-[0_0_30px_rgba(255,255,255,0.2)] text-[#04151c]"
-              style={{ clipPath: 'polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)' }}
-            >
-              <span className="text-xl font-extrabold tracking-tighter">C8</span>
-            </div>
+          <Link
+            href="/"
+            aria-label="C8 home"
+            className="inline-flex items-center gap-3 rounded-md hover:opacity-80 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#04151c]"
+          >
+            <Image
+              src="/logo-white.png"
+              alt=""
+              width={52}
+              height={52}
+              priority
+              className="size-12 object-contain drop-shadow-[0_0_18px_rgba(255,255,255,0.2)]"
+            />
+            <span className="text-xl font-semibold tracking-tight text-white">C8</span>
           </Link>
           
           {/* <div className="px-4 py-1.5 rounded-full border border-white/10 bg-white/5 backdrop-blur-md text-xs font-medium tracking-wide text-white/70 flex items-center gap-2">
@@ -97,7 +104,7 @@ export default function LoginPage() {
               </span>
             </h2>
             <p className="mt-8 text-xl text-white/60 leading-relaxed max-w-lg font-light">
-              Stop context switching. Connect to your team's unified architecture to access chat, living docs, and code reviews in a single frictionless environment.
+              Stop context switching. Connect to your team&apos;s unified architecture to access chat, living docs, and code reviews in a single frictionless environment.
             </p>
           </div>
           
@@ -123,12 +130,31 @@ export default function LoginPage() {
           
           {/* Mobile Logo */}
           <div className="lg:hidden flex mb-10">
-            <div 
-              className="w-10 h-10 bg-primary flex items-center justify-center"
-              style={{ clipPath: 'polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)' }}
+            <Link
+              href="/"
+              aria-label="C8 home"
+              className="inline-flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              <span className="text-lg font-extrabold text-primary-foreground tracking-tighter">C8</span>
-            </div>
+              <Image
+                src="/logo.png"
+                alt=""
+                width={44}
+                height={44}
+                priority
+                className="size-10 object-contain dark:hidden"
+              />
+              <Image
+                src="/logo-white.png"
+                alt=""
+                width={44}
+                height={44}
+                priority
+                className="hidden size-10 object-contain dark:block"
+              />
+              <span className="text-lg font-semibold tracking-tight text-primary dark:text-foreground">
+                C8
+              </span>
+            </Link>
           </div>
 
           <div className="text-left mb-8 hidden lg:block">
@@ -192,7 +218,7 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-8 text-center text-xs text-muted-foreground">
-            Don't have an account?{" "}
+            Don&apos;t have an account?{" "}
             <Link href="#" className="text-foreground font-medium hover:underline underline-offset-4 transition-all">
               Sign Up
             </Link>

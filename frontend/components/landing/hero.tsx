@@ -2,6 +2,7 @@
 
 import { ArrowRight, BookOpen, GitPullRequest, MessageSquare } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 
 export function Hero() {
@@ -16,7 +17,7 @@ export function Hero() {
           {/* Left Content - Minimal */}
           <div className="flex flex-col justify-center max-w-xl z-20">
             <h1 className="text-5xl sm:text-6xl lg:text-7xl font-semibold tracking-tight text-foreground leading-[1.05]">
-              Your team's <br />
+              Your team&apos;s <br />
               <span className="text-primary">unified workspace.</span>
             </h1>
             
@@ -64,12 +65,18 @@ export function Hero() {
               {/* Central Hub Glow */}
               <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 bg-primary/20 blur-2xl rounded-full z-30 pointer-events-none" />
 
-              {/* Central Hub: C8 Solid Octagon */}
+              {/* Central Hub */}
               <div 
                 className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 bg-primary flex items-center justify-center z-40 shadow-[0_0_40px_rgba(var(--primary),0.4)] transition-transform hover:scale-105 duration-300"
                 style={{ clipPath: 'polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)' }}
               >
-                <span className="text-5xl font-extrabold text-primary-foreground tracking-tighter">C8</span>
+                <Image
+                  src="/logo-white.png"
+                  alt="C8"
+                  width={104}
+                  height={104}
+                  className="size-24 object-contain"
+                />
               </div>
 
               {/* App 1: Docs (Top) */}
