@@ -1,15 +1,13 @@
 import client from "@/lib/api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import axios from "axios"
-import { Category, Message } from "@/types/chat"
+import type { Category, Message, Channel, ChannelType } from "@/types/chat"
 import type { ApiError } from "@/types/api"
 
 const BASE_URL = "http://localhost:8080"
 
 const MEDIA_URL_STALE_TIME = 4 * 60 * 1000
 
-export type { Category }
-export type { Message }
 export type { ApiError }
 
 function throwApiError(err: unknown): never {
@@ -50,6 +48,38 @@ export const useCreateCategory = function () {
     mutationFn: createCategory,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["fetchCategories"] })
+    },
+  })
+}
+
+interface CreateChannelInput {
+  serverId: string
+  categoryId: string
+  name: string
+  type: ChannelType
+}
+
+export const useCreateChannel = function () {
+  const queryClient = useQueryClient()
+
+  const createChannel = async function (input: CreateChannelInput): Promise<Channel> {
+    try {
+      const response = await client.post<Channel>(BASE_URL + "/channels", {
+        server_id: input.serverId,
+        category_id: input.categoryId,
+        name: input.name,
+        type: input.type,
+      })
+      return response.data
+    } catch (err) {
+      throwApiError(err)
+    }
+  }
+
+  return useMutation({
+    mutationFn: createChannel,
+    onSuccess: (_channel, input) => {
+      queryClient.invalidateQueries({ queryKey: ["fetchCategories", input.serverId] })
     },
   })
 }

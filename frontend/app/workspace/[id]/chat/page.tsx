@@ -2,10 +2,11 @@
 
 import { ChatLayout } from "@/components/chat/chat-layout"
 import { Conversation } from "@/components/chat/conversation"
-import { useFetchCategories, useFetchMessages, type Category } from "@/repositories/chat.repository"
+import { useFetchCategories, useFetchMessages } from "@/repositories/chat.repository"
 import { useMemo, useState } from "react"
 import { useWorkspace } from "@/contexts/workspace"
 import { useAuth } from "@/hooks/use-auth"
+import type { Category } from "@/types/chat"
 
 function findSelectedChannel(categories: Category[], selectedChatId: string | null) {
   if (!selectedChatId) return null

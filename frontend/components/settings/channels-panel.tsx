@@ -15,6 +15,7 @@ import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { useWorkspace } from "@/contexts/workspace"
 import { useCreateCategory, useFetchCategories } from "@/repositories/chat.repository"
+import { CreateChannelDialog } from "@/components/settings/create-channel-dialog"
 import { ICON_BY_URN, PRESET_ICONS } from "@/lib/icons"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -27,34 +28,36 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import type { Category } from "@/types/chat"
 
 export function ChannelsPanel() {
   const workspace = useWorkspace()
   const { data: categories = [], isLoading, isError } = useFetchCategories(workspace?.id ?? null)
-  const { mutate: createCategory, isPending } = useCreateCategory()
+  const { mutate: createCategory, isPending: isCreatingCategory } = useCreateCategory()
 
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [name, setName] = useState("")
-  const [icon, setIcon] = useState(PRESET_ICONS[0].urn)
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false)
+  const [categoryName, setCategoryName] = useState("")
+  const [categoryIcon, setCategoryIcon] = useState(PRESET_ICONS[0].urn)
+  const [selectedCategory, setSelectedCategory] = useState<Pick<Category, "id" | "name"> | null>(null)
 
-  const resetForm = () => {
-    setName("")
-    setIcon(PRESET_ICONS[0].urn)
+  const resetCategoryForm = () => {
+    setCategoryName("")
+    setCategoryIcon(PRESET_ICONS[0].urn)
   }
 
-  const handleCreate = () => {
-    const trimmed = name.trim()
+  const handleCreateCategory = () => {
+    const trimmed = categoryName.trim()
     if (!trimmed) {
       toast.error("Please provide a category name.")
       return
     }
     createCategory(
-      { serverId: workspace!.id, name: trimmed, icon },
+      { serverId: workspace!.id, name: trimmed, icon: categoryIcon },
       {
         onSuccess: () => {
           toast.success(`Category "${trimmed}" created.`)
-          setDialogOpen(false)
-          resetForm()
+          setCategoryDialogOpen(false)
+          resetCategoryForm()
         },
         onError: (err) => {
           const apiError = err as { code?: string; message?: string }
@@ -77,7 +80,7 @@ export function ChannelsPanel() {
             Organize channels into categories for this workspace.
           </p>
         </div>
-        <Button size="sm" onClick={() => setDialogOpen(true)}>
+        <Button size="sm" onClick={() => setCategoryDialogOpen(true)}>
           <FolderPlus />
           Create category
         </Button>
@@ -118,7 +121,7 @@ export function ChannelsPanel() {
                     variant="ghost"
                     size="icon-sm"
                     className="text-muted-foreground"
-                    onClick={() => handleStub("Adding channels")}
+                    onClick={() => setSelectedCategory({ id: category.id, name: category.name })}
                   >
                     <Plus />
                     <span className="sr-only">Add channel</span>
@@ -181,7 +184,7 @@ export function ChannelsPanel() {
         </div>
       )}
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Create category</DialogTitle>
@@ -193,8 +196,8 @@ export function ChannelsPanel() {
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium">Name</span>
               <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                value={categoryName}
+                onChange={(e) => setCategoryName(e.target.value)}
                 placeholder="e.g. General"
                 maxLength={32}
               />
@@ -208,11 +211,11 @@ export function ChannelsPanel() {
                     title={label}
                     className={cn(
                       "flex aspect-square items-center justify-center rounded-lg border transition-colors",
-                      icon === urn
+                      categoryIcon === urn
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-border text-muted-foreground hover:bg-muted/60"
                     )}
-                    onClick={() => setIcon(urn)}
+                    onClick={() => setCategoryIcon(urn)}
                   >
                     <PresetIcon className="size-4" />
                   </button>
@@ -221,16 +224,25 @@ export function ChannelsPanel() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={isPending}>
+            <Button variant="outline" onClick={() => setCategoryDialogOpen(false)} disabled={isCreatingCategory}>
               Cancel
             </Button>
-            <Button onClick={handleCreate} disabled={isPending}>
-              {isPending ? <Loader2 className="animate-spin" /> : <FolderPlus />}
+            <Button onClick={handleCreateCategory} disabled={isCreatingCategory}>
+              {isCreatingCategory ? <Loader2 className="animate-spin" /> : <FolderPlus />}
               Create
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <CreateChannelDialog
+        open={selectedCategory !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedCategory(null)
+        }}
+        serverId={workspace?.id ?? ""}
+        category={selectedCategory}
+      />
     </section>
   )
 }

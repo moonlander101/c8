@@ -1,8 +1,10 @@
+export type ChannelType = "text" | "voice"
+
 export type Channel = {
   id: string
   category_id: string
   name: string
-  type: string
+  type: ChannelType
   created_at: string
 }
 

@@ -182,6 +182,37 @@ func (h *HTTPHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(responseDTO)
 }
 
+func (h *HTTPHandler) CreateChannel(w http.ResponseWriter, r *http.Request) {
+	user, err := h.service.AuthorizeRequest(r.Context(), r.Header.Get("Authorization"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	var req CreateChannelRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	if err := req.Validate(); err != nil {
+		writeJSON(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	result, err := h.service.CreateChannel(r.Context(), req.ToCommand(user.ID))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	responseDTO := ToChannelResponse(result.Channel)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(responseDTO)
+}
+
 func (h *HTTPHandler) UploadMedia(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, upload.MaxImageUploadBytes)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {

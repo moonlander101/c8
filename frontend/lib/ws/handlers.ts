@@ -35,6 +35,7 @@ function isChatMessageContent(
   );
 }
 
+// TODO: ZOD or something at somepoint instead of ts
 function isTypingContent(
   content: unknown,
 ): content is TypingContent {

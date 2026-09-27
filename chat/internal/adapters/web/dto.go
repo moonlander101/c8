@@ -321,3 +321,38 @@ func FromServiceResponse(res ports.CreateCategoryRes) CreateCategoryResponse {
 		ServerID: res.ServerID,
 	}
 }
+
+type CreateChannelRequest struct {
+	ServerID   string `json:"server_id"`
+	CategoryID string `json:"category_id"`
+	Name       string `json:"name"`
+	Type       string `json:"type"`
+}
+
+func (r *CreateChannelRequest) Validate() error {
+	if r.ServerID == "" {
+		return errors.New("server_id is required")
+	}
+	if r.CategoryID == "" {
+		return errors.New("category_id is required")
+	}
+	if r.Name == "" {
+		return errors.New("name is required")
+	}
+	if r.Type != domain.ChannelTypeText && r.Type != domain.ChannelTypeVoice {
+		return errors.New("type must be one of: text, voice")
+	}
+	return nil
+}
+
+func (r *CreateChannelRequest) ToCommand(userID string) ports.CreateChannelCmd {
+	return ports.CreateChannelCmd{
+		ServerID:   r.ServerID,
+		CategoryID: r.CategoryID,
+		Name:       r.Name,
+		Type:       r.Type,
+		AuthDetails: ports.AuthDetails{
+			UserID: userID,
+		},
+	}
+}

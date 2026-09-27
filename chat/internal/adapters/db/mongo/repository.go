@@ -137,6 +137,36 @@ func (r *Repository) CreateCategory(ctx context.Context, category domain.Categor
 	return nil
 }
 
+func (r *Repository) CreateChannel(ctx context.Context, channel domain.Channel) error {
+	collection := r.database.Collection("channels")
+
+	channelRec := ChannelFromDomain(&channel)
+
+	_, err := collection.InsertOne(ctx, channelRec)
+	if err != nil {
+		return mapInfraError(err)
+	}
+
+	return nil
+}
+
+func (r *Repository) GetCategoryServerID(ctx context.Context, categoryID string) (string, error) {
+	var category struct {
+		ServerID string `bson:"server_id"`
+	}
+	err := r.database.Collection("categories").FindOne(ctx, bson.D{
+		{Key: "_id", Value: categoryID},
+	}).Decode(&category)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return "", nil
+		}
+		return "", mapInfraError(err)
+	}
+
+	return category.ServerID, nil
+}
+
 func (r *Repository) GetChannelServerID(ctx context.Context, channelID string) (string, error) {
 	var channel struct {
 		CategoryID string `bson:"category_id"`
