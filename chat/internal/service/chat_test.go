@@ -15,18 +15,39 @@ type channelRepositoryStub struct {
 	categoryServerErr error
 	createChannelErr  error
 	createdChannel    domain.Channel
+	message           domain.Message
+	messageErr        error
+	channelServerID   string
+	change            domain.ReactionChange
+	changeErr         error
+	receivedReaction  domain.MessageReaction
+	receivedOperation string
 }
 
 func (r *channelRepositoryStub) GetAllCategoriesByServerID(context.Context, string) ([]domain.CategoryWithChannels, error) {
 	return nil, nil
 }
 
-func (r *channelRepositoryStub) GetMessagesByChannelID(context.Context, string, int, int) ([]domain.MessageWithUser, int, error) {
+func (r *channelRepositoryStub) GetMessagesByChannelID(context.Context, string, string, int, int) ([]domain.MessageWithUser, int, error) {
 	return nil, 0, nil
 }
 
 func (r *channelRepositoryStub) CreateMessage(_ context.Context, message domain.Message) (domain.Message, error) {
 	return message, nil
+}
+
+func (r *channelRepositoryStub) GetMessageByID(context.Context, string) (domain.Message, error) {
+	return r.message, r.messageErr
+}
+
+func (r *channelRepositoryStub) ChangeReaction(_ context.Context, reaction domain.MessageReaction, operation string) (domain.ReactionChange, error) {
+	r.receivedReaction = reaction
+	r.receivedOperation = operation
+	return r.change, r.changeErr
+}
+
+func (r *channelRepositoryStub) GetReactionUsers(context.Context, string, string, int, *domain.ReactionCursor) ([]domain.ReactionUser, int, *domain.ReactionCursor, error) {
+	return nil, 0, nil, nil
 }
 
 func (r *channelRepositoryStub) CreateCategory(context.Context, domain.Category) error {
@@ -47,7 +68,31 @@ func (r *channelRepositoryStub) GetCategoryServerID(context.Context, string) (st
 }
 
 func (r *channelRepositoryStub) GetChannelServerID(context.Context, string) (string, error) {
-	return "", nil
+	return r.channelServerID, nil
+}
+
+type eventPublisherStub struct {
+	reactionEvents            []ports.ReactionChangedEvent
+	reactionReplacementEvents []ports.ReactionReplacedEvent
+	err                       error
+}
+
+func (p *eventPublisherStub) PublishMessagePosted(context.Context, ports.MessageCreatedEvent) error {
+	return p.err
+}
+
+func (p *eventPublisherStub) PublishTyping(context.Context, ports.TypingEvent) error {
+	return p.err
+}
+
+func (p *eventPublisherStub) PublishReactionChanged(_ context.Context, event ports.ReactionChangedEvent) error {
+	p.reactionEvents = append(p.reactionEvents, event)
+	return p.err
+}
+
+func (p *eventPublisherStub) PublishReactionReplaced(_ context.Context, event ports.ReactionReplacedEvent) error {
+	p.reactionReplacementEvents = append(p.reactionReplacementEvents, event)
+	return p.err
 }
 
 type workspaceProviderStub struct {
@@ -240,5 +285,132 @@ func TestCreateChannelTrimsName(t *testing.T) {
 	}
 	if repo.createdChannel.Name != "General Chat" {
 		t.Fatalf("repository received name %q, want %q", repo.createdChannel.Name, "General Chat")
+	}
+}
+
+func TestChangeReactionPublishesCountTransitions(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name                  string
+		operation             string
+		change                domain.ReactionChange
+		wantReacted           bool
+		wantEvents            []ports.ReactionChangedEvent
+		wantReplacementEvents []ports.ReactionReplacedEvent
+	}{
+		{
+			name:      "adds the first reaction",
+			operation: domain.ReactionOperationAdd,
+			change: domain.ReactionChange{
+				Changed:           true,
+				CurrentReactionID: domain.ReactionThumbsUp,
+			},
+			wantReacted: true,
+			wantEvents: []ports.ReactionChangedEvent{{
+				ReactionID: domain.ReactionThumbsUp,
+				Operation:  domain.ReactionOperationAdd,
+				Delta:      1,
+			}},
+		},
+		{
+			name:      "replaces the current reaction",
+			operation: domain.ReactionOperationAdd,
+			change: domain.ReactionChange{
+				Changed:            true,
+				PreviousReactionID: domain.ReactionHeart,
+				CurrentReactionID:  domain.ReactionThumbsUp,
+			},
+			wantReacted: true,
+			wantReplacementEvents: []ports.ReactionReplacedEvent{{
+				PreviousReactionID: domain.ReactionHeart,
+				CurrentReactionID:  domain.ReactionThumbsUp,
+			}},
+		},
+		{
+			name:      "does not publish for a duplicate add",
+			operation: domain.ReactionOperationAdd,
+			change: domain.ReactionChange{
+				CurrentReactionID: domain.ReactionThumbsUp,
+			},
+			wantReacted: true,
+		},
+		{
+			name:      "removes the current reaction",
+			operation: domain.ReactionOperationRemove,
+			change: domain.ReactionChange{
+				Changed:            true,
+				PreviousReactionID: domain.ReactionThumbsUp,
+			},
+			wantEvents: []ports.ReactionChangedEvent{{
+				ReactionID: domain.ReactionThumbsUp,
+				Operation:  domain.ReactionOperationRemove,
+				Delta:      -1,
+			}},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			repo := &channelRepositoryStub{
+				message: domain.Message{
+					ID:        "message-1",
+					ChannelID: "channel-1",
+				},
+				channelServerID: "server-1",
+				change:          tt.change,
+			}
+			publisher := &eventPublisherStub{}
+			chatService := NewChatService(
+				repo,
+				nil,
+				publisher,
+				nil,
+				workspaceProviderStub{isMember: true},
+				nil,
+				nil,
+			)
+
+			result, err := chatService.ChangeReaction(context.Background(), ports.ChangeReactionCommand{
+				ServerID:   "server-1",
+				MessageID:  "message-1",
+				ChannelID:  "channel-1",
+				ReactionID: domain.ReactionThumbsUp,
+				Operation:  tt.operation,
+				AuthDetails: ports.AuthDetails{
+					UserID: "user-1",
+				},
+			})
+			if err != nil {
+				t.Fatalf("ChangeReaction() error = %v", err)
+			}
+			if result.Changed != tt.change.Changed || result.Reacted != tt.wantReacted || result.CurrentReactionID != tt.change.CurrentReactionID {
+				t.Fatalf("ChangeReaction() result = %+v", result)
+			}
+			if len(publisher.reactionEvents) != len(tt.wantEvents) {
+				t.Fatalf("published %d events, want %d", len(publisher.reactionEvents), len(tt.wantEvents))
+			}
+			for i, want := range tt.wantEvents {
+				got := publisher.reactionEvents[i]
+				if got.MessageID != "message-1" || got.ChannelID != "channel-1" || got.UserID != "user-1" ||
+					got.ReactionID != want.ReactionID || got.Operation != want.Operation || got.Delta != want.Delta {
+					t.Fatalf("event %d = %+v, want transition %+v", i, got, want)
+				}
+			}
+			if len(publisher.reactionReplacementEvents) != len(tt.wantReplacementEvents) {
+				t.Fatalf("published %d replacement events, want %d", len(publisher.reactionReplacementEvents), len(tt.wantReplacementEvents))
+			}
+			for i, want := range tt.wantReplacementEvents {
+				got := publisher.reactionReplacementEvents[i]
+				if got.MessageID != "message-1" || got.ChannelID != "channel-1" || got.UserID != "user-1" ||
+					got.PreviousReactionID != want.PreviousReactionID || got.CurrentReactionID != want.CurrentReactionID {
+					t.Fatalf("replacement event %d = %+v, want transition %+v", i, got, want)
+				}
+			}
+			if repo.receivedOperation != tt.operation || repo.receivedReaction.ReactionID != domain.ReactionThumbsUp {
+				t.Fatalf("repository received operation %q and reaction %+v", repo.receivedOperation, repo.receivedReaction)
+			}
+		})
 	}
 }

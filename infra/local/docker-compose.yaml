@@ -3,12 +3,38 @@ services:
     image: mongo:8.0
     container_name: c8-mongo
     ports:
-      - "57017:27017"
+      - "57017:57017"
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
       MONGO_INITDB_ROOT_PASSWORD: password
+    entrypoint:
+    - /bin/bash
+    - -c
+    - |
+      echo "c8LocalReplicaSetKeyThatIsLongEnoughForMongoDB" > /tmp/mongo-keyfile
+      chown mongodb:mongodb /tmp/mongo-keyfile
+      chmod 400 /tmp/mongo-keyfile
+      exec /usr/local/bin/docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --port 57017 --keyFile /tmp/mongo-keyfile
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --port 57017 --username admin --password password --authenticationDatabase admin --eval \"quit(db.adminCommand('ping').ok ? 0 : 2)\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     volumes:
       - mongo_data:/data/db
+
+  mongo-init:
+    image: mongo:8.0
+    container_name: c8-mongo-init
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - >
+        mongosh "mongodb://admin:password@mongo:57017/admin?directConnection=true" --quiet --eval
+        "try { rs.status() } catch (error) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:57017'}]}) }"
 
   redis:
     image: redis:7-alpine

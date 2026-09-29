@@ -7,6 +7,7 @@ import (
 	"github.com/moonlander101/c8-chat/internal/domain"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 type Repository struct {
@@ -16,6 +17,48 @@ type Repository struct {
 
 func NewRepository(client *mongo.Client) *Repository {
 	return &Repository{client: client, database: client.Database("c8-chat")}
+}
+
+func (r *Repository) EnsureIndexes(ctx context.Context) error {
+	_, err := r.database.Collection("message_reactions").Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			Keys: bson.D{
+				{Key: "message_id", Value: 1},
+				{Key: "user_id", Value: 1},
+			},
+			Options: options.Index().SetName("message_user_unique").SetUnique(true),
+		},
+		{
+			Keys: bson.D{
+				{Key: "message_id", Value: 1},
+				{Key: "reaction_id", Value: 1},
+				{Key: "created_at", Value: 1},
+				{Key: "_id", Value: 1},
+			},
+			Options: options.Index().SetName("reaction_users_pagination"),
+		},
+		{
+			Keys: bson.D{
+				{Key: "channel_id", Value: 1},
+				{Key: "message_id", Value: 1},
+			},
+			Options: options.Index().SetName("channel_message_cleanup"),
+		},
+	})
+	if err != nil {
+		return mapInfraError(err)
+	}
+
+	err = r.database.Collection("message_reactions").Indexes().DropOne(ctx, "message_user_reaction_unique")
+	if err != nil && !isIndexNotFound(err) {
+		return mapInfraError(err)
+	}
+	return nil
+}
+
+func isIndexNotFound(err error) bool {
+	var commandError mongo.CommandError
+	return errors.As(err, &commandError) && commandError.Code == 27
 }
 
 func (r *Repository) GetAllCategoriesByServerID(ctx context.Context, serverID string) ([]domain.CategoryWithChannels, error) {
@@ -49,7 +92,7 @@ func (r *Repository) GetAllCategoriesByServerID(ctx context.Context, serverID st
 	return domains, nil
 }
 
-func (r *Repository) GetMessagesByChannelID(ctx context.Context, channelID string, page int, count int) ([]domain.MessageWithUser, int, error) {
+func (r *Repository) GetMessagesByChannelID(ctx context.Context, channelID, userID string, page int, count int) ([]domain.MessageWithUser, int, error) {
 	collection := r.database.Collection("messages")
 
 	skip := (page - 1) * count
@@ -71,6 +114,31 @@ func (r *Repository) GetMessagesByChannelID(ctx context.Context, channelID strin
 		bson.D{{Key: "$sort", Value: bson.D{{Key: "created_at", Value: -1}}}},
 		bson.D{{Key: "$skip", Value: skip}},
 		bson.D{{Key: "$limit", Value: limit}},
+		bson.D{{Key: "$lookup", Value: bson.D{
+			{Key: "from", Value: "message_reactions"},
+			{Key: "let", Value: bson.D{{Key: "message_id", Value: "$_id"}}},
+			{Key: "pipeline", Value: bson.A{
+				bson.D{{Key: "$match", Value: bson.D{
+					{Key: "$expr", Value: bson.D{
+						{Key: "$and", Value: bson.A{
+							bson.D{{Key: "$eq", Value: bson.A{"$message_id", "$$message_id"}}},
+							bson.D{{Key: "$eq", Value: bson.A{"$user_id", userID}}},
+						}},
+					}},
+				}}},
+				bson.D{{Key: "$project", Value: bson.D{
+					{Key: "_id", Value: 0},
+					{Key: "reaction_id", Value: 1},
+				}}},
+				bson.D{{Key: "$limit", Value: 1}},
+			}},
+			{Key: "as", Value: "my_reaction"},
+		}}},
+		bson.D{{Key: "$set", Value: bson.D{
+			{Key: "my_reaction", Value: bson.D{
+				{Key: "$arrayElemAt", Value: bson.A{"$my_reaction.reaction_id", 0}},
+			}},
+		}}},
 	}
 
 	cursor, err := collection.Aggregate(ctx, pipeline)
@@ -107,6 +175,225 @@ func (r *Repository) CreateMessage(ctx context.Context, message domain.Message) 
 		return domain.Message{}, mapInfraError(err)
 	}
 	return message, nil
+}
+
+func (r *Repository) GetMessageByID(ctx context.Context, messageID string) (domain.Message, error) {
+	var message MessageDTO
+	err := r.database.Collection("messages").FindOne(ctx, bson.D{{Key: "_id", Value: messageID}}).Decode(&message)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return domain.Message{}, domain.ErrMessageNotFound
+		}
+		return domain.Message{}, mapInfraError(err)
+	}
+	return *message.ToDomain(), nil
+}
+
+func (r *Repository) ChangeReaction(ctx context.Context, reaction domain.MessageReaction, operation string) (domain.ReactionChange, error) {
+	session, err := r.client.StartSession()
+	if err != nil {
+		return domain.ReactionChange{}, mapInfraError(err)
+	}
+	defer session.EndSession(ctx)
+
+	result, err := session.WithTransaction(ctx, func(txCtx context.Context) (any, error) {
+		reactions := r.database.Collection("message_reactions")
+		userReactionFilter := bson.D{
+			{Key: "message_id", Value: reaction.MessageID},
+			{Key: "user_id", Value: reaction.UserID},
+		}
+		var existing MessageReactionDTO
+		findErr := reactions.FindOne(txCtx, userReactionFilter).Decode(&existing)
+		hasExisting := findErr == nil
+		if findErr != nil && !errors.Is(findErr, mongo.ErrNoDocuments) {
+			return nil, findErr
+		}
+
+		if operation == domain.ReactionOperationAdd {
+			if hasExisting && existing.ReactionID == reaction.ReactionID {
+				return domain.ReactionChange{CurrentReactionID: existing.ReactionID}, nil
+			}
+
+			if hasExisting {
+				_, updateErr := reactions.UpdateOne(txCtx,
+					bson.D{{Key: "_id", Value: existing.ID}},
+					bson.D{{Key: "$set", Value: bson.D{
+						{Key: "channel_id", Value: reaction.ChannelID},
+						{Key: "reaction_id", Value: reaction.ReactionID},
+						{Key: "created_at", Value: reaction.CreatedAt},
+					}}},
+				)
+				if updateErr != nil {
+					return nil, updateErr
+				}
+				if updateErr := r.applyReactionCountDeltas(txCtx, reaction.MessageID, map[string]int{
+					existing.ReactionID: -1,
+					reaction.ReactionID: 1,
+				}); updateErr != nil {
+					return nil, updateErr
+				}
+				return domain.ReactionChange{
+					Changed:            true,
+					PreviousReactionID: existing.ReactionID,
+					CurrentReactionID:  reaction.ReactionID,
+				}, nil
+			}
+
+			if _, insertErr := reactions.InsertOne(txCtx, MessageReactionFromDomain(&reaction)); insertErr != nil {
+				return nil, insertErr
+			}
+			if updateErr := r.applyReactionCountDeltas(txCtx, reaction.MessageID, map[string]int{
+				reaction.ReactionID: 1,
+			}); updateErr != nil {
+				return nil, updateErr
+			}
+			return domain.ReactionChange{
+				Changed:           true,
+				CurrentReactionID: reaction.ReactionID,
+			}, nil
+		}
+
+		if !hasExisting || existing.ReactionID != reaction.ReactionID {
+			change := domain.ReactionChange{}
+			if hasExisting {
+				change.CurrentReactionID = existing.ReactionID
+			}
+			return change, nil
+		}
+		if _, deleteErr := reactions.DeleteOne(txCtx, bson.D{{Key: "_id", Value: existing.ID}}); deleteErr != nil {
+			return nil, deleteErr
+		}
+		if updateErr := r.applyReactionCountDeltas(txCtx, reaction.MessageID, map[string]int{
+			existing.ReactionID: -1,
+		}); updateErr != nil {
+			return nil, updateErr
+		}
+		return domain.ReactionChange{
+			Changed:            true,
+			PreviousReactionID: existing.ReactionID,
+		}, nil
+	})
+	if err != nil {
+		if operation == domain.ReactionOperationAdd && mongo.IsDuplicateKeyError(err) {
+			var existing MessageReactionDTO
+			findErr := r.database.Collection("message_reactions").FindOne(ctx, bson.D{
+				{Key: "message_id", Value: reaction.MessageID},
+				{Key: "user_id", Value: reaction.UserID},
+			}).Decode(&existing)
+			if findErr == nil {
+				return domain.ReactionChange{CurrentReactionID: existing.ReactionID}, nil
+			}
+		}
+		if errors.Is(err, domain.ErrMessageNotFound) {
+			return domain.ReactionChange{}, err
+		}
+		return domain.ReactionChange{}, mapInfraError(err)
+	}
+
+	change, ok := result.(domain.ReactionChange)
+	if !ok {
+		return domain.ReactionChange{}, mapInfraError(errors.New("reaction transaction returned an invalid result"))
+	}
+	return change, nil
+}
+
+func (r *Repository) applyReactionCountDeltas(ctx context.Context, messageID string, deltas map[string]int) error {
+	increments := make(bson.D, 0, len(deltas))
+	for reactionID, delta := range deltas {
+		increments = append(increments, bson.E{Key: "reactions." + reactionID, Value: delta})
+	}
+	result, err := r.database.Collection("messages").UpdateOne(ctx,
+		bson.D{{Key: "_id", Value: messageID}},
+		bson.D{{Key: "$inc", Value: increments}},
+	)
+	if err != nil {
+		return err
+	}
+	if result.MatchedCount == 0 {
+		return domain.ErrMessageNotFound
+	}
+
+	for reactionID, delta := range deltas {
+		if delta >= 0 {
+			continue
+		}
+		field := "reactions." + reactionID
+		if _, err := r.database.Collection("messages").UpdateOne(ctx,
+			bson.D{
+				{Key: "_id", Value: messageID},
+				{Key: field, Value: bson.D{{Key: "$lte", Value: 0}}},
+			},
+			bson.D{{Key: "$unset", Value: bson.D{{Key: field, Value: ""}}}},
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *Repository) GetReactionUsers(ctx context.Context, messageID, reactionID string, limit int, cursor *domain.ReactionCursor) ([]domain.ReactionUser, int, *domain.ReactionCursor, error) {
+	collection := r.database.Collection("message_reactions")
+	filter := bson.D{
+		{Key: "message_id", Value: messageID},
+		{Key: "reaction_id", Value: reactionID},
+	}
+	if cursor != nil {
+		filter = append(filter, bson.E{Key: "$or", Value: bson.A{
+			bson.D{{Key: "created_at", Value: bson.D{{Key: "$gt", Value: cursor.CreatedAt}}}},
+			bson.D{
+				{Key: "created_at", Value: cursor.CreatedAt},
+				{Key: "_id", Value: bson.D{{Key: "$gt", Value: cursor.ID}}},
+			},
+		}})
+	}
+
+	pipeline := bson.A{
+		bson.D{{Key: "$match", Value: filter}},
+		bson.D{{Key: "$sort", Value: bson.D{
+			{Key: "created_at", Value: 1},
+			{Key: "_id", Value: 1},
+		}}},
+		bson.D{{Key: "$limit", Value: limit + 1}},
+		bson.D{{Key: "$lookup", Value: bson.D{
+			{Key: "from", Value: "users"},
+			{Key: "localField", Value: "user_id"},
+			{Key: "foreignField", Value: "_id"},
+			{Key: "as", Value: "user"},
+		}}},
+		bson.D{{Key: "$unwind", Value: "$user"}},
+	}
+
+	resultCursor, err := collection.Aggregate(ctx, pipeline)
+	if err != nil {
+		return nil, 0, nil, mapInfraError(err)
+	}
+	defer resultCursor.Close(ctx)
+
+	var results []ReactionUserDTO
+	if err = resultCursor.All(ctx, &results); err != nil {
+		return nil, 0, nil, mapInfraError(err)
+	}
+
+	totalCount, err := collection.CountDocuments(ctx, bson.D{
+		{Key: "message_id", Value: messageID},
+		{Key: "reaction_id", Value: reactionID},
+	})
+	if err != nil {
+		return nil, 0, nil, mapInfraError(err)
+	}
+
+	var nextCursor *domain.ReactionCursor
+	if len(results) > limit {
+		results = results[:limit]
+		last := results[len(results)-1]
+		nextCursor = &domain.ReactionCursor{CreatedAt: last.CreatedAt, ID: last.ID}
+	}
+
+	users := make([]domain.ReactionUser, len(results))
+	for i, result := range results {
+		users[i] = result.ToDomain()
+	}
+	return users, int(totalCount), nextCursor, nil
 }
 
 func (r *Repository) GetChatUserByID(ctx context.Context, userID string) (domain.User, error) {

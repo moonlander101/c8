@@ -7,6 +7,8 @@ import {
 } from "@/lib/ws/handlers";
 import type { ClientWebSocketEvent } from "@/types/ws";
 import { useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/hooks/use-auth";
+import { messageQueryKeys } from "@/repositories/chat.repository";
 import {
   createContext,
   useCallback,
@@ -42,6 +44,7 @@ export function WebSocketProvider({
   children: ReactNode;
 }) {
   const queryClient = useQueryClient();
+  const { userId } = useAuth();
   const socketRef = useRef<WebSocket | null>(null);
   const [status, setStatus] =
     useState<ConnectionStatus>("disconnected");
@@ -69,10 +72,11 @@ export function WebSocketProvider({
     socket.addEventListener("open", () => {
       if (socketRef.current === socket) {
         setStatus("connected");
+        void queryClient.invalidateQueries({ queryKey: messageQueryKeys.all });
       }
     });
     socket.addEventListener("message", (messageEvent) => {
-      handleMessage(messageEvent, queryClient);
+      handleMessage(messageEvent, queryClient, userId);
     });
     socket.addEventListener("error", handleError);
     socket.addEventListener("close", () => {
@@ -82,7 +86,7 @@ export function WebSocketProvider({
         setStatus("disconnected");
       }
     });
-  }, [queryClient]);
+  }, [queryClient, userId]);
 
   const disconnect = useCallback(() => {
     const socket = socketRef.current;

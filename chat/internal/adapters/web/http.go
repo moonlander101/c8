@@ -119,6 +119,50 @@ func (h *HTTPHandler) ListMessages(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(responseDTO)
 }
 
+func (h *HTTPHandler) ListReactionUsers(w http.ResponseWriter, r *http.Request) {
+	user, err := h.service.AuthorizeRequest(r.Context(), r.Header.Get("Authorization"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	messageID := r.PathValue("message_id")
+	reactionID := r.PathValue("reaction_id")
+	if messageID == "" || reactionID == "" {
+		writeJSON(w, "message_id and reaction_id are required", http.StatusBadRequest)
+		return
+	}
+
+	limit := 20
+	if limitValue := r.URL.Query().Get("limit"); limitValue != "" {
+		parsed, parseErr := strconv.Atoi(limitValue)
+		if parseErr != nil || parsed < 1 || parsed > 50 {
+			writeJSON(w, "limit must be between 1 and 50", http.StatusBadRequest)
+			return
+		}
+		limit = parsed
+	}
+
+	result, err := h.service.ListReactionUsers(r.Context(), ports.ListReactionUsersCommand{
+		MessageID:  messageID,
+		ReactionID: reactionID,
+		Limit:      limit,
+		Cursor:     r.URL.Query().Get("cursor"),
+		AuthDetails: ports.AuthDetails{
+			UserID: user.ID,
+		},
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	var response ListReactionUsersResponse
+	response.FromServiceResponse(result)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
+}
+
 func (h *HTTPHandler) CreateMessage(w http.ResponseWriter, r *http.Request) {
 	user, err := h.service.AuthorizeRequest(r.Context(), r.Header.Get("Authorization"))
 	if err != nil {

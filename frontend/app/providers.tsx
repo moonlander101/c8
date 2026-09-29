@@ -14,8 +14,8 @@ export default function Providers({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <WebSocketProvider>
-        <AuthProvider>
+      <AuthProvider>
+        <WebSocketProvider>
           <ThemeProvider
             attribute="class"
             defaultTheme="system"
@@ -25,8 +25,8 @@ export default function Providers({
             {children}
             <ThemeToggle />
           </ThemeProvider>
-        </AuthProvider>
-      </WebSocketProvider>
+        </WebSocketProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

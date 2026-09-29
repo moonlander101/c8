@@ -67,6 +67,12 @@ func main() {
 	mediaRepo := mongo.NewMediaRepository(client)
 
 	repo := mongo.NewRepository(client)
+	indexCtx, indexCancel := context.WithTimeout(context.Background(), initTimeout)
+	err = repo.EnsureIndexes(indexCtx)
+	indexCancel()
+	if err != nil {
+		log.Fatal("Error initializing chat indexes: ", err)
+	}
 	service := service.NewChatService(repo, mediaRepo, redisClient, authClient, workspaceClient, mediaStore, logger)
 
 	wsClient := web.NewWSClient(service, redisClient, redisClient, logger)
@@ -78,6 +84,7 @@ func main() {
 	mux.HandleFunc("POST /categories", httpHandler.CreateCategory)
 	mux.HandleFunc("POST /channels", httpHandler.CreateChannel)
 	mux.HandleFunc("GET /messages", httpHandler.ListMessages)
+	mux.HandleFunc("GET /messages/{message_id}/reactions/{reaction_id}", httpHandler.ListReactionUsers)
 	mux.HandleFunc("POST /messages", httpHandler.CreateMessage)
 	mux.HandleFunc("POST /media", httpHandler.UploadMedia)
 	mux.HandleFunc("GET /media/{id}", httpHandler.GetMedia)

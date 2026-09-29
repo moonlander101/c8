@@ -1,7 +1,7 @@
 import client from "@/lib/api"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import axios from "axios"
-import type { Category, Message, Channel, ChannelType } from "@/types/chat"
+import type { Category, Message, Channel, ChannelType, ReactionId, ReactionUsersResponse } from "@/types/chat"
 import type { ApiError } from "@/types/api"
 
 const BASE_URL = "http://localhost:8080"
@@ -124,6 +124,50 @@ export const messageQueryKeys = {
     page: number,
     count: number,
   ) => ["fetchMessages", serverId, categoryId, channelId, page, count] as const,
+}
+
+export const reactionQueryKeys = {
+  all: ["messageReactions"] as const,
+  detail: (messageId: string, reactionId: ReactionId) =>
+    ["messageReactions", messageId, reactionId] as const,
+}
+
+async function fetchReactionUsers(
+  messageId: string,
+  reactionId: ReactionId,
+  cursor: string | null,
+): Promise<ReactionUsersResponse> {
+  try {
+    const response = await client.get<ReactionUsersResponse>(
+      `${BASE_URL}/messages/${encodeURIComponent(messageId)}/reactions/${encodeURIComponent(reactionId)}`,
+      {
+        params: {
+          limit: 20,
+          ...(cursor ? { cursor } : {}),
+        },
+      },
+    )
+    return response.data
+  } catch (err) {
+    throwApiError(err)
+  }
+}
+
+export function reactionUsersQueryOptions(messageId: string, reactionId: ReactionId) {
+  return infiniteQueryOptions({
+    queryKey: reactionQueryKeys.detail(messageId, reactionId),
+    queryFn: ({ pageParam }) => fetchReactionUsers(messageId, reactionId, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    staleTime: 15_000,
+  })
+}
+
+export function useReactionUsers(messageId: string, reactionId: ReactionId, enabled: boolean) {
+  return useInfiniteQuery({
+    ...reactionUsersQueryOptions(messageId, reactionId),
+    enabled,
+  })
 }
 
 export const useFetchMessages = function (

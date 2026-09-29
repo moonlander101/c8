@@ -1,4 +1,4 @@
-import type { Message } from "@/types/chat";
+import type { Message, ReactionId } from "@/types/chat";
 
 export type WebSocketEvent<TContent = unknown> = {
   event: string;
@@ -39,7 +39,42 @@ export type SendTypingEvent = WebSocketEvent<{
   event: "typing";
 };
 
+export type SendReactionEvent = WebSocketEvent<{
+  message_id: string;
+  channel_id: string;
+  reaction_id: ReactionId;
+  operation: "add" | "remove";
+}> & {
+  event: "reaction";
+};
+
+export type ReactionChangedContent = {
+  message_id: string;
+  channel_id: string;
+  reaction_id: ReactionId;
+  user_id: string;
+  operation: "add" | "remove";
+  delta: 1 | -1;
+};
+
+export type ReactionReplacedContent = {
+  message_id: string;
+  channel_id: string;
+  user_id: string;
+  previous_reaction_id: ReactionId;
+  current_reaction_id: ReactionId;
+};
+
+export type ReactionAckContent = {
+  message_id: string;
+  reaction_id: ReactionId;
+  current_reaction_id: ReactionId | null;
+  reacted: boolean;
+  changed: boolean;
+};
+
 export type ClientWebSocketEvent =
   | SendChatMessageEvent
   | JoinChannelEvent
-  | SendTypingEvent;
+  | SendTypingEvent
+  | SendReactionEvent;

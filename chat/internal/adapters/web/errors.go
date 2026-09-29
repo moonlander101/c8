@@ -34,13 +34,15 @@ func mapErrorToStatus(err error) int {
 	case errors.Is(err, domain.ErrInvalidInput),
 		errors.Is(err, domain.ErrCategoryNotInServer),
 		errors.Is(err, domain.ErrChannelNotInServer),
+		errors.Is(err, domain.ErrMessageNotInChannel),
 		errors.Is(err, domain.ErrUnsupportedFileType),
 		errors.Is(err, domain.ErrMediaTooLarge),
 		errors.Is(err, domain.ErrInvalidMedia):
 		return http.StatusBadRequest
 	case errors.Is(err, domain.ErrMediaNotFound),
 		errors.Is(err, domain.ErrCategoryNotFound),
-		errors.Is(err, domain.ErrChannelNotFound):
+		errors.Is(err, domain.ErrChannelNotFound),
+		errors.Is(err, domain.ErrMessageNotFound):
 		return http.StatusNotFound
 	case errors.Is(err, ports.ErrRepositoryTransient),
 		errors.Is(err, ports.ErrWorkspaceUnavailable):

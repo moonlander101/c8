@@ -39,6 +39,64 @@ type TypingResponse struct {
 	Typing    bool   `json:"typing"`
 }
 
+type ReactionRequest struct {
+	MessageID  string `json:"message_id"`
+	ChannelID  string `json:"channel_id"`
+	ReactionID string `json:"reaction_id"`
+	Operation  string `json:"operation"`
+}
+
+func (r *ReactionRequest) Validate() error {
+	if r.MessageID == "" || r.ChannelID == "" || r.ReactionID == "" {
+		return fmt.Errorf("%w : message_id, channel_id, and reaction_id are required", ErrInvalidEventJSON)
+	}
+	if !domain.AllowedReactions[r.ReactionID] {
+		return fmt.Errorf("%w : unsupported reaction_id", ErrInvalidEventJSON)
+	}
+	if r.Operation != domain.ReactionOperationAdd && r.Operation != domain.ReactionOperationRemove {
+		return fmt.Errorf("%w : operation must be one of: add, remove", ErrInvalidEventJSON)
+	}
+	return nil
+}
+
+func (r *ReactionRequest) ToCommand(serverID, userID string) ports.ChangeReactionCommand {
+	return ports.ChangeReactionCommand{
+		ServerID:   serverID,
+		MessageID:  r.MessageID,
+		ChannelID:  r.ChannelID,
+		ReactionID: r.ReactionID,
+		Operation:  r.Operation,
+		AuthDetails: ports.AuthDetails{
+			UserID: userID,
+		},
+	}
+}
+
+type ReactionChangedResponse struct {
+	MessageID  string `json:"message_id"`
+	ChannelID  string `json:"channel_id"`
+	ReactionID string `json:"reaction_id"`
+	UserID     string `json:"user_id"`
+	Operation  string `json:"operation"`
+	Delta      int    `json:"delta"`
+}
+
+type ReactionReplacedResponse struct {
+	MessageID          string `json:"message_id"`
+	ChannelID          string `json:"channel_id"`
+	UserID             string `json:"user_id"`
+	PreviousReactionID string `json:"previous_reaction_id"`
+	CurrentReactionID  string `json:"current_reaction_id"`
+}
+
+type ReactionAckResponse struct {
+	MessageID         string  `json:"message_id"`
+	ReactionID        string  `json:"reaction_id"`
+	CurrentReactionID *string `json:"current_reaction_id"`
+	Reacted           bool    `json:"reacted"`
+	Changed           bool    `json:"changed"`
+}
+
 type CreateMessageRequest struct {
 	ServerID  string `json:"server_id"`
 	ChannelID string `json:"channel_id"`
@@ -211,12 +269,14 @@ func (r *ListMessagesRequest) ToCommand(userID string) ports.ListMessagesCommand
 }
 
 type MessageResponse struct {
-	ID        string    `json:"id"`
-	CreatedAt time.Time `json:"created_at"`
-	TypeOf    string    `json:"type_of"`
-	Content   string    `json:"content"`
-	ChannelID string    `json:"channel_id"`
-	User      struct {
+	ID         string         `json:"id"`
+	CreatedAt  time.Time      `json:"created_at"`
+	TypeOf     string         `json:"type_of"`
+	Content    string         `json:"content"`
+	ChannelID  string         `json:"channel_id"`
+	Reactions  map[string]int `json:"reactions"`
+	MyReaction *string        `json:"my_reaction"`
+	User       struct {
 		ID       string `json:"id"`
 		Username string `json:"username"`
 		RoleID   string `json:"role_id"`
@@ -224,12 +284,18 @@ type MessageResponse struct {
 }
 
 func ToMessageResponse(m domain.MessageWithUser) MessageResponse {
+	reactions := m.Reactions
+	if reactions == nil {
+		reactions = map[string]int{}
+	}
 	return MessageResponse{
-		ID:        m.ID,
-		CreatedAt: m.CreatedAt,
-		TypeOf:    m.TypeOf,
-		Content:   m.Content,
-		ChannelID: m.ChannelID,
+		ID:         m.ID,
+		CreatedAt:  m.CreatedAt,
+		TypeOf:     m.TypeOf,
+		Content:    m.Content,
+		ChannelID:  m.ChannelID,
+		Reactions:  reactions,
+		MyReaction: m.MyReaction,
 		User: struct {
 			ID       string `json:"id"`
 			Username string `json:"username"`
@@ -240,6 +306,32 @@ func ToMessageResponse(m domain.MessageWithUser) MessageResponse {
 			RoleID:   m.User.RoleID,
 		},
 	}
+}
+
+type ReactionUserResponse struct {
+	ID       string `json:"id"`
+	Username string `json:"username"`
+	RoleID   string `json:"role_id"`
+}
+
+type ListReactionUsersResponse struct {
+	Users      []ReactionUserResponse `json:"users"`
+	TotalCount int                    `json:"total_count"`
+	NextCursor string                 `json:"next_cursor,omitempty"`
+}
+
+func (r *ListReactionUsersResponse) FromServiceResponse(response ports.ListReactionUsersResponse) {
+	users := make([]ReactionUserResponse, len(response.Users))
+	for i, user := range response.Users {
+		users[i] = ReactionUserResponse{
+			ID:       user.ID,
+			Username: user.Username,
+			RoleID:   user.RoleID,
+		}
+	}
+	r.Users = users
+	r.TotalCount = response.TotalCount
+	r.NextCursor = response.NextCursor
 }
 
 type ListMessagesResponse struct {

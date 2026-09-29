@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -45,7 +47,7 @@ func (s *ChatService) ListCategories(ctx context.Context, req ports.ListCategori
 }
 
 func (s *ChatService) ListMessages(ctx context.Context, req ports.ListMessagesCommand) (ports.ListMessagesResponse, error) {
-	messages, totalCount, err := s.repo.GetMessagesByChannelID(ctx, req.ChannelID, req.Page, req.Count)
+	messages, totalCount, err := s.repo.GetMessagesByChannelID(ctx, req.ChannelID, req.UserID, req.Page, req.Count)
 	if err != nil {
 		return ports.ListMessagesResponse{}, err
 	}
@@ -83,6 +85,7 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 		TypeOf:    req.TypeOf,
 		Content:   req.Content,
 		ChannelID: req.ChannelID,
+		Reactions: map[string]int{},
 	}
 
 	message, err := s.repo.CreateMessage(ctx, newMessage)
@@ -104,6 +107,172 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 	return ports.CreateMessageResponse{
 		Message: message,
 	}, nil
+}
+
+func (s *ChatService) ChangeReaction(ctx context.Context, req ports.ChangeReactionCommand) (ports.ChangeReactionResponse, error) {
+	if !domain.AllowedReactions[req.ReactionID] {
+		return ports.ChangeReactionResponse{}, fmt.Errorf("%w: unsupported reaction", domain.ErrInvalidInput)
+	}
+	if req.Operation != domain.ReactionOperationAdd && req.Operation != domain.ReactionOperationRemove {
+		return ports.ChangeReactionResponse{}, fmt.Errorf("%w: unsupported reaction operation", domain.ErrInvalidInput)
+	}
+
+	message, serverID, err := s.authorizeMessageAccess(ctx, req.UserID, req.MessageID)
+	if err != nil {
+		return ports.ChangeReactionResponse{}, err
+	}
+	if message.ChannelID != req.ChannelID {
+		return ports.ChangeReactionResponse{}, domain.ErrMessageNotInChannel
+	}
+	if serverID != req.ServerID {
+		return ports.ChangeReactionResponse{}, domain.ErrChannelNotInServer
+	}
+
+	change, err := s.repo.ChangeReaction(ctx, domain.MessageReaction{
+		ID:         uuid.NewString(),
+		MessageID:  req.MessageID,
+		ChannelID:  req.ChannelID,
+		UserID:     req.UserID,
+		ReactionID: req.ReactionID,
+		CreatedAt:  time.Now().UTC(),
+	}, req.Operation)
+	if err != nil {
+		return ports.ChangeReactionResponse{}, err
+	}
+
+	if change.Changed && change.PreviousReactionID != "" && change.CurrentReactionID != "" {
+		if err := s.publisher.PublishReactionReplaced(ctx, ports.ReactionReplacedEvent{
+			Event:              ports.Event{ID: uuid.NewString()},
+			MessageID:          req.MessageID,
+			ChannelID:          req.ChannelID,
+			UserID:             req.UserID,
+			PreviousReactionID: change.PreviousReactionID,
+			CurrentReactionID:  change.CurrentReactionID,
+		}); err != nil {
+			return ports.ChangeReactionResponse{}, err
+		}
+	} else if change.Changed && change.PreviousReactionID != "" {
+		if err := s.publisher.PublishReactionChanged(ctx, ports.ReactionChangedEvent{
+			Event:      ports.Event{ID: uuid.NewString()},
+			MessageID:  req.MessageID,
+			ChannelID:  req.ChannelID,
+			ReactionID: change.PreviousReactionID,
+			UserID:     req.UserID,
+			Operation:  domain.ReactionOperationRemove,
+			Delta:      -1,
+		}); err != nil {
+			return ports.ChangeReactionResponse{}, err
+		}
+	} else if change.Changed && change.CurrentReactionID != "" {
+		if err := s.publisher.PublishReactionChanged(ctx, ports.ReactionChangedEvent{
+			Event:      ports.Event{ID: uuid.NewString()},
+			MessageID:  req.MessageID,
+			ChannelID:  req.ChannelID,
+			ReactionID: change.CurrentReactionID,
+			UserID:     req.UserID,
+			Operation:  domain.ReactionOperationAdd,
+			Delta:      1,
+		}); err != nil {
+			return ports.ChangeReactionResponse{}, err
+		}
+	}
+
+	return ports.ChangeReactionResponse{
+		MessageID:         req.MessageID,
+		ReactionID:        req.ReactionID,
+		CurrentReactionID: change.CurrentReactionID,
+		Reacted:           change.CurrentReactionID == req.ReactionID,
+		Changed:           change.Changed,
+	}, nil
+}
+
+func (s *ChatService) ListReactionUsers(ctx context.Context, req ports.ListReactionUsersCommand) (ports.ListReactionUsersResponse, error) {
+	if !domain.AllowedReactions[req.ReactionID] {
+		return ports.ListReactionUsersResponse{}, fmt.Errorf("%w: unsupported reaction", domain.ErrInvalidInput)
+	}
+	if req.Limit < 1 || req.Limit > 50 {
+		return ports.ListReactionUsersResponse{}, fmt.Errorf("%w: limit must be between 1 and 50", domain.ErrInvalidInput)
+	}
+	if _, _, err := s.authorizeMessageAccess(ctx, req.UserID, req.MessageID); err != nil {
+		return ports.ListReactionUsersResponse{}, err
+	}
+
+	var cursor *domain.ReactionCursor
+	if req.Cursor != "" {
+		decoded, err := decodeReactionCursor(req.Cursor)
+		if err != nil {
+			return ports.ListReactionUsersResponse{}, fmt.Errorf("%w: invalid cursor", domain.ErrInvalidInput)
+		}
+		cursor = decoded
+	}
+
+	reactors, totalCount, nextCursor, err := s.repo.GetReactionUsers(ctx, req.MessageID, req.ReactionID, req.Limit, cursor)
+	if err != nil {
+		return ports.ListReactionUsersResponse{}, err
+	}
+	users := make([]domain.User, len(reactors))
+	for i, reactor := range reactors {
+		users[i] = reactor.User
+	}
+
+	next := ""
+	if nextCursor != nil {
+		next, err = encodeReactionCursor(nextCursor)
+		if err != nil {
+			return ports.ListReactionUsersResponse{}, err
+		}
+	}
+
+	return ports.ListReactionUsersResponse{
+		Users:      users,
+		TotalCount: totalCount,
+		NextCursor: next,
+	}, nil
+}
+
+func (s *ChatService) authorizeMessageAccess(ctx context.Context, userID, messageID string) (domain.Message, string, error) {
+	message, err := s.repo.GetMessageByID(ctx, messageID)
+	if err != nil {
+		return domain.Message{}, "", err
+	}
+	serverID, err := s.repo.GetChannelServerID(ctx, message.ChannelID)
+	if err != nil {
+		return domain.Message{}, "", err
+	}
+	if serverID == "" {
+		return domain.Message{}, "", domain.ErrChannelNotFound
+	}
+	isMember, err := s.workspaceProvider.IsUserInServer(ctx, userID, serverID)
+	if err != nil {
+		return domain.Message{}, "", err
+	}
+	if !isMember {
+		return domain.Message{}, "", domain.ErrNotMember
+	}
+	return message, serverID, nil
+}
+
+func encodeReactionCursor(cursor *domain.ReactionCursor) (string, error) {
+	payload, err := json.Marshal(cursor)
+	if err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(payload), nil
+}
+
+func decodeReactionCursor(encoded string) (*domain.ReactionCursor, error) {
+	payload, err := base64.RawURLEncoding.DecodeString(encoded)
+	if err != nil {
+		return nil, err
+	}
+	var cursor domain.ReactionCursor
+	if err := json.Unmarshal(payload, &cursor); err != nil {
+		return nil, err
+	}
+	if cursor.ID == "" || cursor.CreatedAt.IsZero() {
+		return nil, fmt.Errorf("cursor is incomplete")
+	}
+	return &cursor, nil
 }
 
 func (s *ChatService) CreateCategory(ctx context.Context, req ports.CreateCategoryCmd) (ports.CreateCategoryRes, error) {

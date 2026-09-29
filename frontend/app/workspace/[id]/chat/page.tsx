@@ -46,6 +46,8 @@ export default function ChatPage() {
           timestamp: new Date(m.created_at),
           isCurrentUser: m.user.id === userId,
           animateEntrance: m.source === "websocket",
+          reactions: m.reactions,
+          myReaction: m.my_reaction,
         })),
     [messagesData, userId]
   )

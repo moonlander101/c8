@@ -47,11 +47,60 @@ type Message struct {
 	TypeOf    string
 	Content   string
 	ChannelID string
+	Reactions map[string]int
 }
 
 type MessageWithUser struct {
 	Message
-	User User
+	User       User
+	MyReaction *string
+}
+
+const (
+	ReactionThumbsUp   = "👍"
+	ReactionHeart      = "❤️"
+	ReactionLaugh      = "😂"
+	ReactionCelebrate  = "🎉"
+	ReactionSurprised  = "😮"
+	ReactionThumbsDown = "👎"
+
+	ReactionOperationAdd    = "add"
+	ReactionOperationRemove = "remove"
+)
+
+var AllowedReactions = map[string]bool{
+	ReactionThumbsUp:   true,
+	ReactionHeart:      true,
+	ReactionLaugh:      true,
+	ReactionCelebrate:  true,
+	ReactionSurprised:  true,
+	ReactionThumbsDown: true,
+}
+
+type MessageReaction struct {
+	ID         string
+	MessageID  string
+	ChannelID  string
+	UserID     string
+	ReactionID string
+	CreatedAt  time.Time
+}
+
+type ReactionChange struct {
+	Changed            bool
+	PreviousReactionID string
+	CurrentReactionID  string
+}
+
+type ReactionCursor struct {
+	CreatedAt time.Time
+	ID        string
+}
+
+type ReactionUser struct {
+	User
+	RecordID  string
+	ReactedAt time.Time
 }
 
 type User struct {

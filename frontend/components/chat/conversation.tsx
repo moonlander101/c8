@@ -2,14 +2,16 @@
 
 import { User, Bot, ArrowUpIcon } from "lucide-react"
 import { MessageContent } from "@/components/chat/message-content"
+import { MessageReactions } from "@/components/chat/message-reactions"
 import { PastedFile } from "@/components/chat/pasted-file"
 import { useWorkspace } from "@/contexts/workspace"
 import { useWebSocket } from "@/contexts/websocket"
 import { cn } from "@/lib/utils"
 import { formatDayLabel, formatTime, isSameDay } from "@/lib/dates"
-import type { MessageType } from "@/types/chat"
+import type { MessageType, ReactionId } from "@/types/chat"
 import { Fragment, useEffect, useMemo, useRef, useState, ChangeEvent, KeyboardEvent, ClipboardEvent, type ReactNode } from "react"
-import { useUploadMedia } from "@/repositories/chat.repository"
+import { messageQueryKeys, useUploadMedia } from "@/repositories/chat.repository"
+import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import TypingIndicator from "./typing-indicator"
 
@@ -24,6 +26,8 @@ interface Message {
   timestamp: Date
   isCurrentUser: boolean
   animateEntrance: boolean
+  reactions: Partial<Record<ReactionId, number>>
+  myReaction: ReactionId | null
 }
 
 interface ConversationProps {
@@ -56,6 +60,7 @@ function MessageEntrance({ animateOnMount, className, children }: MessageEntranc
 
 export function Conversation({ chatId, initialMessages = [], className }: ConversationProps) {
   const workspace = useWorkspace()
+  const queryClient = useQueryClient()
   const { status, sendMessage } = useWebSocket()
   const { mutateAsync: uploadMedia } = useUploadMedia()
 
@@ -103,14 +108,20 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
   useEffect(() => {
     if (status !== "connected" || !workspace?.id) return
 
-    sendMessage({
+    const joined = sendMessage({
       event: "join_channel",
       content: {
         server_id: workspace.id,
         channel_id: chatId,
       },
     })
-  }, [chatId, sendMessage, status, workspace?.id])
+    if (joined) {
+      void queryClient.invalidateQueries({
+        queryKey: messageQueryKeys.all,
+        predicate: ({ queryKey }) => queryKey[3] === chatId,
+      })
+    }
+  }, [chatId, queryClient, sendMessage, status, workspace?.id])
 
   useEffect(() => {
     typingHeartBeatRef.current = 0
@@ -352,6 +363,14 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
                     content={message.content}
                     typeOf={message.typeOf}
                     isCurrentUser={message.isCurrentUser}
+                  />
+                  <MessageReactions
+                    messageId={message.id}
+                    channelId={chatId}
+                    reactions={message.reactions}
+                    myReaction={message.myReaction}
+                    isCurrentUser={message.isCurrentUser}
+                    disabled={status !== "connected"}
                   />
                 </div>
                 {isGrouped && (

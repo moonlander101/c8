@@ -28,12 +28,35 @@ type TypingEvent struct {
 	Typing    bool
 }
 
+type ReactionChangedEvent struct {
+	Event
+	MessageID  string
+	ChannelID  string
+	ReactionID string
+	UserID     string
+	Operation  string
+	Delta      int
+}
+
+type ReactionReplacedEvent struct {
+	Event
+	MessageID          string
+	ChannelID          string
+	UserID             string
+	PreviousReactionID string
+	CurrentReactionID  string
+}
+
 type EventPublisher interface {
 	PublishMessagePosted(ctx context.Context, evt MessageCreatedEvent) error
 	PublishTyping(ctx context.Context, evt TypingEvent) error
+	PublishReactionChanged(ctx context.Context, evt ReactionChangedEvent) error
+	PublishReactionReplaced(ctx context.Context, evt ReactionReplacedEvent) error
 }
 
 type EventSubscriber interface {
 	SubscribeMessagePosted(handler func(context.Context, MessageCreatedEvent) error) error
 	SubscribeTyping(handler func(context.Context, TypingEvent) error) error
+	SubscribeReactionChanged(handler func(context.Context, ReactionChangedEvent) error) error
+	SubscribeReactionReplaced(handler func(context.Context, ReactionReplacedEvent) error) error
 }

@@ -30,34 +30,37 @@ var upgrader = websocket.Upgrader{
 }
 
 type WSConnection struct {
-	conn           *websocket.Conn
-	connID         string
-	serverID       string
-	userID         string
-	username       string
-	serverChannels map[string][]string
-	typingLimiter  typingLimiter
-	mu             sync.Mutex
+	conn            *websocket.Conn
+	connID          string
+	serverID        string
+	userID          string
+	username        string
+	serverChannels  map[string][]string
+	typingLimiter   rateLimiter
+	reactionLimiter rateLimiter
+	mu              sync.Mutex
 }
 
 const (
-	typingRatePerSecond = 2.0
-	typingRateBurst     = 4.0
+	typingRatePerSecond   = 2.0
+	typingRateBurst       = 4.0
+	reactionRatePerSecond = 10.0
+	reactionRateBurst     = 20.0
 )
 
-type typingLimiter struct {
+type rateLimiter struct {
 	tokens float64
 	last   time.Time
 }
 
-func (l *typingLimiter) allow(now time.Time) bool {
+func (l *rateLimiter) allow(now time.Time, ratePerSecond, burst float64) bool {
 	if l.last.IsZero() {
-		l.tokens = typingRateBurst
+		l.tokens = burst
 	} else {
 		elapsed := now.Sub(l.last).Seconds()
-		l.tokens += elapsed * typingRatePerSecond
-		if l.tokens > typingRateBurst {
-			l.tokens = typingRateBurst
+		l.tokens += elapsed * ratePerSecond
+		if l.tokens > burst {
+			l.tokens = burst
 		}
 	}
 	l.last = now
@@ -243,6 +246,61 @@ func (c *ChatWSClient) broadcastTyping(ctx context.Context, evt ports.TypingEven
 	return nil
 }
 
+func (c *ChatWSClient) broadcastReactionChanged(ctx context.Context, evt ports.ReactionChangedEvent) error {
+	eventCtx := logging.WithEventValue(context.Background(), evt.ID)
+	err := c.broadcast(eventCtx, message{
+		Event: "reaction_changed",
+		Content: ReactionChangedResponse{
+			MessageID:  evt.MessageID,
+			ChannelID:  evt.ChannelID,
+			ReactionID: evt.ReactionID,
+			UserID:     evt.UserID,
+			Operation:  evt.Operation,
+			Delta:      evt.Delta,
+		},
+	}, func(in []*WSConnection) []*WSConnection {
+		filtered := make([]*WSConnection, 0, len(in))
+		for _, wsConn := range in {
+			if wsConn.isSubscribedTo(evt.ChannelID) {
+				filtered = append(filtered, wsConn)
+			}
+		}
+		return filtered
+	})
+	if err != nil {
+		c.logger.ErrorContext(eventCtx, "failed to broadcast reaction event", slog.Any("err", err))
+		return err
+	}
+	return nil
+}
+
+func (c *ChatWSClient) broadcastReactionReplaced(ctx context.Context, evt ports.ReactionReplacedEvent) error {
+	eventCtx := logging.WithEventValue(context.Background(), evt.ID)
+	err := c.broadcast(eventCtx, message{
+		Event: "reaction_replaced",
+		Content: ReactionReplacedResponse{
+			MessageID:          evt.MessageID,
+			ChannelID:          evt.ChannelID,
+			UserID:             evt.UserID,
+			PreviousReactionID: evt.PreviousReactionID,
+			CurrentReactionID:  evt.CurrentReactionID,
+		},
+	}, func(in []*WSConnection) []*WSConnection {
+		filtered := make([]*WSConnection, 0, len(in))
+		for _, wsConn := range in {
+			if wsConn.isSubscribedTo(evt.ChannelID) {
+				filtered = append(filtered, wsConn)
+			}
+		}
+		return filtered
+	})
+	if err != nil {
+		c.logger.ErrorContext(eventCtx, "failed to broadcast reaction replacement event", slog.Any("err", err))
+		return err
+	}
+	return nil
+}
+
 // subscribeChannel records the channel subscription on the connection's
 // in-memory bookkeeping map. This is the only genuine adapter responsibility
 // in the join flow — the policy decision (can the user join?) lives in the
@@ -268,7 +326,13 @@ func (c *ChatWSClient) Start(ctx context.Context) error {
 	if err := c.subscriber.SubscribeMessagePosted(c.broadcastMessage); err != nil {
 		return err
 	}
-	return c.subscriber.SubscribeTyping(c.broadcastTyping)
+	if err := c.subscriber.SubscribeTyping(c.broadcastTyping); err != nil {
+		return err
+	}
+	if err := c.subscriber.SubscribeReactionChanged(c.broadcastReactionChanged); err != nil {
+		return err
+	}
+	return c.subscriber.SubscribeReactionReplaced(c.broadcastReactionReplaced)
 }
 
 func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request) {
@@ -468,6 +532,58 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				continue
 			}
 			subscribeChannel(&wsConn, req.ServerID, req.ChannelID)
+		} else if msg.Event == "reaction" {
+			contentBytes, err := json.Marshal(msg.Content)
+			if err != nil {
+				c.logger.ErrorContext(connCtx, "ws reaction content re-marshal failed", slog.Any("err", err))
+				break
+			}
+			var req ReactionRequest
+			if err := json.Unmarshal(contentBytes, &req); err != nil {
+				c.logger.WarnContext(connCtx, "ws reaction rejected: invalid schema", slog.Any("err", err))
+				if err := wsConn.writeEventError("INVALID_EVENT_CONTENT", "reaction content could not be parsed"); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (reaction rejection)", slog.Any("err", err))
+					break
+				}
+				continue
+			}
+			if err := req.Validate(); err != nil {
+				c.logger.WarnContext(connCtx, "ws reaction rejected: invalid fields", slog.Any("err", err))
+				if err := wsConn.writeEventError("INVALID_EVENT_FIELDS", "reaction fields are invalid"); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (reaction rejection)", slog.Any("err", err))
+					break
+				}
+				continue
+			}
+			if !wsConn.reactionLimiter.allow(time.Now(), reactionRatePerSecond, reactionRateBurst) {
+				if err := wsConn.writeEventError("REACTION_RATE_LIMITED", "too many reaction changes"); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (reaction rate limit)", slog.Any("err", err))
+					break
+				}
+				continue
+			}
+
+			result, err := c.service.ChangeReaction(connCtx, req.ToCommand(wsConn.serverID, wsConn.userID))
+			if err != nil {
+				c.logger.WarnContext(connCtx, "ws reaction failed",
+					slog.String("message_id", req.MessageID),
+					slog.String("channel_id", req.ChannelID),
+					slog.Any("err", err),
+				)
+				if err := wsConn.writeEventError("REACTION_FAILED", "reaction could not be changed"); err != nil {
+					c.logger.WarnContext(connCtx, "ws write failed (reaction failure)", slog.Any("err", err))
+					break
+				}
+				continue
+			}
+
+			if err := wsConn.writeJSON(message{
+				Event:   "reaction_ack",
+				Content: reactionAckResponse(result),
+			}); err != nil {
+				c.logger.WarnContext(connCtx, "ws write failed (reaction ack)", slog.Any("err", err))
+				break
+			}
 		} else if msg.Event == "typing" {
 			contentBytes, err := json.Marshal(msg.Content)
 			if err != nil {
@@ -511,7 +627,7 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 				continue
 			}
 
-			if !wsConn.typingLimiter.allow(time.Now()) {
+			if !wsConn.typingLimiter.allow(time.Now(), typingRatePerSecond, typingRateBurst) {
 				c.logger.WarnContext(connCtx, "ws typing rate limited",
 					slog.String("connection_id", connID),
 					slog.String("channel_id", req.ChannelID),
@@ -545,4 +661,19 @@ func (c *ChatWSClient) HandleWSConnection(w http.ResponseWriter, r *http.Request
 		}
 	}
 	c.mu.Unlock()
+}
+
+func reactionAckResponse(result ports.ChangeReactionResponse) ReactionAckResponse {
+	var currentReactionID *string
+	if result.CurrentReactionID != "" {
+		current := result.CurrentReactionID
+		currentReactionID = &current
+	}
+	return ReactionAckResponse{
+		MessageID:         result.MessageID,
+		ReactionID:        result.ReactionID,
+		CurrentReactionID: currentReactionID,
+		Reacted:           result.Reacted,
+		Changed:           result.Changed,
+	}
 }

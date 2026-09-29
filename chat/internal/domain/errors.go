@@ -10,6 +10,8 @@ var (
 	ErrCategoryNotInServer   = errors.New("category does not belong to this server")
 	ErrChannelNotFound       = errors.New("channel not found")
 	ErrChannelNotInServer    = errors.New("channel does not belong to this server")
+	ErrMessageNotFound       = errors.New("message not found")
+	ErrMessageNotInChannel   = errors.New("message does not belong to this channel")
 	ErrUnsupportedFileType   = errors.New("unsupported file type: only png, jpg, gif and webp images are allowed")
 	ErrMediaTooLarge         = errors.New("file exceeds the 25MB upload limit")
 	ErrMediaNotFound         = errors.New("media file not found")

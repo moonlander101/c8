@@ -65,10 +65,43 @@ type ListMessagesResponse struct {
 	Page       int
 }
 
+type ChangeReactionCommand struct {
+	ServerID   string
+	MessageID  string
+	ChannelID  string
+	ReactionID string
+	Operation  string
+	AuthDetails
+}
+
+type ChangeReactionResponse struct {
+	MessageID         string
+	ReactionID        string
+	CurrentReactionID string
+	Reacted           bool
+	Changed           bool
+}
+
+type ListReactionUsersCommand struct {
+	MessageID  string
+	ReactionID string
+	Limit      int
+	Cursor     string
+	AuthDetails
+}
+
+type ListReactionUsersResponse struct {
+	Users      []domain.User
+	TotalCount int
+	NextCursor string
+}
+
 type ChatServicePort interface {
 	ListCategories(ctx context.Context, req ListCategoriesQuery) ([]domain.CategoryWithChannels, error)
 	ListMessages(ctx context.Context, req ListMessagesCommand) (ListMessagesResponse, error)
 	CreateMessage(ctx context.Context, req CreateMessageCommand) (CreateMessageResponse, error)
+	ChangeReaction(ctx context.Context, req ChangeReactionCommand) (ChangeReactionResponse, error)
+	ListReactionUsers(ctx context.Context, req ListReactionUsersCommand) (ListReactionUsersResponse, error)
 	CanUserJoinChannel(ctx context.Context, userID string, channelID string) error
 	AuthorizeConnection(ctx context.Context, ticket, serverID string) (AuthUser, error)
 	AuthorizeRequest(ctx context.Context, tokenHeader string) (AuthUser, error)

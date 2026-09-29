@@ -89,15 +89,21 @@ func ChannelFromDomain(c *domain.Channel) *ChannelDTO {
 }
 
 type MessageDTO struct {
-	ID        string    `bson:"_id"`
-	CreatedAt time.Time `bson:"created_at"`
-	UserID    string    `bson:"user_id"`
-	TypeOf    string    `bson:"type_of"`
-	Content   string    `bson:"content"`
-	ChannelID string    `bson:"channel_id"`
+	ID        string         `bson:"_id"`
+	CreatedAt time.Time      `bson:"created_at"`
+	UserID    string         `bson:"user_id"`
+	TypeOf    string         `bson:"type_of"`
+	Content   string         `bson:"content"`
+	ChannelID string         `bson:"channel_id"`
+	Reactions map[string]int `bson:"reactions,omitempty"`
 }
 
 func (m *MessageDTO) ToDomain() *domain.Message {
+	reactions := m.Reactions
+	if reactions == nil {
+		reactions = map[string]int{}
+	}
+
 	return &domain.Message{
 		ID:        m.ID,
 		CreatedAt: m.CreatedAt,
@@ -105,6 +111,7 @@ func (m *MessageDTO) ToDomain() *domain.Message {
 		TypeOf:    m.TypeOf,
 		Content:   m.Content,
 		ChannelID: m.ChannelID,
+		Reactions: reactions,
 	}
 }
 
@@ -116,20 +123,27 @@ func MessageFromDomain(m *domain.Message) *MessageDTO {
 		TypeOf:    m.TypeOf,
 		Content:   m.Content,
 		ChannelID: m.ChannelID,
+		Reactions: m.Reactions,
 	}
 }
 
 type MessageWithUserDTO struct {
-	ID        string    `bson:"_id"`
-	CreatedAt time.Time `bson:"created_at"`
-	UserID    string    `bson:"user_id"`
-	TypeOf    string    `bson:"type_of"`
-	Content   string    `bson:"content"`
-	ChannelID string    `bson:"channel_id"`
-	User      UserDTO   `bson:"user"`
+	ID         string         `bson:"_id"`
+	CreatedAt  time.Time      `bson:"created_at"`
+	UserID     string         `bson:"user_id"`
+	TypeOf     string         `bson:"type_of"`
+	Content    string         `bson:"content"`
+	ChannelID  string         `bson:"channel_id"`
+	Reactions  map[string]int `bson:"reactions,omitempty"`
+	User       UserDTO        `bson:"user"`
+	MyReaction *string        `bson:"my_reaction,omitempty"`
 }
 
 func (m *MessageWithUserDTO) ToDomain() *domain.MessageWithUser {
+	reactions := m.Reactions
+	if reactions == nil {
+		reactions = map[string]int{}
+	}
 	return &domain.MessageWithUser{
 		Message: domain.Message{
 			ID:        m.ID,
@@ -138,12 +152,49 @@ func (m *MessageWithUserDTO) ToDomain() *domain.MessageWithUser {
 			TypeOf:    m.TypeOf,
 			Content:   m.Content,
 			ChannelID: m.ChannelID,
+			Reactions: reactions,
 		},
 		User: domain.User{
 			ID:       m.User.ID,
 			Username: m.User.Username,
 			RoleID:   m.User.RoleID,
 		},
+		MyReaction: m.MyReaction,
+	}
+}
+
+type MessageReactionDTO struct {
+	ID         string    `bson:"_id"`
+	MessageID  string    `bson:"message_id"`
+	ChannelID  string    `bson:"channel_id"`
+	UserID     string    `bson:"user_id"`
+	ReactionID string    `bson:"reaction_id"`
+	CreatedAt  time.Time `bson:"created_at"`
+}
+
+func MessageReactionFromDomain(reaction *domain.MessageReaction) *MessageReactionDTO {
+	return &MessageReactionDTO{
+		ID:         reaction.ID,
+		MessageID:  reaction.MessageID,
+		ChannelID:  reaction.ChannelID,
+		UserID:     reaction.UserID,
+		ReactionID: reaction.ReactionID,
+		CreatedAt:  reaction.CreatedAt,
+	}
+}
+
+type ReactionUserDTO struct {
+	ID         string    `bson:"_id"`
+	ReactionID string    `bson:"reaction_id"`
+	CreatedAt  time.Time `bson:"created_at"`
+	User       UserDTO   `bson:"user"`
+}
+
+func (r *ReactionUserDTO) ToDomain() domain.ReactionUser {
+	return domain.ReactionUser{
+		User:      *r.User.ToDomain(),
+		RecordID:  r.ID,
+		ReactedAt: r.CreatedAt,
 	}
 }
 
