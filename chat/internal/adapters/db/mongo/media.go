@@ -10,7 +10,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
-const mediaCollectionName = "chat_media"
+const mediaCollectionName = "chat-media"
 
 type MediaRepository struct {
 	collection *mongo.Collection

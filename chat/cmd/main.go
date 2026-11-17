@@ -58,7 +58,7 @@ func main() {
 
 	initTimeout := 30 * time.Second
 	ctx, cancel := context.WithTimeout(context.Background(), initTimeout)
-	err = mediaStore.InitializeBucket(ctx, "chat_media")
+	err = mediaStore.InitializeBucket(ctx, "chat-media")
 	cancel()
 	if err != nil {
 		log.Fatal("Error initializing media bucket: ", err)

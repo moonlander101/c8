@@ -46,7 +46,7 @@ func main() {
 	mediaRepo := mongo.NewMediaRepository(client)
 
 	ctx, cancel = context.WithTimeout(context.Background(), initTimeout)
-	err = mediaStore.InitializeBucket(ctx, "workspace_metadata")
+	err = mediaStore.InitializeBucket(ctx, "workspace-metadata")
 	cancel()
 	if err != nil {
 		log.Fatal("Error initializing media bucket: ", err)

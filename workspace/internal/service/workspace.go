@@ -48,7 +48,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, user ports.User,
 			return nil, err
 		}
 
-		bannerPath, err := s.mediaStore.UploadMedia(ctx, "workspace_metadata", cmd.Metadata.Banner.Data, "workspace_banners_"+uuid.NewString()+bannerExt)
+		bannerPath, err := s.mediaStore.UploadMedia(ctx, "workspace-metadata", cmd.Metadata.Banner.Data, "workspace_banners_"+uuid.NewString()+bannerExt)
 		if err != nil {
 			return nil, err
 		}
@@ -56,7 +56,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, user ports.User,
 		bannerID = uuid.New().String()
 		if err := s.mediaRepo.Save(ctx, &ports.MediaFile{
 			ID:          bannerID,
-			Bucket:      "workspace_metadata",
+			Bucket:      "workspace-metadata",
 			Path:        bannerPath,
 			Type:        bannerExt,
 			WorkspaceID: workspaceID,
@@ -75,7 +75,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, user ports.User,
 			return nil, err
 		}
 
-		iconPath, err := s.mediaStore.UploadMedia(ctx, "workspace_metadata", cmd.Metadata.Icon.Data, "workspace_icons_"+uuid.NewString()+iconExt)
+		iconPath, err := s.mediaStore.UploadMedia(ctx, "workspace-metadata", cmd.Metadata.Icon.Data, "workspace_icons_"+uuid.NewString()+iconExt)
 		if err != nil {
 			return nil, err
 		}
@@ -83,7 +83,7 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, user ports.User,
 		iconID := uuid.New().String()
 		if err := s.mediaRepo.Save(ctx, &ports.MediaFile{
 			ID:          iconID,
-			Bucket:      "workspace_metadata",
+			Bucket:      "workspace-metadata",
 			Path:        iconPath,
 			Type:        iconExt,
 			WorkspaceID: workspaceID,

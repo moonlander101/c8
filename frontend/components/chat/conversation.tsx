@@ -8,7 +8,7 @@ import { useWorkspace } from "@/contexts/workspace"
 import { useWebSocket } from "@/contexts/websocket"
 import { cn } from "@/lib/utils"
 import { formatDayLabel, formatTime, isSameDay } from "@/lib/dates"
-import type { MessageType, ReactionId } from "@/types/chat"
+import type { MessageType, ReactionId, ReactionUser } from "@/types/chat"
 import { Fragment, useEffect, useMemo, useRef, useState, ChangeEvent, KeyboardEvent, ClipboardEvent, type ReactNode } from "react"
 import { messageQueryKeys, useUploadMedia } from "@/repositories/chat.repository"
 import { useQueryClient } from "@tanstack/react-query"
@@ -18,7 +18,7 @@ import TypingIndicator from "./typing-indicator"
 const GROUP_GAP_MS = 5 * 60 * 1000
 const TYPING_HEARTBEAT_MS = 1000
 
-interface Message {
+export interface ConversationMessage {
   id: string
   sender: { id: string; name: string; avatar?: string }
   content: string
@@ -28,11 +28,12 @@ interface Message {
   animateEntrance: boolean
   reactions: Partial<Record<ReactionId, number>>
   myReaction: ReactionId | null
+  previewReactionUsers?: Partial<Record<ReactionId, ReactionUser[]>>
 }
 
 interface ConversationProps {
   chatId: string
-  initialMessages?: Message[]
+  initialMessages?: ConversationMessage[]
   className?: string
 }
 
@@ -359,19 +360,21 @@ export function Conversation({ chatId, initialMessages = [], className }: Conver
                       </span>
                     </div>
                   )}
-                  <MessageContent
-                    content={message.content}
-                    typeOf={message.typeOf}
-                    isCurrentUser={message.isCurrentUser}
-                  />
                   <MessageReactions
                     messageId={message.id}
                     channelId={chatId}
                     reactions={message.reactions}
                     myReaction={message.myReaction}
+                    previewReactionUsers={message.previewReactionUsers}
                     isCurrentUser={message.isCurrentUser}
                     disabled={status !== "connected"}
-                  />
+                  >
+                    <MessageContent
+                      content={message.content}
+                      typeOf={message.typeOf}
+                      isCurrentUser={message.isCurrentUser}
+                    />
+                  </MessageReactions>
                 </div>
                 {isGrouped && (
                   <span className="self-center whitespace-nowrap text-[11px] text-muted-foreground/80 opacity-0 pointer-events-none transition-opacity duration-150 group-hover:opacity-100">

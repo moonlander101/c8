@@ -7,6 +7,7 @@ import { useMemo, useState } from "react"
 import { useWorkspace } from "@/contexts/workspace"
 import { useAuth } from "@/hooks/use-auth"
 import type { Category } from "@/types/chat"
+import { createReactionPreviewMessages } from "@/lib/dev/reaction-preview"
 
 function findSelectedChannel(categories: Category[], selectedChatId: string | null) {
   if (!selectedChatId) return null
@@ -23,6 +24,10 @@ export default function ChatPage() {
   const workspace = useWorkspace()
   const {userId} = useAuth()
   const [selectedChatId, setSelectedChatId] = useState<string | null>(null)
+  const showReactionPreview =
+    process.env.NODE_ENV === "development" &&
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("mockReactions") === "1"
 
   const { data: categories = [], isLoading } = useFetchCategories(workspace?.id ? workspace?.id : "")
 
@@ -34,9 +39,8 @@ export default function ChatPage() {
     selectedChannel?.id ?? null,
   )
 
-  const initialMessages = useMemo(
-    () =>
-      [...(messagesData?.messages ?? [])]
+  const initialMessages = useMemo(() => {
+    const messages = [...(messagesData?.messages ?? [])]
         .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
         .map((m) => ({
           id: m.id,
@@ -48,9 +52,12 @@ export default function ChatPage() {
           animateEntrance: m.source === "websocket",
           reactions: m.reactions,
           myReaction: m.my_reaction,
-        })),
-    [messagesData, userId]
-  )
+        }))
+
+    return showReactionPreview
+      ? [...messages, ...createReactionPreviewMessages(userId)]
+      : messages
+  }, [messagesData, showReactionPreview, userId])
 
   return (
     <ChatLayout

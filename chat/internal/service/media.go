@@ -10,7 +10,7 @@ import (
 	"github.com/moonlander101/c8-common/upload"
 )
 
-const chatMediaBucket = "chat_media"
+const chatMediaBucket = "chat-media"
 
 func (s *ChatService) UploadMedia(ctx context.Context, req ports.UploadMediaCommand) (ports.UploadMediaResponse, error) {
 	if req.ServerID == "" || req.ChannelID == "" || len(req.File.Data) == 0 {
