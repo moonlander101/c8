@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/moonlander101/c8-auth/internal/domain"
 	"golang.org/x/crypto/argon2"
 )
 
@@ -38,12 +39,12 @@ func NewPasswordHasher(params Params) *PasswordHasher {
 
 func (ph *PasswordHasher) Hash(password string) (string, error) {
 	if password == "" {
-		return "", fmt.Errorf("password must not be empty")
+		return "", fmt.Errorf("%w: password must not be empty", domain.ErrInvalidInput)
 	}
 
 	salt := make([]byte, ph.params.SaltLength)
 	if _, err := rand.Read(salt); err != nil {
-		return "", fmt.Errorf("read salt: %w", err)
+		return "", fmt.Errorf("%w: read salt: %w", domain.ErrInternal, err)
 	}
 
 	hash := argon2.IDKey(

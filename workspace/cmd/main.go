@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
@@ -52,13 +53,13 @@ func main() {
 		log.Fatal("Error initializing media bucket: ", err)
 	}
 
-	workspaceService := service.NewWorkspaceService(repo, mediaRepo, mediaStore)
+	workspaceService := service.NewWorkspaceService(repo, mediaRepo, adapters.NewMediaStore(mediaStore))
 	authClient := adapters.NewAuthClient(
 		os.Getenv("AUTH_SERVICE_URL"),
 		os.Getenv("CLIENT_ID"),
 		os.Getenv("SECRET"),
 	)
-	httpHandler := web.NewHTTPHandler(workspaceService, authClient)
+	httpHandler := web.NewHTTPHandler(workspaceService, authClient, slog.Default())
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /workspaces", httpHandler.CreateWorkspace)

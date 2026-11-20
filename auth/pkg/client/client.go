@@ -93,7 +93,7 @@ func New(baseURL, clientID, secret string) *Client {
 
 func (c *Client) loginServiceAccount(ctx context.Context) (string, error) {
 	if c.clientID == "" || c.secret == "" {
-		return "", ErrConfigMissing
+		return "", &ClientError{Operation: OperationLoginServiceAccount, Cause: ErrConfigMissing}
 	}
 
 	req, err := newJSONRequest(ctx, http.MethodPost, c.url("/login/service"), serviceAccountLoginRequest{
@@ -101,12 +101,15 @@ func (c *Client) loginServiceAccount(ctx context.Context) (string, error) {
 		Secret:   c.secret,
 	})
 	if err != nil {
-		return "", err
+		return "", &ClientError{Operation: OperationLoginServiceAccount, Cause: err}
 	}
 
 	var loginResp serviceAccountLoginResponse
-	if err := c.doJSON(req, &loginResp); err != nil {
+	if err := c.doJSON(OperationLoginServiceAccount, req, &loginResp); err != nil {
 		return "", err
+	}
+	if loginResp.AccessToken == "" {
+		return "", &ClientError{Operation: OperationLoginServiceAccount, StatusCode: http.StatusOK, Cause: fmt.Errorf("response is missing access_token")}
 	}
 
 	return loginResp.AccessToken, nil
@@ -118,18 +121,26 @@ func (c *Client) ExecuteWithAuth(ctx context.Context, req *http.Request) (*http.
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	return c.httpClient.Do(req)
+	res, err := c.httpClient.Do(req.WithContext(ctx))
+	if err != nil {
+		return nil, &ClientError{Operation: OperationExecuteWithAuth, Cause: err}
+	}
+	return res, nil
 }
 
 func (c *Client) VerifyToken(ctx context.Context, authorizationHeader string) (Principal, error) {
 	token, err := extractBearerToken(authorizationHeader)
 	if err != nil {
-		return Principal{}, err
+		code := "INVALID_TOKEN"
+		if errors.Is(err, ErrMissingAuthorization) {
+			code = "MISSING_AUTHORIZATION"
+		}
+		return Principal{}, tokenError(code, err)
 	}
 
 	kid, isEd25519, err := peekTokenHeader(token)
 	if err != nil {
-		return Principal{}, ErrInvalidToken
+		return Principal{}, tokenError("INVALID_TOKEN", fmt.Errorf("%w: %w", ErrInvalidToken, err))
 	}
 
 	if isEd25519 || kid != "" {
@@ -141,12 +152,15 @@ func (c *Client) VerifyToken(ctx context.Context, authorizationHeader string) (P
 func (c *Client) ClaimTicket(ctx context.Context, ticket string) (Ticket, error) {
 	req, err := newJSONRequest(ctx, http.MethodPost, c.url("/tickets/claim"), claimTicketRequest{Ticket: ticket})
 	if err != nil {
-		return Ticket{}, err
+		return Ticket{}, &ClientError{Operation: OperationClaimTicket, Cause: err}
 	}
 
 	var claimed Ticket
-	if err := c.doJSON(req, &claimed); err != nil {
+	if err := c.doJSON(OperationClaimTicket, req, &claimed); err != nil {
 		return Ticket{}, err
+	}
+	if claimed.ID == "" || claimed.IssuedBy == "" {
+		return Ticket{}, &ClientError{Operation: OperationClaimTicket, StatusCode: http.StatusOK, Cause: fmt.Errorf("response is missing ticket identity")}
 	}
 	return claimed, nil
 }
@@ -168,15 +182,21 @@ func (c *Client) verifyLocal(ctx context.Context, token, kid string) (Principal,
 		return pubKey, nil
 	})
 	if err != nil {
-		if errors.Is(err, jwt.ErrTokenExpired) {
-			return Principal{}, ErrInvalidToken
+		if errors.Is(err, ErrInvalidToken) {
+			return Principal{}, tokenError("UNEXPECTED_SIGNING_METHOD", fmt.Errorf("%w: %w", ErrAuthFailed, err))
 		}
-		return Principal{}, fmt.Errorf("%w: %s", ErrAuthFailed, err)
+		if !errors.Is(err, jwt.ErrTokenSignatureInvalid) && errors.Is(err, jwt.ErrTokenExpired) {
+			return Principal{}, tokenError("TOKEN_EXPIRED", fmt.Errorf("%w: %w", ErrInvalidToken, err))
+		}
+		if !errors.Is(err, jwt.ErrTokenSignatureInvalid) && errors.Is(err, jwt.ErrTokenInvalidClaims) {
+			return Principal{}, tokenError("INVALID_CLAIMS", fmt.Errorf("%w: %w", ErrAuthFailed, err))
+		}
+		return Principal{}, tokenError("INVALID_TOKEN", fmt.Errorf("%w: %w", ErrAuthFailed, err))
 	}
 
 	claims, ok := parsed.Claims.(jwt.MapClaims)
 	if !ok {
-		return Principal{}, ErrInvalidToken
+		return Principal{}, tokenError("INVALID_CLAIMS", ErrInvalidToken)
 	}
 
 	return Principal{
@@ -189,13 +209,16 @@ func (c *Client) verifyLocal(ctx context.Context, token, kid string) (Principal,
 func (c *Client) verifyRemote(ctx context.Context, token string) (Principal, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.url("/verify"), nil)
 	if err != nil {
-		return Principal{}, err
+		return Principal{}, &ClientError{Operation: OperationVerifyToken, Cause: err}
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 
 	var resp authTokenResponse
-	if err := c.doJSON(req, &resp); err != nil {
+	if err := c.doJSON(OperationVerifyToken, req, &resp); err != nil {
 		return Principal{}, err
+	}
+	if resp.Subject == "" {
+		return Principal{}, &ClientError{Operation: OperationVerifyToken, StatusCode: http.StatusOK, Cause: fmt.Errorf("response is missing subject")}
 	}
 
 	return Principal{
@@ -204,23 +227,30 @@ func (c *Client) verifyRemote(ctx context.Context, token string) (Principal, err
 	}, nil
 }
 
-func (c *Client) doJSON(req *http.Request, out any) error {
+func (c *Client) doJSON(operation string, req *http.Request, out any) error {
 	res, err := c.httpClient.Do(req)
 	if err != nil {
-		return err
+		return &ClientError{Operation: operation, Cause: err}
 	}
 	defer res.Body.Close()
 
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		var errContent authClientError
+		cause := error(ErrAuthFailed)
 		if err := json.NewDecoder(res.Body).Decode(&errContent); err != nil {
-			return fmt.Errorf("%w: status %d", ErrAuthFailed, res.StatusCode)
+			cause = fmt.Errorf("%w: %w", ErrAuthFailed, err)
 		}
-		return fmt.Errorf("%w: %s", ErrAuthFailed, errContent.Message)
+		return &ClientError{
+			Operation: operation, StatusCode: res.StatusCode,
+			Code: errContent.Code, Message: errContent.Message, Cause: cause,
+		}
 	}
 	if out == nil {
 		_, _ = io.Copy(io.Discard, res.Body)
 		return nil
 	}
-	return json.NewDecoder(res.Body).Decode(out)
+	if err := json.NewDecoder(res.Body).Decode(out); err != nil {
+		return &ClientError{Operation: operation, StatusCode: res.StatusCode, Cause: err}
+	}
+	return nil
 }

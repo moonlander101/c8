@@ -3,6 +3,7 @@ package tokens
 import (
 	"crypto/ed25519"
 	"errors"
+	"fmt"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/moonlander101/c8-auth/internal/domain"
@@ -46,7 +47,7 @@ func (p *JWTProvider) GenerateToken(authToken domain.AuthToken) (string, error) 
 
 	tokenString, err := token.SignedString([]byte(p.secretKey))
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", domain.ErrInternal, err)
 	}
 
 	return tokenString, nil
@@ -67,7 +68,7 @@ func (p *JWTProvider) GenerateServiceAccountToken(saToken domain.ServiceAccountT
 
 	tokenString, err := token.SignedString(p.keyPair.privateKey)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", domain.ErrInternal, err)
 	}
 
 	return tokenString, nil
@@ -82,13 +83,7 @@ func (p *JWTProvider) ValidateToken(tokenString string) (domain.AuthToken, error
 	})
 
 	if err != nil {
-		if errors.Is(err, jwt.ErrTokenExpired) {
-			return domain.AuthToken{}, domain.ErrTokenExpired
-		} else if errors.Is(err, jwt.ErrTokenMalformed) {
-			return domain.AuthToken{}, domain.ErrInvalidToken
-		} else {
-			return domain.AuthToken{}, err
-		}
+		return domain.AuthToken{}, classifyTokenError(err)
 	}
 
 	if !token.Valid {
@@ -135,13 +130,7 @@ func (p *JWTProvider) ValidateServiceAccountToken(tokenString string) (domain.Se
 	})
 
 	if err != nil {
-		if errors.Is(err, jwt.ErrTokenExpired) {
-			return domain.ServiceAccountToken{}, domain.ErrTokenExpired
-		} else if errors.Is(err, jwt.ErrTokenMalformed) {
-			return domain.ServiceAccountToken{}, domain.ErrInvalidToken
-		} else {
-			return domain.ServiceAccountToken{}, err
-		}
+		return domain.ServiceAccountToken{}, classifyTokenError(err)
 	}
 
 	if !token.Valid {
@@ -187,4 +176,19 @@ func (p *JWTProvider) ValidateServiceAccountToken(tokenString string) (domain.Se
 	}
 
 	return saToken, nil
+}
+
+func classifyTokenError(err error) error {
+	sentinel := domain.ErrInvalidToken
+	switch {
+	case errors.Is(err, domain.ErrUnexpectedSigning):
+		sentinel = domain.ErrUnexpectedSigning
+	case errors.Is(err, jwt.ErrTokenSignatureInvalid):
+		// An untrusted signature takes precedence over expiry claims.
+	case errors.Is(err, jwt.ErrTokenExpired):
+		sentinel = domain.ErrTokenExpired
+	case errors.Is(err, jwt.ErrTokenInvalidClaims):
+		sentinel = domain.ErrInvalidClaims
+	}
+	return fmt.Errorf("%w: %w", sentinel, err)
 }

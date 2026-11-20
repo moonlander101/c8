@@ -34,7 +34,7 @@ func (c *WorkspaceClient) IsUserInWorkspaceRequest(userID, workspaceID string) (
 func (c *WorkspaceClient) GetUserWorkspaces(userID string) ([]Workspace, error) {
 	res, err := http.Get(c.BaseURL + "/workspaces/user")
 	if err != nil {
-		log.Printf(err.Error())
+		log.Print(err)
 		return nil, err
 	}
 	defer res.Body.Close()
@@ -42,7 +42,7 @@ func (c *WorkspaceClient) GetUserWorkspaces(userID string) ([]Workspace, error) 
 
 	var data []Workspace
 	if err = json.Unmarshal(body, &data); err != nil {
-		log.Printf(err.Error())
+		log.Print(err)
 		return nil, err
 	}
 

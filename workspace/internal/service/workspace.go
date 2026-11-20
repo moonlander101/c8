@@ -197,7 +197,7 @@ func (s *WorkspaceService) GetWorkspace(ctx context.Context, id string) (*domain
 		return nil, err
 	}
 	if workspace == nil {
-		return nil, nil
+		return nil, domain.ErrWorkspaceNotFound
 	}
 
 	return workspace, nil

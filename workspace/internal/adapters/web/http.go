@@ -3,7 +3,9 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -15,19 +17,24 @@ import (
 type HTTPHandler struct {
 	workspaceService ports.WorkspaceService
 	authProvider     ports.AuthProvider
+	logger           *slog.Logger
 }
 
-func NewHTTPHandler(workspaceService ports.WorkspaceService, authProvider ports.AuthProvider) *HTTPHandler {
+func NewHTTPHandler(workspaceService ports.WorkspaceService, authProvider ports.AuthProvider, logger *slog.Logger) *HTTPHandler {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	return &HTTPHandler{
 		workspaceService: workspaceService,
 		authProvider:     authProvider,
+		logger:           logger.With(slog.String("component", "http_handler")),
 	}
 }
 
 func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, upload.MaxImageUploadBytes)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		writeJSON(w, "invalid form data", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
 		return
 	}
 
@@ -35,14 +42,13 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
 	bannerFile, err := upload.ReadOptionalFile(r, "banner")
 	if err != nil {
-		log.Println("Error reading banner file: ", err)
-		writeJSON(w, "invalid banner file", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
 		return
 	}
 
@@ -53,8 +59,7 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 
 	iconFile, err := upload.ReadOptionalFile(r, "icon")
 	if err != nil {
-		log.Println("Error reading icon file: ", err)
-		writeJSON(w, "invalid icon file", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
 		return
 	}
 
@@ -74,13 +79,13 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		banner, icon,
 	)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
 	result, err := h.workspaceService.CreateWorkspace(r.Context(), user, *cmd)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -92,17 +97,13 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" {
-		writeJSON(w, "missing id path parameter", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: missing id path parameter", domain.ErrInvalidInput), h.logger)
 		return
 	}
 
 	result, err := h.workspaceService.GetWorkspace(r.Context(), id)
 	if err != nil {
-		writeError(w, err)
-		return
-	}
-	if result == nil {
-		writeJSON(w, "workspace not found", http.StatusNotFound)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -115,19 +116,19 @@ func (h *HTTPHandler) GetWorkspaceDetails(w http.ResponseWriter, r *http.Request
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
 	workspaceID := r.PathValue("id")
 	if workspaceID == "" {
-		writeJSON(w, "missing id path parameter", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: missing id path parameter", domain.ErrInvalidInput), h.logger)
 		return
 	}
 
 	result, err := h.workspaceService.GetWorkspaceDetails(r.Context(), user, workspaceID)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -143,7 +144,7 @@ func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Requ
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -159,7 +160,7 @@ func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Requ
 	query := ports.NewPaginatedQuery(int64(page), int64(pageSize))
 	workspaces, err := h.workspaceService.GetAllPublicWorkspaces(r.Context(), user, query)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 	res := ToGetAllPublicWorkspacesResponse(workspaces, h.resolveIconURLs(r.Context(), user, workspaces))
@@ -173,13 +174,13 @@ func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) 
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
 	userID := r.URL.Query().Get("user_id")
 	if userID == "" {
-		writeJSON(w, "missing user_id query parameter", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: missing user_id query parameter", domain.ErrInvalidInput), h.logger)
 		return
 	}
 
@@ -195,7 +196,7 @@ func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) 
 	query := ports.NewPaginatedQuery(int64(page), int64(pageSize))
 	workspaces, err := h.workspaceService.GetWorkspacesByUserID(r.Context(), user, userID, query)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 	res := ToGetAllPublicWorkspacesResponse(workspaces, h.resolveIconURLs(r.Context(), user, workspaces))
@@ -209,19 +210,19 @@ func (h *HTTPHandler) GetMedia(w http.ResponseWriter, r *http.Request) {
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
 	id := r.PathValue("id")
 	if id == "" {
-		writeJSON(w, "missing id path parameter", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: missing id path parameter", domain.ErrInvalidInput), h.logger)
 		return
 	}
 
 	url, err := h.workspaceService.GetMediaURL(r.Context(), user, id)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -233,13 +234,13 @@ func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
 	var req AddMemberRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, "invalid request body", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
 		return
 	}
 
@@ -254,7 +255,7 @@ func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 		Role:        role,
 	})
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -266,18 +267,18 @@ func (h *HTTPHandler) JoinWorkspace(w http.ResponseWriter, r *http.Request) {
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
 	workspaceID := r.PathValue("id")
 	if workspaceID == "" {
-		writeJSON(w, "missing id path parameter", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: missing id path parameter", domain.ErrInvalidInput), h.logger)
 		return
 	}
 
 	if err := h.workspaceService.JoinWorkspace(r.Context(), user, workspaceID); err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
@@ -289,25 +290,25 @@ func (h *HTTPHandler) CheckMembership(w http.ResponseWriter, r *http.Request) {
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 
 	workspaceID := r.PathValue("id")
 	if workspaceID == "" {
-		writeJSON(w, "missing id path parameter", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: missing id path parameter", domain.ErrInvalidInput), h.logger)
 		return
 	}
 
 	userID := r.URL.Query().Get("user_id")
 	if userID == "" {
-		writeJSON(w, "missing user_id query parameter", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: missing user_id query parameter", domain.ErrInvalidInput), h.logger)
 		return
 	}
 
 	isMember, err := h.workspaceService.IsMember(r.Context(), user, workspaceID, userID)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r.Context(), err, h.logger)
 		return
 	}
 

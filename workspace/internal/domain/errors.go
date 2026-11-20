@@ -3,6 +3,22 @@ package domain
 import "errors"
 
 var (
+	ErrMissingAuthorization = errors.New("missing authorization header")
+	ErrInvalidToken         = errors.New("invalid token")
+	ErrTokenExpired         = errors.New("token expired")
+	ErrInvalidClaims        = errors.New("invalid claims")
+	ErrUnexpectedSigning    = errors.New("unexpected signing method")
+	ErrAuthFailed           = errors.New("authentication failed")
+	ErrAuthUnavailable      = errors.New("auth service unavailable")
+	ErrAuthProvider         = errors.New("auth provider error")
+
+	ErrRepository          = errors.New("repository error")
+	ErrRepositoryTransient = errors.New("transient repository error")
+
+	ErrMediaStore          = errors.New("media store error")
+	ErrMediaStoreTransient = errors.New("media service unavailable")
+
+	ErrInternal              = errors.New("internal server error")
 	ErrWorkspaceNotFound     = errors.New("workspace not found")
 	ErrWorkspaceNotPublic    = errors.New("workspace is not public")
 	ErrAccessDenied          = errors.New("access denied: user is not a member of this workspace")

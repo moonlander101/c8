@@ -53,7 +53,7 @@ func (c *jwksCache) keyFor(kid string, fetch func() (map[string]ed25519.PublicKe
 	if key, ok := c.keys[kid]; ok {
 		return key, nil
 	}
-	return nil, fmt.Errorf("%w: no key for kid %q", ErrAuthFailed, kid)
+	return nil, tokenError("INVALID_TOKEN", fmt.Errorf("%w: no key for kid %q", ErrAuthFailed, kid))
 }
 
 func (c *jwksCache) fresh() bool {
@@ -69,11 +69,11 @@ func (c *Client) publicKeyFor(ctx context.Context, kid string) (ed25519.PublicKe
 func (c *Client) fetchJWKS(ctx context.Context) (map[string]ed25519.PublicKey, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.url("/.well-known/jwks.json"), nil)
 	if err != nil {
-		return nil, err
+		return nil, &ClientError{Operation: OperationFetchJWKS, Cause: err}
 	}
 
 	var jwks jwksResponse
-	if err := c.doJSON(req, &jwks); err != nil {
+	if err := c.doJSON(OperationFetchJWKS, req, &jwks); err != nil {
 		return nil, err
 	}
 
@@ -87,6 +87,9 @@ func (c *Client) fetchJWKS(ctx context.Context) (map[string]ed25519.PublicKey, e
 			continue
 		}
 		keys[k.Kid] = ed25519.PublicKey(pubBytes)
+	}
+	if len(keys) == 0 {
+		return nil, &ClientError{Operation: OperationFetchJWKS, StatusCode: http.StatusOK, Cause: fmt.Errorf("JWKS contains no usable keys")}
 	}
 	return keys, nil
 }

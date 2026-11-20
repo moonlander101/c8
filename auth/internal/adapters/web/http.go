@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -32,7 +33,7 @@ func NewHTTPHandler(service ports.AuthService, ticketService ports.TicketService
 func (h *HTTPHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var cmd ports.RegisterCommand
 	if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
-		writeJSON(w, "invalid request body", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
 		return
 	}
 
@@ -49,7 +50,7 @@ func (h *HTTPHandler) Register(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var cmd ports.LoginCommand
 	if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
-		writeJSON(w, "invalid request body", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
 		return
 	}
 
@@ -67,13 +68,13 @@ func (h *HTTPHandler) Login(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) IssueTicket(w http.ResponseWriter, r *http.Request) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" {
-		writeError(w, r.Context(), domain.ErrMissingAuthHeader, h.logger)
+		writeError(w, r.Context(), domain.ErrMissingAuthorization, h.logger)
 		return
 	}
 
 	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
 	if tokenString == authHeader {
-		writeJSON(w, "invalid authorization header format", http.StatusUnauthorized)
+		writeError(w, r.Context(), domain.ErrInvalidToken, h.logger)
 		return
 	}
 
@@ -91,7 +92,7 @@ func (h *HTTPHandler) ClaimTicket(w http.ResponseWriter, r *http.Request) {
 	var req ports.ClaimTicketCommand
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, "invalid request body", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
 		return
 	}
 
@@ -108,13 +109,13 @@ func (h *HTTPHandler) ClaimTicket(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) VerifyToken(w http.ResponseWriter, r *http.Request) {
 	authHeader := r.Header.Get("Authorization")
 	if authHeader == "" {
-		writeError(w, r.Context(), domain.ErrMissingAuthHeader, h.logger)
+		writeError(w, r.Context(), domain.ErrMissingAuthorization, h.logger)
 		return
 	}
 
 	tokenString := strings.TrimPrefix(authHeader, "Bearer ")
 	if tokenString == authHeader {
-		writeJSON(w, "invalid authorization header format", http.StatusUnauthorized)
+		writeError(w, r.Context(), domain.ErrInvalidToken, h.logger)
 		return
 	}
 
@@ -131,7 +132,7 @@ func (h *HTTPHandler) VerifyToken(w http.ResponseWriter, r *http.Request) {
 func (h *HTTPHandler) LoginServiceAccount(w http.ResponseWriter, r *http.Request) {
 	var cmd ports.LoginServiceAccountCommand
 	if err := json.NewDecoder(r.Body).Decode(&cmd); err != nil {
-		writeJSON(w, "invalid request body", http.StatusBadRequest)
+		writeError(w, r.Context(), fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
 		return
 	}
 

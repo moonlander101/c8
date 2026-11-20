@@ -55,6 +55,9 @@ func (a *AuthClient) ExecuteWithAuth(ctx context.Context, req *http.Request) (*h
 	return a.client.ExecuteWithAuth(ctx, req)
 }
 
+// TODO: Adopt workspace/internal/adapters/auth_client.go's ClientError translation:
+// inspect operation/status/code, preserve causes, and translate to domain
+// sentinels, including transport failures after response headers arrive.
 func mapAuthClientError(err error) error {
 	switch {
 	case errors.Is(err, authclient.ErrMissingAuthorization):

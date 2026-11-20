@@ -10,94 +10,57 @@ import (
 	"github.com/moonlander101/c8-auth/internal/domain"
 )
 
-func writeJSON(w http.ResponseWriter, msg string, status int) {
+type ErrorResponse struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func classifyError(err error) (int, ErrorResponse) {
+	mappings := []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{domain.ErrTicketNotFound, http.StatusNotFound, "TICKET_NOT_FOUND"},
+		{domain.ErrTicketExpired, http.StatusBadRequest, "TICKET_EXPIRED"},
+		{domain.ErrTicketClaimed, http.StatusBadRequest, "TICKET_CLAIMED"},
+		{domain.ErrInvalidInput, http.StatusBadRequest, "INVALID_INPUT"},
+		{domain.ErrMissingAuthorization, http.StatusUnauthorized, "MISSING_AUTHORIZATION"},
+		{domain.ErrTokenExpired, http.StatusUnauthorized, "TOKEN_EXPIRED"},
+		{domain.ErrUnexpectedSigning, http.StatusUnauthorized, "UNEXPECTED_SIGNING_METHOD"},
+		{domain.ErrInvalidClaims, http.StatusUnauthorized, "INVALID_CLAIMS"},
+		{domain.ErrInvalidToken, http.StatusUnauthorized, "INVALID_TOKEN"},
+		{domain.ErrInvalidCredentials, http.StatusUnauthorized, "INVALID_CREDENTIALS"},
+		{domain.ErrUsernameExists, http.StatusConflict, "USERNAME_EXISTS"},
+		{domain.ErrClientIDExists, http.StatusConflict, "CLIENT_ID_EXISTS"},
+		{domain.ErrRepositoryTransient, http.StatusServiceUnavailable, "REPOSITORY_UNAVAILABLE"},
+	}
+	for _, mapping := range mappings {
+		if errors.Is(err, mapping.err) {
+			return mapping.status, ErrorResponse{Code: mapping.code, Message: mapping.err.Error()}
+		}
+	}
+	return http.StatusInternalServerError, ErrorResponse{Code: "INTERNAL_SERVER_ERROR", Message: domain.ErrInternal.Error()}
+}
+
+func writeErrorResponse(w http.ResponseWriter, status int, response ErrorResponse) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{"message": msg})
+	_ = json.NewEncoder(w).Encode(response)
 }
 
 func writeInternalError(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusInternalServerError)
-	json.NewEncoder(w).Encode(map[string]string{
-		"code":    "INTERNAL_SERVER_ERROR",
-		"message": "internal server error",
-	})
+	status, response := classifyError(domain.ErrInternal)
+	writeErrorResponse(w, status, response)
 }
 
 func writeError(w http.ResponseWriter, ctx context.Context, err error, logger *slog.Logger) {
-	status := mapErrorToStatus(err)
-
-	if status == http.StatusInternalServerError {
-		logger.ErrorContext(ctx, "unhandled error", slog.Any("err", err))
-		writeInternalError(w)
-		return
+	status, response := classifyError(err)
+	if status >= http.StatusInternalServerError {
+		if logger == nil {
+			logger = slog.Default()
+		}
+		logger.ErrorContext(ctx, "request failed", slog.String("code", response.Code), slog.Any("err", err))
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{
-		"code":    mapErrorToCode(err),
-		"message": err.Error(),
-	})
-}
-
-func mapErrorToStatus(err error) int {
-	switch {
-	case errors.Is(err, domain.ErrTicketNotFound):
-		return http.StatusNotFound
-	case errors.Is(err, domain.ErrTicketExpired),
-		errors.Is(err, domain.ErrTicketClaimed):
-		return http.StatusBadRequest
-	case errors.Is(err, domain.ErrInvalidToken),
-		errors.Is(err, domain.ErrTokenExpired),
-		errors.Is(err, domain.ErrUnexpectedSigning),
-		errors.Is(err, domain.ErrInvalidClaims),
-		errors.Is(err, domain.ErrMissingAuthHeader):
-		return http.StatusUnauthorized
-	case errors.Is(err, domain.ErrInvalidCredentials):
-		return http.StatusUnauthorized
-	case errors.Is(err, domain.ErrUsernameExists),
-		errors.Is(err, domain.ErrClientIDExists):
-		return http.StatusConflict
-	case errors.Is(err, domain.ErrRepositoryTransient):
-		return http.StatusServiceUnavailable
-	case errors.Is(err, domain.ErrRepository):
-		return http.StatusInternalServerError
-	default:
-		return http.StatusInternalServerError
-	}
-}
-
-func mapErrorToCode(err error) string {
-	switch {
-	case errors.Is(err, domain.ErrTicketNotFound):
-		return "TICKET_NOT_FOUND"
-	case errors.Is(err, domain.ErrTicketExpired):
-		return "TICKET_EXPIRED"
-	case errors.Is(err, domain.ErrTicketClaimed):
-		return "TICKET_CLAIMED"
-	case errors.Is(err, domain.ErrInvalidToken):
-		return "INVALID_TOKEN"
-	case errors.Is(err, domain.ErrTokenExpired):
-		return "TOKEN_EXPIRED"
-	case errors.Is(err, domain.ErrUnexpectedSigning):
-		return "UNEXPECTED_SIGNING_METHOD"
-	case errors.Is(err, domain.ErrInvalidClaims):
-		return "INVALID_CLAIMS"
-	case errors.Is(err, domain.ErrMissingAuthHeader):
-		return "MISSING_AUTHORIZATION"
-	case errors.Is(err, domain.ErrUsernameExists):
-		return "USERNAME_EXISTS"
-	case errors.Is(err, domain.ErrClientIDExists):
-		return "CLIENT_ID_EXISTS"
-	case errors.Is(err, domain.ErrInvalidCredentials):
-		return "INVALID_CREDENTIALS"
-	case errors.Is(err, domain.ErrRepositoryTransient):
-		return "REPOSITORY_UNAVAILABLE"
-	case errors.Is(err, domain.ErrRepository):
-		return "REPOSITORY_ERROR"
-	default:
-		return "INTERNAL_SERVER_ERROR"
-	}
+	writeErrorResponse(w, status, response)
 }

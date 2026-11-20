@@ -3,6 +3,7 @@ package mongo
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
@@ -41,14 +42,14 @@ func NewRepository(ctx context.Context, client *mongo.Client) ports.WorkspaceRep
 func (r *Repository) Create(ctx context.Context, workspace *domain.Workspace) error {
 	_, err := r.collection.InsertOne(ctx, toDTO(workspace))
 	if err != nil {
-		return err
+		return classifyInfraErr(err)
 	}
 	_, err = r.membersCollection.InsertOne(ctx, memberToDTO(&domain.Member{
 		UserID:      workspace.OwnerID,
 		WorkspaceID: workspace.ID,
 		Role:        domain.RoleOwner,
 	}))
-	return err
+	return classifyInfraErr(err)
 }
 
 func (r *Repository) FindByID(ctx context.Context, id string) (*domain.Workspace, error) {
@@ -58,7 +59,7 @@ func (r *Repository) FindByID(ctx context.Context, id string) (*domain.Workspace
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, nil
 		}
-		return nil, err
+		return nil, classifyInfraErr(err)
 	}
 	return toDomain(&dto), nil
 }
@@ -66,13 +67,13 @@ func (r *Repository) FindByID(ctx context.Context, id string) (*domain.Workspace
 func (r *Repository) FindAll(ctx context.Context) ([]*domain.Workspace, error) {
 	cursor, err := r.collection.Find(ctx, bson.M{})
 	if err != nil {
-		return nil, err
+		return nil, classifyInfraErr(err)
 	}
 	defer cursor.Close(ctx)
 
 	var dtos []workspaceDTO
 	if err := cursor.All(ctx, &dtos); err != nil {
-		return nil, err
+		return nil, classifyInfraErr(err)
 	}
 
 	workspaces := make([]*domain.Workspace, len(dtos))
@@ -86,13 +87,13 @@ func (r *Repository) FindAll(ctx context.Context) ([]*domain.Workspace, error) {
 func (r *Repository) GetAllPublic(ctx context.Context, limit, skip int64) ([]*domain.Workspace, error) {
 	cursor, err := r.collection.Find(ctx, bson.D{{Key: "access", Value: "public"}}, options.Find().SetLimit(limit).SetSkip(skip))
 	if err != nil {
-		return nil, err
+		return nil, classifyInfraErr(err)
 	}
 	defer cursor.Close(ctx)
 
 	var dtos []workspaceDTO
 	if err := cursor.All(ctx, &dtos); err != nil {
-		return nil, err
+		return nil, classifyInfraErr(err)
 	}
 
 	workspaces := make([]*domain.Workspace, len(dtos))
@@ -138,13 +139,13 @@ func (r *Repository) FindByUserID(ctx context.Context, userID string, limit, ski
 
 	cursor, err := r.collection.Aggregate(ctx, pipeline)
 	if err != nil {
-		return nil, err
+		return nil, classifyInfraErr(err)
 	}
 	defer cursor.Close(ctx)
 
 	var dtos []workspaceDTO
 	if err := cursor.All(ctx, &dtos); err != nil {
-		return nil, err
+		return nil, classifyInfraErr(err)
 	}
 
 	workspaces := make([]*domain.Workspace, len(dtos))
@@ -159,9 +160,9 @@ func (r *Repository) AddMember(ctx context.Context, member *domain.Member) error
 	_, err := r.membersCollection.InsertOne(ctx, memberToDTO(member))
 	if err != nil {
 		if mongo.IsDuplicateKeyError(err) {
-			return domain.ErrMemberExists
+			return fmt.Errorf("%w: %w", domain.ErrMemberExists, err)
 		}
-		return err
+		return classifyInfraErr(err)
 	}
 	return nil
 }
@@ -175,7 +176,7 @@ func (r *Repository) IsMember(ctx context.Context, workspaceID, userID string) (
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return false, nil
 		}
-		return false, err
+		return false, classifyInfraErr(err)
 	}
 	return true, nil
 }
@@ -193,7 +194,7 @@ func NewMediaRepository(client *mongo.Client) ports.MediaRepository {
 
 func (r *MediaRepository) Save(ctx context.Context, mediaFile *ports.MediaFile) error {
 	_, err := r.collection.InsertOne(ctx, mediaFileToDTO(mediaFile))
-	return err
+	return classifyInfraErr(err)
 }
 
 func (r *MediaRepository) FindByID(ctx context.Context, id string) (*ports.MediaFile, error) {
@@ -203,7 +204,7 @@ func (r *MediaRepository) FindByID(ctx context.Context, id string) (*ports.Media
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, nil
 		}
-		return nil, err
+		return nil, classifyInfraErr(err)
 	}
 	return mediaFileToDomain(&dto), nil
 }
