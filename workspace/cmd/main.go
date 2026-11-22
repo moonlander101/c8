@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"log"
-	"log/slog"
 	"net/http"
 	"os"
 	"time"
@@ -12,6 +11,7 @@ import (
 	"github.com/moonlander101/c8-workspace/internal/adapters"
 	"github.com/moonlander101/c8-workspace/internal/adapters/db/mongo"
 	"github.com/moonlander101/c8-workspace/internal/adapters/web"
+	"github.com/moonlander101/c8-workspace/internal/logging"
 	"github.com/moonlander101/c8-workspace/internal/service"
 	"github.com/rs/cors"
 
@@ -52,6 +52,7 @@ func main() {
 	if err != nil {
 		log.Fatal("Error initializing media bucket: ", err)
 	}
+	logger := logging.NewLogger(os.Getenv("STAGE"))
 
 	workspaceService := service.NewWorkspaceService(repo, mediaRepo, adapters.NewMediaStore(mediaStore))
 	authClient := adapters.NewAuthClient(
@@ -59,7 +60,7 @@ func main() {
 		os.Getenv("CLIENT_ID"),
 		os.Getenv("SECRET"),
 	)
-	httpHandler := web.NewHTTPHandler(workspaceService, authClient, slog.Default())
+	httpHandler := web.NewHTTPHandler(workspaceService, authClient, logger)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /workspaces", httpHandler.CreateWorkspace)
@@ -79,7 +80,7 @@ func main() {
 		Debug:            os.Getenv("STAGE") != "production",
 	})
 
-	handler := c.Handler(mux)
+	handler := c.Handler(web.LoggingMiddleware(logger, mux))
 	err = http.ListenAndServe(":8082", handler)
 	if err != nil {
 		log.Fatal("Server Stopped: ", err)

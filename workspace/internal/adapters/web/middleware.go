@@ -1,0 +1,51 @@
+package web
+
+import (
+	"crypto/rand"
+	"encoding/base64"
+	"log/slog"
+	"net/http"
+
+	"github.com/moonlander101/c8-workspace/internal/logging"
+)
+
+const requestIDHeader = "X-Request-ID"
+
+// Wrapper to keep track of status when WriteHeader is called
+type ResWriterWithStatus struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *ResWriterWithStatus) WriteHeader(code int) {
+	r.status = code
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func newRequestID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// LoggingMiddleware generates a request ID, stores it in the request context
+// (so downstream *Context log calls auto-attach it via the ctxHandler),
+// delegates to next, then logs one structured line per request.
+func LoggingMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestID := newRequestID()
+		w.Header().Set(requestIDHeader, requestID)
+
+		ctx := logging.WithValue(r.Context(), requestID)
+
+		newWriter := &ResWriterWithStatus{ResponseWriter: w, status: http.StatusOK}
+
+		next.ServeHTTP(newWriter, r.WithContext(ctx))
+
+		logger.InfoContext(ctx, "http request",
+			slog.String("method", r.Method),
+			slog.String("path", r.URL.Path),
+			slog.Int("status", newWriter.status),
+		)
+	})
+}

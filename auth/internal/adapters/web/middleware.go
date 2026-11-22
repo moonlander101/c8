@@ -12,13 +12,13 @@ import (
 
 const requestIDHeader = "X-Request-ID"
 
-// statusRecorder wraps http.ResponseWriter to capture the status code written.
-type statusRecorder struct {
+// Wrapper to keep track of status when WriteHeader is called
+type ResWriterWithStatus struct {
 	http.ResponseWriter
 	status int
 }
 
-func (r *statusRecorder) WriteHeader(code int) {
+func (r *ResWriterWithStatus) WriteHeader(code int) {
 	r.status = code
 	r.ResponseWriter.WriteHeader(code)
 }
@@ -39,14 +39,14 @@ func LoggingMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
 
 		ctx := logging.WithValue(r.Context(), requestID)
 
-		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		newWriter := &ResWriterWithStatus{ResponseWriter: w, status: http.StatusOK}
 
-		next.ServeHTTP(rec, r.WithContext(ctx))
+		next.ServeHTTP(newWriter, r.WithContext(ctx))
 
 		logger.InfoContext(ctx, "http request",
 			slog.String("method", r.Method),
 			slog.String("path", r.URL.Path),
-			slog.Int("status", rec.status),
+			slog.Int("status", newWriter.status),
 		)
 	})
 }
