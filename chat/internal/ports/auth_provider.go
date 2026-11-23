@@ -3,7 +3,6 @@ package ports
 import (
 	"context"
 	"errors"
-	"net/http"
 )
 
 type Ticket struct {
@@ -30,7 +29,6 @@ type AuthUser struct {
 type AuthProvider interface {
 	ClaimTicket(ctx context.Context, cmd ClaimTicketCommand) (Ticket, error)
 	VerifyToken(ctx context.Context, cmd VerifyTokenCmd) (AuthUser, error)
-	ExecuteWithAuth(ctx context.Context, req *http.Request) (*http.Response, error)
 }
 
 var (

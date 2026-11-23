@@ -14,6 +14,7 @@ import (
 	"github.com/moonlander101/c8-chat/internal/logging"
 	"github.com/moonlander101/c8-chat/internal/service"
 	"github.com/moonlander101/c8-common/media"
+	workspaceclient "github.com/moonlander101/c8-workspace/pkg/client"
 	"github.com/rs/cors"
 
 	"github.com/joho/godotenv"
@@ -47,7 +48,8 @@ func main() {
 		logger,
 	)
 
-	workspaceClient := adapters.NewWorkspaceClient(os.Getenv("WORKSPACE_URL"), authClient, logger)
+	workspaceAPI := workspaceclient.New(os.Getenv("WORKSPACE_URL"), authClient.ExecuteWithAuth)
+	workspaceClient := adapters.NewWorkspaceClient(workspaceAPI)
 
 	mediaStore := media.NewS3Store(
 		os.Getenv("S3_ENDPOINT"),
