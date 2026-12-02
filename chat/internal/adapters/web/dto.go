@@ -448,3 +448,16 @@ func (r *CreateChannelRequest) ToCommand(userID string) ports.CreateChannelCmd {
 		},
 	}
 }
+
+type CreateUserRequest struct {
+	WorkspaceID string `json:"workspace_id"`
+	AuthUserID  string `json:"auth_user_id"`
+	Username    string `json:"username"`
+}
+
+type CreateUserResponse struct {
+	WorkspaceID string `json:"workspace_id"`
+	ID          string `json:"id"`
+	Username    string `json:"username"`
+	RoleID      string `json:"role_id"`
+}

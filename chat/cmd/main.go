@@ -85,6 +85,7 @@ func main() {
 	mux.HandleFunc("GET /categories", httpHandler.ListCategories)
 	mux.HandleFunc("POST /categories", httpHandler.CreateCategory)
 	mux.HandleFunc("POST /channels", httpHandler.CreateChannel)
+	mux.HandleFunc("POST /users", httpHandler.CreateUser)
 	mux.HandleFunc("GET /messages", httpHandler.ListMessages)
 	mux.HandleFunc("GET /messages/{message_id}/reactions/{reaction_id}", httpHandler.ListReactionUsers)
 	mux.HandleFunc("POST /messages", httpHandler.CreateMessage)

@@ -154,11 +154,7 @@ func (m *MessageWithUserDTO) ToDomain() *domain.MessageWithUser {
 			ChannelID: m.ChannelID,
 			Reactions: reactions,
 		},
-		User: domain.User{
-			ID:       m.User.ID,
-			Username: m.User.Username,
-			RoleID:   m.User.RoleID,
-		},
+		User:       *m.User.ToDomain(),
 		MyReaction: m.MyReaction,
 	}
 }
@@ -199,23 +195,43 @@ func (r *ReactionUserDTO) ToDomain() domain.ReactionUser {
 }
 
 type UserDTO struct {
-	ID       string `bson:"_id"`
-	Username string `bson:"username"`
-	RoleID   string `bson:"role_id"`
+	ID          string `bson:"_id"`
+	WorkspaceID string `bson:"workspace_id,omitempty"`
+	AuthUserID  string `bson:"auth_user_id,omitempty"`
+	Username    string `bson:"username"`
+	RoleID      string `bson:"role_id"`
 }
 
 func (u *UserDTO) ToDomain() *domain.User {
+	userID := u.AuthUserID
+	if userID == "" {
+		userID = u.ID
+	}
 	return &domain.User{
-		ID:       u.ID,
-		Username: u.Username,
-		RoleID:   u.RoleID,
+		ID:          userID,
+		WorkspaceID: u.WorkspaceID,
+		Username:    u.Username,
+		RoleID:      u.RoleID,
 	}
 }
 
 func UserFromDomain(u *domain.User) *UserDTO {
 	return &UserDTO{
-		ID:       u.ID,
-		Username: u.Username,
-		RoleID:   u.RoleID,
+		WorkspaceID: u.WorkspaceID,
+		AuthUserID:  u.ID,
+		Username:    u.Username,
+		RoleID:      u.RoleID,
+	}
+}
+
+type RoleDTO struct {
+	ID   string `bson:"_id"`
+	Name string `bson:"name"`
+}
+
+func (r *RoleDTO) ToDomain() *domain.Role {
+	return &domain.Role{
+		ID:   r.ID,
+		Name: r.Name,
 	}
 }

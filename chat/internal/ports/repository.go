@@ -14,14 +14,16 @@ var (
 
 type ChatRepositoryPort interface {
 	GetAllCategoriesByServerID(ctx context.Context, serverID string) ([]domain.CategoryWithChannels, error)
-	GetMessagesByChannelID(ctx context.Context, channelID, userID string, page int, count int) ([]domain.MessageWithUser, int, error)
+	GetMessagesByChannelID(ctx context.Context, workspaceID, channelID, userID string, page int, count int) ([]domain.MessageWithUser, int, error)
 	CreateMessage(ctx context.Context, message domain.Message) (domain.Message, error)
 	GetMessageByID(ctx context.Context, messageID string) (domain.Message, error)
 	ChangeReaction(ctx context.Context, reaction domain.MessageReaction, operation string) (domain.ReactionChange, error)
-	GetReactionUsers(ctx context.Context, messageID, reactionID string, limit int, cursor *domain.ReactionCursor) ([]domain.ReactionUser, int, *domain.ReactionCursor, error)
+	GetReactionUsers(ctx context.Context, workspaceID, messageID, reactionID string, limit int, cursor *domain.ReactionCursor) ([]domain.ReactionUser, int, *domain.ReactionCursor, error)
 	CreateCategory(ctx context.Context, category domain.Category) error
+	CreateUser(ctx context.Context, user domain.User) error
+	GetRoleByName(ctx context.Context, name string) (domain.Role, error)
 	CreateChannel(ctx context.Context, channel domain.Channel) error
-	GetChatUserByID(ctx context.Context, userID string) (domain.User, error)
+	GetChatUserByID(ctx context.Context, workspaceID, userID string) (domain.User, error)
 	GetCategoryServerID(ctx context.Context, categoryID string) (string, error)
 	GetChannelServerID(ctx context.Context, channelID string) (string, error)
 }

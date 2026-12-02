@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -224,6 +225,45 @@ func (h *HTTPHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(responseDTO)
+}
+
+func (h *HTTPHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
+	principal, err := h.service.AuthorizeRequest(r.Context(), r.Header.Get("Authorization"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	if principal.Type != ports.AuthPrincipalTypeServiceAccount {
+		writeJSON(w, "service account required", http.StatusForbidden)
+		return
+	}
+
+	var req CreateUserRequest
+	decoder := json.NewDecoder(r.Body)
+	if decoder.Decode(&req) != nil || decoder.Decode(&struct{}{}) != io.EOF {
+		writeJSON(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	result, err := h.service.CreateUser(r.Context(), ports.CreateUserCommand{
+		WorkspaceID: req.WorkspaceID,
+		AuthUserID:  req.AuthUserID,
+		Username:    req.Username,
+		AuthDetails: ports.AuthDetails{UserID: principal.ID},
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(CreateUserResponse{
+		WorkspaceID: result.WorkspaceID,
+		ID:          result.ID,
+		Username:    result.Username,
+		RoleID:      result.RoleID,
+	})
 }
 
 func (h *HTTPHandler) CreateChannel(w http.ResponseWriter, r *http.Request) {

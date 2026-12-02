@@ -15,6 +15,8 @@ type channelRepositoryStub struct {
 	categoryServerErr error
 	createChannelErr  error
 	createdChannel    domain.Channel
+	createdUser       domain.User
+	defaultRole       domain.Role
 	message           domain.Message
 	messageErr        error
 	channelServerID   string
@@ -28,7 +30,7 @@ func (r *channelRepositoryStub) GetAllCategoriesByServerID(context.Context, stri
 	return nil, nil
 }
 
-func (r *channelRepositoryStub) GetMessagesByChannelID(context.Context, string, string, int, int) ([]domain.MessageWithUser, int, error) {
+func (r *channelRepositoryStub) GetMessagesByChannelID(context.Context, string, string, string, int, int) ([]domain.MessageWithUser, int, error) {
 	return nil, 0, nil
 }
 
@@ -46,7 +48,7 @@ func (r *channelRepositoryStub) ChangeReaction(_ context.Context, reaction domai
 	return r.change, r.changeErr
 }
 
-func (r *channelRepositoryStub) GetReactionUsers(context.Context, string, string, int, *domain.ReactionCursor) ([]domain.ReactionUser, int, *domain.ReactionCursor, error) {
+func (r *channelRepositoryStub) GetReactionUsers(context.Context, string, string, string, int, *domain.ReactionCursor) ([]domain.ReactionUser, int, *domain.ReactionCursor, error) {
 	return nil, 0, nil, nil
 }
 
@@ -54,12 +56,21 @@ func (r *channelRepositoryStub) CreateCategory(context.Context, domain.Category)
 	return nil
 }
 
+func (r *channelRepositoryStub) CreateUser(_ context.Context, user domain.User) error {
+	r.createdUser = user
+	return nil
+}
+
+func (r *channelRepositoryStub) GetRoleByName(context.Context, string) (domain.Role, error) {
+	return r.defaultRole, nil
+}
+
 func (r *channelRepositoryStub) CreateChannel(_ context.Context, channel domain.Channel) error {
 	r.createdChannel = channel
 	return r.createChannelErr
 }
 
-func (r *channelRepositoryStub) GetChatUserByID(context.Context, string) (domain.User, error) {
+func (r *channelRepositoryStub) GetChatUserByID(context.Context, string, string) (domain.User, error) {
 	return domain.User{}, nil
 }
 
@@ -285,6 +296,54 @@ func TestCreateChannelTrimsName(t *testing.T) {
 	}
 	if repo.createdChannel.Name != "General Chat" {
 		t.Fatalf("repository received name %q, want %q", repo.createdChannel.Name, "General Chat")
+	}
+}
+
+func TestCreateUserUsesWorkspaceAndAuthUserID(t *testing.T) {
+	t.Parallel()
+
+	repo := &channelRepositoryStub{defaultRole: domain.Role{ID: "default-role", Name: "default"}}
+	service := NewChatService(repo, nil, nil, nil, nil, nil, nil)
+	result, err := service.CreateUser(context.Background(), ports.CreateUserCommand{
+		WorkspaceID: "workspace-1",
+		AuthUserID:  "auth-user-1",
+		Username:    "mira",
+		AuthDetails: ports.AuthDetails{UserID: "auth-service"},
+	})
+	if err != nil {
+		t.Fatalf("CreateUser() error = %v", err)
+	}
+
+	want := domain.User{ID: "auth-user-1", WorkspaceID: "workspace-1", Username: "mira", RoleID: "default-role"}
+	if result.User != want || repo.createdUser != want {
+		t.Fatalf("CreateUser() returned %+v and stored %+v, want %+v", result.User, repo.createdUser, want)
+	}
+}
+
+func TestCreateUserRequiresWorkspaceAndAuthUserID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		cmd  ports.CreateUserCommand
+	}{
+		{"missing auth user ID", ports.CreateUserCommand{WorkspaceID: "workspace-1", Username: "mira"}},
+		{"missing workspace ID", ports.CreateUserCommand{AuthUserID: "auth-user-1", Username: "mira"}},
+		{"blank workspace ID", ports.CreateUserCommand{WorkspaceID: "  ", AuthUserID: "auth-user-1", Username: "mira"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			repo := &channelRepositoryStub{}
+			service := NewChatService(repo, nil, nil, nil, nil, nil, nil)
+			_, err := service.CreateUser(context.Background(), tt.cmd)
+			if !errors.Is(err, domain.ErrInvalidInput) {
+				t.Fatalf("CreateUser() error = %v, want %v", err, domain.ErrInvalidInput)
+			}
+			if repo.createdUser != (domain.User{}) {
+				t.Fatalf("CreateUser() stored a user for invalid input: %+v", repo.createdUser)
+			}
+		})
 	}
 }
 

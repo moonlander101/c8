@@ -42,17 +42,30 @@ func (a *AuthClient) ClaimTicket(ctx context.Context, cmd ports.ClaimTicketComma
 	}, nil
 }
 
-func (a *AuthClient) VerifyToken(ctx context.Context, cmd ports.VerifyTokenCmd) (ports.AuthUser, error) {
+func (a *AuthClient) VerifyToken(ctx context.Context, cmd ports.VerifyTokenCmd) (ports.AuthPrincipal, error) {
 	principal, err := a.client.VerifyToken(ctx, cmd.TokenHeader)
 	if err != nil {
-		return ports.AuthUser{}, mapAuthClientError(err)
+		return ports.AuthPrincipal{}, mapAuthClientError(err)
 	}
-
-	return ports.AuthUser{ID: principal.Subject}, nil
+	return mapAuthPrincipal(principal)
 }
 
 func (a *AuthClient) ExecuteWithAuth(ctx context.Context, req *http.Request) (*http.Response, error) {
 	return a.client.ExecuteWithAuth(ctx, req)
+}
+
+func mapAuthPrincipal(principal authclient.Principal) (ports.AuthPrincipal, error) {
+	var principalType ports.AuthPrincipalType
+	switch principal.Type {
+	case authclient.PrincipalTypeUser:
+		principalType = ports.AuthPrincipalTypeUser
+	case authclient.PrincipalTypeServiceAccount:
+		principalType = ports.AuthPrincipalTypeServiceAccount
+	default:
+		return ports.AuthPrincipal{}, ports.ErrInvalidToken
+	}
+
+	return ports.AuthPrincipal{ID: principal.Subject, Type: principalType, Scopes: principal.Scopes}, nil
 }
 
 // TODO: Adopt workspace/internal/adapters/auth_client.go's ClientError translation:

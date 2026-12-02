@@ -26,9 +26,22 @@ type AuthUser struct {
 	Username string
 }
 
+type AuthPrincipalType string
+
+const (
+	AuthPrincipalTypeUser           AuthPrincipalType = "user"
+	AuthPrincipalTypeServiceAccount AuthPrincipalType = "service_account"
+)
+
+type AuthPrincipal struct {
+	ID     string
+	Type   AuthPrincipalType
+	Scopes []string
+}
+
 type AuthProvider interface {
 	ClaimTicket(ctx context.Context, cmd ClaimTicketCommand) (Ticket, error)
-	VerifyToken(ctx context.Context, cmd VerifyTokenCmd) (AuthUser, error)
+	VerifyToken(ctx context.Context, cmd VerifyTokenCmd) (AuthPrincipal, error)
 }
 
 var (

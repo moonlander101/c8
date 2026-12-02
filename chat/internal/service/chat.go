@@ -47,7 +47,10 @@ func (s *ChatService) ListCategories(ctx context.Context, req ports.ListCategori
 }
 
 func (s *ChatService) ListMessages(ctx context.Context, req ports.ListMessagesCommand) (ports.ListMessagesResponse, error) {
-	messages, totalCount, err := s.repo.GetMessagesByChannelID(ctx, req.ChannelID, req.UserID, req.Page, req.Count)
+	if err := s.validateChannelWorkspace(ctx, req.ChannelID, req.ServerID); err != nil {
+		return ports.ListMessagesResponse{}, err
+	}
+	messages, totalCount, err := s.repo.GetMessagesByChannelID(ctx, req.ServerID, req.ChannelID, req.UserID, req.Page, req.Count)
 	if err != nil {
 		return ports.ListMessagesResponse{}, err
 	}
@@ -60,6 +63,9 @@ func (s *ChatService) ListMessages(ctx context.Context, req ports.ListMessagesCo
 }
 
 func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessageCommand) (ports.CreateMessageResponse, error) {
+	if err := s.validateChannelWorkspace(ctx, req.ChannelID, req.ServerID); err != nil {
+		return ports.CreateMessageResponse{}, err
+	}
 	if req.TypeOf == domain.MessageTypeImage {
 		mediaFile, err := s.mediaRepo.FindByID(ctx, req.Content)
 		if err != nil {
@@ -73,7 +79,7 @@ func (s *ChatService) CreateMessage(ctx context.Context, req ports.CreateMessage
 		}
 	}
 
-	user, err := s.repo.GetChatUserByID(ctx, req.UserID)
+	user, err := s.repo.GetChatUserByID(ctx, req.ServerID, req.UserID)
 	if err != nil {
 		return ports.CreateMessageResponse{}, err
 	}
@@ -193,7 +199,8 @@ func (s *ChatService) ListReactionUsers(ctx context.Context, req ports.ListReact
 	if req.Limit < 1 || req.Limit > 50 {
 		return ports.ListReactionUsersResponse{}, fmt.Errorf("%w: limit must be between 1 and 50", domain.ErrInvalidInput)
 	}
-	if _, _, err := s.authorizeMessageAccess(ctx, req.UserID, req.MessageID); err != nil {
+	_, workspaceID, err := s.authorizeMessageAccess(ctx, req.UserID, req.MessageID)
+	if err != nil {
 		return ports.ListReactionUsersResponse{}, err
 	}
 
@@ -206,7 +213,7 @@ func (s *ChatService) ListReactionUsers(ctx context.Context, req ports.ListReact
 		cursor = decoded
 	}
 
-	reactors, totalCount, nextCursor, err := s.repo.GetReactionUsers(ctx, req.MessageID, req.ReactionID, req.Limit, cursor)
+	reactors, totalCount, nextCursor, err := s.repo.GetReactionUsers(ctx, workspaceID, req.MessageID, req.ReactionID, req.Limit, cursor)
 	if err != nil {
 		return ports.ListReactionUsersResponse{}, err
 	}
@@ -228,6 +235,20 @@ func (s *ChatService) ListReactionUsers(ctx context.Context, req ports.ListReact
 		TotalCount: totalCount,
 		NextCursor: next,
 	}, nil
+}
+
+func (s *ChatService) validateChannelWorkspace(ctx context.Context, channelID, workspaceID string) error {
+	actualWorkspaceID, err := s.repo.GetChannelServerID(ctx, channelID)
+	if err != nil {
+		return err
+	}
+	if actualWorkspaceID == "" {
+		return domain.ErrChannelNotFound
+	}
+	if actualWorkspaceID != workspaceID {
+		return domain.ErrChannelNotInServer
+	}
+	return nil
 }
 
 func (s *ChatService) authorizeMessageAccess(ctx context.Context, userID, messageID string) (domain.Message, string, error) {
@@ -349,6 +370,40 @@ func (s *ChatService) CreateChannel(ctx context.Context, req ports.CreateChannel
 	}, nil
 }
 
+func (s *ChatService) CreateUser(ctx context.Context, req ports.CreateUserCommand) (ports.CreateUserResponse, error) {
+	if req.Username == "" {
+		return ports.CreateUserResponse{}, fmt.Errorf("%w : Username is empty", domain.ErrInvalidInput)
+	}
+	if strings.TrimSpace(req.AuthUserID) == "" {
+		return ports.CreateUserResponse{}, fmt.Errorf("%w: auth_user_id is required", domain.ErrInvalidInput)
+	}
+	if strings.TrimSpace(req.WorkspaceID) == "" {
+		return ports.CreateUserResponse{}, fmt.Errorf("%w: workspace_id is required", domain.ErrInvalidInput)
+	}
+
+	role, err := s.repo.GetRoleByName(ctx, "default")
+
+	if err != nil {
+		return ports.CreateUserResponse{}, err
+	}
+
+	newUser := domain.User{
+		ID:          req.AuthUserID,
+		WorkspaceID: req.WorkspaceID,
+		Username:    req.Username,
+		RoleID:      role.ID,
+	}
+
+	if err = s.repo.CreateUser(ctx, newUser); err != nil {
+		return ports.CreateUserResponse{}, err
+	}
+
+	return ports.CreateUserResponse{
+		User: newUser,
+	}, nil
+
+}
+
 func (s *ChatService) CanUserJoinChannel(ctx context.Context, userID string, channelID string) error {
 	// TODO: implement authorization checks once the permission system is in place.
 	return nil
@@ -366,13 +421,13 @@ func (s *ChatService) AuthorizeConnection(ctx context.Context, ticket, serverID 
 	if !isMember {
 		return ports.AuthUser{}, domain.ErrNotMember
 	}
-	user, err := s.repo.GetChatUserByID(ctx, t.IssuedBy)
+	user, err := s.repo.GetChatUserByID(ctx, serverID, t.IssuedBy)
 	if err != nil {
 		return ports.AuthUser{}, err
 	}
 	return ports.AuthUser{ID: t.IssuedBy, Username: user.Username}, nil
 }
 
-func (s *ChatService) AuthorizeRequest(ctx context.Context, tokenHeader string) (ports.AuthUser, error) {
+func (s *ChatService) AuthorizeRequest(ctx context.Context, tokenHeader string) (ports.AuthPrincipal, error) {
 	return s.authProvider.VerifyToken(ctx, ports.VerifyTokenCmd{TokenHeader: tokenHeader})
 }

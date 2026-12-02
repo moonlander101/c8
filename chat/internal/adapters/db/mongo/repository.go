@@ -20,7 +20,28 @@ func NewRepository(client *mongo.Client) *Repository {
 }
 
 func (r *Repository) EnsureIndexes(ctx context.Context) error {
-	_, err := r.database.Collection("message_reactions").Indexes().CreateMany(ctx, []mongo.IndexModel{
+	users := r.database.Collection("users")
+	scopedProfiles := bson.D{{Key: "workspace_id", Value: bson.D{{Key: "$exists", Value: true}}}}
+	_, err := users.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			Keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "auth_user_id", Value: 1}},
+			Options: options.Index().SetUnique(true).SetName("workspace_auth_user_unique").
+				SetPartialFilterExpression(scopedProfiles),
+		},
+		{
+			Keys: bson.D{{Key: "workspace_id", Value: 1}, {Key: "username", Value: 1}},
+			Options: options.Index().SetUnique(true).SetName("workspace_username_unique").
+				SetPartialFilterExpression(scopedProfiles),
+		},
+	})
+	if err != nil {
+		return mapInfraError(err)
+	}
+	if err := users.Indexes().DropOne(ctx, "username_unique"); err != nil && !isIndexNotFound(err) {
+		return mapInfraError(err)
+	}
+
+	_, err = r.database.Collection("message_reactions").Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{
 			Keys: bson.D{
 				{Key: "message_id", Value: 1},
@@ -92,7 +113,7 @@ func (r *Repository) GetAllCategoriesByServerID(ctx context.Context, serverID st
 	return domains, nil
 }
 
-func (r *Repository) GetMessagesByChannelID(ctx context.Context, channelID, userID string, page int, count int) ([]domain.MessageWithUser, int, error) {
+func (r *Repository) GetMessagesByChannelID(ctx context.Context, workspaceID, channelID, userID string, page int, count int) ([]domain.MessageWithUser, int, error) {
 	collection := r.database.Collection("messages")
 
 	skip := (page - 1) * count
@@ -104,12 +125,7 @@ func (r *Repository) GetMessagesByChannelID(ctx context.Context, channelID, user
 
 	pipeline := bson.A{
 		bson.D{{Key: "$match", Value: matchFilter}},
-		bson.D{{Key: "$lookup", Value: bson.D{
-			{Key: "from", Value: "users"},
-			{Key: "localField", Value: "user_id"},
-			{Key: "foreignField", Value: "_id"},
-			{Key: "as", Value: "user"},
-		}}},
+		chatUserLookup(workspaceID),
 		bson.D{{Key: "$unwind", Value: bson.D{{Key: "path", Value: "$user"}}}},
 		bson.D{{Key: "$sort", Value: bson.D{{Key: "created_at", Value: -1}}}},
 		bson.D{{Key: "$skip", Value: skip}},
@@ -187,6 +203,19 @@ func (r *Repository) GetMessageByID(ctx context.Context, messageID string) (doma
 		return domain.Message{}, mapInfraError(err)
 	}
 	return *message.ToDomain(), nil
+}
+
+func (r *Repository) CreateUser(ctx context.Context, user domain.User) error {
+	collection := r.database.Collection("users")
+
+	userRec := UserFromDomain(&user)
+	userRec.ID = bson.NewObjectID().Hex()
+
+	_, err := collection.InsertOne(ctx, userRec)
+	if err != nil {
+		return mapInfraError(err)
+	}
+	return nil
 }
 
 func (r *Repository) ChangeReaction(ctx context.Context, reaction domain.MessageReaction, operation string) (domain.ReactionChange, error) {
@@ -331,7 +360,7 @@ func (r *Repository) applyReactionCountDeltas(ctx context.Context, messageID str
 	return nil
 }
 
-func (r *Repository) GetReactionUsers(ctx context.Context, messageID, reactionID string, limit int, cursor *domain.ReactionCursor) ([]domain.ReactionUser, int, *domain.ReactionCursor, error) {
+func (r *Repository) GetReactionUsers(ctx context.Context, workspaceID, messageID, reactionID string, limit int, cursor *domain.ReactionCursor) ([]domain.ReactionUser, int, *domain.ReactionCursor, error) {
 	collection := r.database.Collection("message_reactions")
 	filter := bson.D{
 		{Key: "message_id", Value: messageID},
@@ -354,12 +383,7 @@ func (r *Repository) GetReactionUsers(ctx context.Context, messageID, reactionID
 			{Key: "_id", Value: 1},
 		}}},
 		bson.D{{Key: "$limit", Value: limit + 1}},
-		bson.D{{Key: "$lookup", Value: bson.D{
-			{Key: "from", Value: "users"},
-			{Key: "localField", Value: "user_id"},
-			{Key: "foreignField", Value: "_id"},
-			{Key: "as", Value: "user"},
-		}}},
+		chatUserLookup(workspaceID),
 		bson.D{{Key: "$unwind", Value: "$user"}},
 	}
 
@@ -396,19 +420,56 @@ func (r *Repository) GetReactionUsers(ctx context.Context, messageID, reactionID
 	return users, int(totalCount), nextCursor, nil
 }
 
-func (r *Repository) GetChatUserByID(ctx context.Context, userID string) (domain.User, error) {
-	collection := r.database.Collection("users")
-	filter := bson.D{
-		{Key: "_id", Value: userID},
+func chatUserLookup(workspaceID string) bson.D {
+	// Workspace profiles take precedence over legacy profiles, whose _id is the auth user ID.
+	workspaceProfile := bson.D{
+		{Key: "workspace_id", Value: workspaceID},
+		{Key: "$expr", Value: bson.D{{Key: "$eq", Value: bson.A{"$auth_user_id", "$$auth_user_id"}}}},
 	}
+	legacyProfile := bson.D{
+		{Key: "workspace_id", Value: bson.D{{Key: "$exists", Value: false}}},
+		{Key: "$expr", Value: bson.D{{Key: "$eq", Value: bson.A{"$_id", "$$auth_user_id"}}}},
+	}
+	return bson.D{{Key: "$lookup", Value: bson.D{
+		{Key: "from", Value: "users"},
+		{Key: "let", Value: bson.D{{Key: "auth_user_id", Value: "$user_id"}}},
+		{Key: "pipeline", Value: bson.A{
+			bson.D{{Key: "$match", Value: bson.D{{Key: "$or", Value: bson.A{workspaceProfile, legacyProfile}}}}},
+			bson.D{{Key: "$sort", Value: bson.D{{Key: "workspace_id", Value: -1}}}},
+			bson.D{{Key: "$limit", Value: 1}},
+		}},
+		{Key: "as", Value: "user"},
+	}}}
+}
 
+func (r *Repository) GetChatUserByID(ctx context.Context, workspaceID, userID string) (domain.User, error) {
+	collection := r.database.Collection("users")
 	var user UserDTO
-	err := collection.FindOne(ctx, filter).Decode(&user)
+	err := collection.FindOne(ctx, bson.D{
+		{Key: "workspace_id", Value: workspaceID},
+		{Key: "auth_user_id", Value: userID},
+	}).Decode(&user)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		err = collection.FindOne(ctx, bson.D{
+			{Key: "_id", Value: userID},
+			{Key: "workspace_id", Value: bson.D{{Key: "$exists", Value: false}}},
+		}).Decode(&user)
+	}
 	if err != nil {
 		return domain.User{}, mapInfraError(err)
 	}
 
 	return *user.ToDomain(), nil
+}
+
+func (r *Repository) GetRoleByName(ctx context.Context, name string) (domain.Role, error) {
+	var role RoleDTO
+	err := r.database.Collection("roles").FindOne(ctx, bson.D{{Key: "name", Value: name}}).Decode(&role)
+	if err != nil {
+		return domain.Role{}, mapInfraError(err)
+	}
+
+	return *role.ToDomain(), nil
 }
 
 func (r *Repository) CreateCategory(ctx context.Context, category domain.Category) error {

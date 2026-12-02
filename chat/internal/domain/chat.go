@@ -104,9 +104,10 @@ type ReactionUser struct {
 }
 
 type User struct {
-	ID       string
-	Username string
-	RoleID   string
+	ID          string
+	WorkspaceID string
+	Username    string
+	RoleID      string
 }
 
 type Role struct {
