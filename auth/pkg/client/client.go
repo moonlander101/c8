@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -165,6 +166,27 @@ func (c *Client) ClaimTicket(ctx context.Context, ticket string) (Ticket, error)
 	return claimed, nil
 }
 
+func (c *Client) GetUsername(ctx context.Context, userID string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.url("/users/"+url.PathEscape(userID)+"/username"), nil)
+	if err != nil {
+		return "", &ClientError{Operation: OperationGetUsername, Cause: err}
+	}
+	res, err := c.ExecuteWithAuth(ctx, req)
+	if err != nil {
+		return "", err
+	}
+	var profile struct {
+		Username string `json:"username"`
+	}
+	if err := readJSONResponse(OperationGetUsername, res, &profile); err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(profile.Username) == "" {
+		return "", &ClientError{Operation: OperationGetUsername, StatusCode: res.StatusCode, Cause: fmt.Errorf("response is missing username")}
+	}
+	return profile.Username, nil
+}
+
 func (c *Client) url(path string) string {
 	return c.BaseURL + path
 }
@@ -232,6 +254,10 @@ func (c *Client) doJSON(operation string, req *http.Request, out any) error {
 	if err != nil {
 		return &ClientError{Operation: operation, Cause: err}
 	}
+	return readJSONResponse(operation, res, out)
+}
+
+func readJSONResponse(operation string, res *http.Response, out any) error {
 	defer res.Body.Close()
 
 	if res.StatusCode < 200 || res.StatusCode >= 300 {

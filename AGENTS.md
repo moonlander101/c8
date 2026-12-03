@@ -1,4 +1,5 @@
-## Facts
+# Implementation rules
 
-- Most of the time dev servers for all services are running whilst developing, if not, explicitly ask me to turn them on in a seperate terminel unless I instruct otherwise.
-- The frontend uses npm, not pnpm
+- Use npm for the frontend.
+- If verification requires a dev server and it is down, ask the user to start it in a separate terminal unless they instruct otherwise.
+- No stupid one use helper functions, they are useless, inline a simple comment if needed, but thats also unnecesary in 99% of cases

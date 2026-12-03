@@ -31,4 +31,5 @@ type AuthService interface {
 	Register(ctx context.Context, cmd RegisterCommand) error
 	Login(ctx context.Context, cmd LoginCommand) (*LoginResult, error)
 	LoginServiceAccount(ctx context.Context, cmd LoginServiceAccountCommand) (*LoginServiceAccountResult, error)
+	GetUsername(ctx context.Context, userID string) (string, error)
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/moonlander101/c8-auth/internal/ports"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 type AuthRepository struct {
@@ -46,6 +47,18 @@ func (r *AuthRepository) FindByUsername(ctx context.Context, username string) (*
 		return nil, classifyInfraErr(err)
 	}
 	return &auth, nil
+}
+
+func (r *AuthRepository) FindUsernameByID(ctx context.Context, userID string) (string, error) {
+	var user struct {
+		Username string `bson:"username"`
+	}
+	err := r.database.Collection("users").FindOne(ctx, bson.D{{Key: "_id", Value: userID}},
+		options.FindOne().SetProjection(bson.D{{Key: "username", Value: 1}})).Decode(&user)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return "", domain.ErrUserNotFound
+	}
+	return user.Username, classifyInfraErr(err)
 }
 
 func (r *AuthRepository) FindByClientID(ctx context.Context, clientID string) (*domain.ServiceAccount, error) {

@@ -1,6 +1,9 @@
 package web
 
 import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -13,6 +16,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/moonlander101/c8-auth/internal/adapters/tokens"
 	"github.com/moonlander101/c8-auth/internal/domain"
+	"github.com/moonlander101/c8-auth/internal/ports"
 )
 
 func TestHandlerErrorsUseErrorContract(t *testing.T) {
@@ -59,6 +63,63 @@ func TestHandlerErrorsUseErrorContract(t *testing.T) {
 			}
 			if recorder.Code != tt.status || response.Code != tt.code || response.Message == "" || recorder.Header().Get("Content-Type") != "application/json" {
 				t.Fatalf("unexpected error response: %d %s", recorder.Code, recorder.Body.String())
+			}
+		})
+	}
+}
+
+type usernameServiceStub struct {
+	ports.AuthService
+	requestedID string
+}
+
+func (s *usernameServiceStub) GetUsername(_ context.Context, userID string) (string, error) {
+	s.requestedID = userID
+	return "mira", nil
+}
+
+func TestGetUsernameRequiresServiceAccount(t *testing.T) {
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := tokens.NewJWTProvider("secret", private, public, "service-key")
+	claims := domain.AuthToken{Subject: "workspace-caller", ExpiresAt: time.Now().Add(time.Minute).Unix()}
+	serviceToken, err := provider.GenerateServiceAccountToken(domain.ServiceAccountToken{AuthToken: claims})
+	if err != nil {
+		t.Fatal(err)
+	}
+	userToken, err := provider.GenerateToken(claims)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, token string
+		status      int
+	}{
+		{"missing", "", http.StatusUnauthorized},
+		{"user", userToken, http.StatusUnauthorized},
+		{"service account", serviceToken, http.StatusOK},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			service := &usernameServiceStub{}
+			handler := NewHTTPHandler(service, nil, provider, nil)
+			req := httptest.NewRequest(http.MethodGet, "/users/auth-user-1/username", nil)
+			req.SetPathValue("user_id", "auth-user-1")
+			if tt.token != "" {
+				req.Header.Set("Authorization", "Bearer "+tt.token)
+			}
+			response := httptest.NewRecorder()
+			handler.GetUsername(response, req)
+			if response.Code != tt.status {
+				t.Fatalf("status = %d, want %d", response.Code, tt.status)
+			}
+			if tt.status == http.StatusOK {
+				if service.requestedID != "auth-user-1" || strings.TrimSpace(response.Body.String()) != `{"username":"mira"}` {
+					t.Fatalf("lookup ID = %q, body = %s", service.requestedID, response.Body.String())
+				}
+			} else if service.requestedID != "" {
+				t.Fatalf("unauthorized lookup for %q", service.requestedID)
 			}
 		})
 	}

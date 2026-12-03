@@ -56,6 +56,13 @@ func (s *AuthService) Register(ctx context.Context, cmd ports.RegisterCommand) e
 	return nil
 }
 
+func (s *AuthService) GetUsername(ctx context.Context, userID string) (string, error) {
+	if userID == "" {
+		return "", domain.ErrInvalidInput
+	}
+	return s.repo.FindUsernameByID(ctx, userID)
+}
+
 func (s *AuthService) Login(ctx context.Context, cmd ports.LoginCommand) (*ports.LoginResult, error) {
 	user, err := s.repo.FindByUsername(ctx, cmd.Username)
 	if err != nil {

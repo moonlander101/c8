@@ -145,3 +145,32 @@ func (h *HTTPHandler) LoginServiceAccount(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(res)
 }
+
+func (h *HTTPHandler) GetUsername(w http.ResponseWriter, r *http.Request) {
+	authorization := r.Header.Get("Authorization")
+	if authorization == "" {
+		writeError(w, r.Context(), domain.ErrMissingAuthorization, h.logger)
+		return
+	}
+	token, ok := strings.CutPrefix(authorization, "Bearer ")
+	if !ok || token == "" {
+		writeError(w, r.Context(), domain.ErrInvalidToken, h.logger)
+		return
+	}
+	principal, err := h.tokenProvider.ValidateServiceAccountToken(token)
+	if err != nil {
+		writeError(w, r.Context(), err, h.logger)
+		return
+	}
+	if principal.Subject == "" {
+		writeError(w, r.Context(), domain.ErrInvalidClaims, h.logger)
+		return
+	}
+	username, err := h.service.GetUsername(r.Context(), r.PathValue("user_id"))
+	if err != nil {
+		writeError(w, r.Context(), err, h.logger)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"username": username})
+}

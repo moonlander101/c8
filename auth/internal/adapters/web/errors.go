@@ -22,6 +22,7 @@ func classifyError(err error) (int, ErrorResponse) {
 		code   string
 	}{
 		{domain.ErrTicketNotFound, http.StatusNotFound, "TICKET_NOT_FOUND"},
+		{domain.ErrUserNotFound, http.StatusNotFound, "USER_NOT_FOUND"},
 		{domain.ErrTicketExpired, http.StatusBadRequest, "TICKET_EXPIRED"},
 		{domain.ErrTicketClaimed, http.StatusBadRequest, "TICKET_CLAIMED"},
 		{domain.ErrInvalidInput, http.StatusBadRequest, "INVALID_INPUT"},

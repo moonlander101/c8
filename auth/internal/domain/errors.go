@@ -4,6 +4,7 @@ import "errors"
 
 var (
 	ErrUsernameExists       = errors.New("username already exists")
+	ErrUserNotFound         = errors.New("user not found")
 	ErrInvalidCredentials   = errors.New("invalid credentials")
 	ErrTicketNotFound       = errors.New("ticket not found")
 	ErrTicketExpired        = errors.New("ticket expired")

@@ -54,6 +54,7 @@ func main() {
 	mux.HandleFunc("POST /login", httpHandler.Login)
 	mux.HandleFunc("POST /login/service", httpHandler.LoginServiceAccount)
 	mux.HandleFunc("GET /verify", httpHandler.VerifyToken)
+	mux.HandleFunc("GET /users/{user_id}/username", httpHandler.GetUsername)
 	mux.HandleFunc("POST /tickets/issue", httpHandler.IssueTicket)
 	mux.HandleFunc("POST /tickets/claim", httpHandler.ClaimTicket)
 	mux.Handle("GET /.well-known/jwks.json", jwksHandler)

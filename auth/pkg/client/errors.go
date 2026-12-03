@@ -6,6 +6,7 @@ const (
 	OperationVerifyToken         = "verify_token"
 	OperationFetchJWKS           = "fetch_jwks"
 	OperationClaimTicket         = "claim_ticket"
+	OperationGetUsername         = "get_username"
 	OperationLoginServiceAccount = "login_service_account"
 	OperationExecuteWithAuth     = "execute_with_auth"
 )
