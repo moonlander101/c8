@@ -22,13 +22,18 @@ type WorkspaceService struct {
 	repo       ports.WorkspaceRepository
 	mediaRepo  ports.MediaRepository
 	mediaStore ports.MediaPort
+	usernames  ports.UsernameProvider
+	chat       ports.ChatProfileProvider
 }
 
-func NewWorkspaceService(repo ports.WorkspaceRepository, mediaRepo ports.MediaRepository, mediaStore ports.MediaPort) ports.WorkspaceService {
+func NewWorkspaceService(repo ports.WorkspaceRepository, mediaRepo ports.MediaRepository, mediaStore ports.MediaPort,
+	usernames ports.UsernameProvider, chat ports.ChatProfileProvider) ports.WorkspaceService {
 	return &WorkspaceService{
 		repo:       repo,
 		mediaRepo:  mediaRepo,
 		mediaStore: mediaStore,
+		usernames:  usernames,
+		chat:       chat,
 	}
 }
 
@@ -153,6 +158,7 @@ func (s *WorkspaceService) AddMember(ctx context.Context, user ports.User, cmd p
 		UserID:      cmd.UserID,
 		WorkspaceID: cmd.WorkspaceID,
 		Role:        cmd.Role,
+		Status:      domain.StatusActive,
 	}
 
 	return s.repo.AddMember(ctx, member)
@@ -230,37 +236,6 @@ func (s *WorkspaceService) GetAllPublicWorkspaces(ctx context.Context, user port
 	}
 
 	return workspaces, nil
-}
-
-func (s *WorkspaceService) JoinWorkspace(ctx context.Context, user ports.User, workspaceID string) error {
-	workspace, err := s.repo.FindByID(ctx, workspaceID)
-	if err != nil {
-		return err
-	}
-	if workspace == nil {
-		return domain.ErrWorkspaceNotFound
-	}
-
-	log.Println("Fetched workspace : ", workspace)
-	if workspace.Access != domain.AccessPublic {
-		return domain.ErrWorkspaceNotPublic
-	}
-
-	isMember, err := s.repo.IsMember(ctx, workspaceID, user.ID)
-	if err != nil {
-		return err
-	}
-	if isMember {
-		return domain.ErrMemberExists
-	}
-
-	member := &domain.Member{
-		UserID:      user.ID,
-		WorkspaceID: workspaceID,
-		Role:        domain.RoleMember,
-	}
-
-	return s.repo.AddMember(ctx, member)
 }
 
 func (s *WorkspaceService) GetWorkspacesByUserID(ctx context.Context, user ports.User, targetUserID string, query ports.PaginatedQuery) ([]*domain.Workspace, error) {

@@ -31,7 +31,7 @@ func TestGetWorkspaceErrorPropagation(t *testing.T) {
 		{"found", workspaceRepositoryStub{workspace: &domain.Workspace{ID: "workspace-1"}}, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			service := NewWorkspaceService(tt.repo, nil, nil)
+			service := NewWorkspaceService(tt.repo, nil, nil, nil, nil)
 			workspace, err := service.GetWorkspace(context.Background(), "workspace-1")
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("error = %v, want %v", err, tt.want)

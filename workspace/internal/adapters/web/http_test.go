@@ -51,7 +51,7 @@ func assertHTTPError(t *testing.T, recorder *httptest.ResponseRecorder, status i
 
 func TestHandlerErrorsUseErrorContract(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	workspaceService := service.NewWorkspaceService(missingWorkspaceRepository{}, nil, nil)
+	workspaceService := service.NewWorkspaceService(missingWorkspaceRepository{}, nil, nil, nil, nil)
 	handler := NewHTTPHandler(workspaceService, authProviderStub{}, logger)
 	tests := []struct {
 		name             string

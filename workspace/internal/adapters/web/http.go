@@ -263,7 +263,9 @@ func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HTTPHandler) JoinWorkspace(w http.ResponseWriter, r *http.Request) {
-	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{
+	ctx, cancel := context.WithTimeout(r.Context(), ports.JoinWorkspaceTimeout)
+	defer cancel()
+	user, err := h.authProvider.VerifyToken(ctx, ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),
 	})
 	if err != nil {
@@ -277,7 +279,7 @@ func (h *HTTPHandler) JoinWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.workspaceService.JoinWorkspace(r.Context(), user, workspaceID); err != nil {
+	if err := h.workspaceService.JoinWorkspace(ctx, user, workspaceID); err != nil {
 		writeError(w, r.Context(), err, h.logger)
 		return
 	}

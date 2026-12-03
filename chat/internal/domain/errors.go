@@ -6,6 +6,7 @@ var (
 	ErrUserCannotJoinChannel = errors.New("User cannot join channel")
 	ErrNotMember             = errors.New("user is not a member of this server")
 	ErrInvalidInput          = errors.New("invalid input")
+	ErrUsernameTaken         = errors.New("chat username is already in use in this workspace")
 	ErrCategoryNotFound      = errors.New("category not found")
 	ErrCategoryNotInServer   = errors.New("category does not belong to this server")
 	ErrChannelNotFound       = errors.New("channel not found")

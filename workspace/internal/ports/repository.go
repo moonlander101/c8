@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"time"
 
 	"github.com/moonlander101/c8-workspace/internal/domain"
 )
@@ -16,6 +17,9 @@ type WorkspaceRepository interface {
 	FindByUserID(ctx context.Context, userID string, limit, skip int64) ([]*domain.Workspace, error)
 	AddMember(ctx context.Context, member *domain.Member) error
 	IsMember(ctx context.Context, workspaceID, userID string) (bool, error)
+	FindMember(ctx context.Context, workspaceID, userID string) (*domain.Member, error)
+	ClaimJoin(ctx context.Context, member domain.Member, now time.Time) (bool, error)
+	SetJoinStatus(ctx context.Context, member domain.Member, status domain.Status) (bool, error)
 }
 
 type MediaRepository interface {

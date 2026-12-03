@@ -1,0 +1,59 @@
+package adapters
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/moonlander101/c8-workspace/internal/domain"
+)
+
+func TestEnsureWorkspaceProfileRetries(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name     string
+		statuses []int
+		timeout  time.Duration
+		wantErr  error
+	}{
+		{"retries 503", []int{503, 201}, 0, nil},
+		{"stops after three attempts", []int{503, 503, 503}, 0, domain.ErrChatUnavailable},
+		{"stops on 401", []int{401}, 0, domain.ErrChatProvisioning},
+		{"stops on 409", []int{409}, 0, domain.ErrChatProvisioning},
+		{"stops when a retry cannot fit", []int{503}, chatAttemptTimeout, domain.ErrChatUnavailable},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			if tt.timeout > 0 {
+				var cancel context.CancelFunc
+				ctx, cancel = context.WithTimeout(ctx, tt.timeout)
+				defer cancel()
+			}
+			calls := 0
+			client := NewChatClient("http://chat.example", func(attemptCtx context.Context, req *http.Request) (*http.Response, error) {
+				if calls >= len(tt.statuses) {
+					t.Fatal("unexpected extra Chat attempt")
+				}
+				deadline, ok := attemptCtx.Deadline()
+				if !ok || time.Until(deadline) > chatAttemptTimeout || req.Context() != attemptCtx {
+					t.Fatal("Chat request did not use the attempt timeout")
+				}
+				status := tt.statuses[calls]
+				calls++
+				return &http.Response{
+					StatusCode: status,
+					Body:       io.NopCloser(strings.NewReader(`{"id":"user-1","workspace_id":"workspace-1"}`)),
+				}, nil
+			})
+			err := client.EnsureWorkspaceProfile(ctx, "workspace-1", "user-1", "mira")
+			if !errors.Is(err, tt.wantErr) || calls != len(tt.statuses) {
+				t.Fatalf("EnsureWorkspaceProfile() = %v, attempts = %d, want %v and %d attempts", err, calls, tt.wantErr, len(tt.statuses))
+			}
+		})
+	}
+}

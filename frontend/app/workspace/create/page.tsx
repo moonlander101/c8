@@ -4,7 +4,6 @@ import { useState, FormEvent, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useCreateWorkspace } from "@/repositories/workspace.repository";
 import { toast } from "sonner";
-import { AxiosError } from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
   Globe, Lock, Upload, Image as ImageIcon, Loader2, ArrowRight, ArrowLeft, Sparkles, Palette
@@ -115,15 +114,16 @@ export default function CreateWorkspacePage() {
     }
 
     createWorkspace(formData, {
-      onSuccess: (data: any) => {
+      onSuccess: (data) => {
         toast.success("Workspace created");
         queryClient.invalidateQueries({ queryKey: ["fetchUserWorkspaces"] });
         router.push(`/workspace/${data.id}`);
       },
-      onError: (err: any) => {
-        const message =
-          (err as AxiosError<{ message?: string }>)?.response?.data
-            ?.message || "Failed to create workspace.";
+      onError: (error) => {
+        const message = typeof error === "object" && error !== null &&
+          "message" in error && typeof error.message === "string"
+          ? error.message
+          : "Failed to create workspace.";
         toast.error(message);
       },
     });

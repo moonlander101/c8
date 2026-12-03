@@ -48,4 +48,5 @@ var (
 	ErrMissingAuthorization = errors.New("missing authorization header")
 	ErrInvalidToken         = errors.New("invalid token format")
 	ErrAuthFailed           = errors.New("authentication failed")
+	ErrAuthUnavailable      = errors.New("auth service unavailable")
 )

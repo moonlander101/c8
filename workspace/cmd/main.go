@@ -42,8 +42,11 @@ func main() {
 	)
 
 	ctx, cancel = context.WithTimeout(context.Background(), initTimeout)
-	repo := mongo.NewRepository(ctx, client)
+	repo, err := mongo.NewRepository(ctx, client)
 	cancel()
+	if err != nil {
+		log.Fatal("Error initializing workspace indexes: ", err)
+	}
 	mediaRepo := mongo.NewMediaRepository(client)
 
 	ctx, cancel = context.WithTimeout(context.Background(), initTimeout)
@@ -54,17 +57,18 @@ func main() {
 	}
 	logger := logging.NewLogger(os.Getenv("STAGE"))
 
-	workspaceService := service.NewWorkspaceService(repo, mediaRepo, adapters.NewMediaStore(mediaStore))
 	authClient := adapters.NewAuthClient(
 		os.Getenv("AUTH_SERVICE_URL"),
 		os.Getenv("CLIENT_ID"),
 		os.Getenv("SECRET"),
 	)
+	chatClient := adapters.NewChatClient(os.Getenv("CHAT_SERVICE_URL"), authClient.ExecuteWithAuth)
+	workspaceService := service.NewWorkspaceService(repo, mediaRepo, adapters.NewMediaStore(mediaStore), authClient, chatClient)
 	httpHandler := web.NewHTTPHandler(workspaceService, authClient, logger)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /workspaces", httpHandler.CreateWorkspace)
-	mux.HandleFunc("PUT /workspaces/member", httpHandler.AddMember)
+	// mux.HandleFunc("PUT /workspaces/member", httpHandler.AddMember)
 	mux.HandleFunc("GET /workspaces", httpHandler.GetAllPublicWorkspaces)
 	mux.HandleFunc("GET /workspaces/user", httpHandler.GetUserWorkspaces)
 	mux.HandleFunc("GET /workspaces/{id}", httpHandler.GetWorkspaceByID)

@@ -17,6 +17,7 @@ type createUserServiceStub struct {
 	ports.ChatServicePort
 	principal     ports.AuthPrincipal
 	authErr       error
+	created       bool
 	authorization string
 	commands      []ports.CreateUserCommand
 }
@@ -28,12 +29,10 @@ func (s *createUserServiceStub) AuthorizeRequest(_ context.Context, authorizatio
 
 func (s *createUserServiceStub) CreateUser(_ context.Context, cmd ports.CreateUserCommand) (ports.CreateUserResponse, error) {
 	s.commands = append(s.commands, cmd)
-	return ports.CreateUserResponse{User: domain.User{
-		ID:          cmd.AuthUserID,
-		WorkspaceID: cmd.WorkspaceID,
-		Username:    cmd.Username,
-		RoleID:      "default-role",
-	}}, nil
+	return ports.CreateUserResponse{
+		User:    domain.User{ID: cmd.AuthUserID, WorkspaceID: cmd.WorkspaceID, Username: cmd.Username},
+		Created: s.created,
+	}, nil
 }
 
 func TestCreateUser(t *testing.T) {
@@ -63,6 +62,13 @@ func TestCreateUser(t *testing.T) {
 			wantStatus:    http.StatusUnauthorized,
 		},
 		{
+			name:          "auth unavailable",
+			authorization: "Bearer service-token",
+			authErr:       ports.ErrAuthUnavailable,
+			body:          validBody,
+			wantStatus:    http.StatusServiceUnavailable,
+		},
+		{
 			name:          "regular user is rejected before body decoding",
 			authorization: "Bearer user-token",
 			principal:     ports.AuthPrincipal{ID: "caller", Type: ports.AuthPrincipalTypeUser},
@@ -90,13 +96,20 @@ func TestCreateUser(t *testing.T) {
 			body:          validBody,
 			wantStatus:    http.StatusCreated,
 		},
+		{
+			name:          "service account reuses user on retry",
+			authorization: "Bearer service-token",
+			principal:     serviceAccount,
+			body:          validBody,
+			wantStatus:    http.StatusOK,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			service := &createUserServiceStub{principal: tt.principal, authErr: tt.authErr}
+			service := &createUserServiceStub{principal: tt.principal, authErr: tt.authErr, created: tt.wantStatus == http.StatusCreated}
 			handler := NewHTTPHandler(service, nil)
 			request := httptest.NewRequest(http.MethodPost, "/users", strings.NewReader(tt.body))
 			if tt.authorization != "" {
@@ -115,7 +128,7 @@ func TestCreateUser(t *testing.T) {
 			if contentType := response.Header().Get("Content-Type"); contentType != "application/json" {
 				t.Fatalf("Content-Type = %q, want application/json", contentType)
 			}
-			if tt.wantStatus != http.StatusCreated {
+			if tt.wantStatus != http.StatusCreated && tt.wantStatus != http.StatusOK {
 				if len(service.commands) != 0 {
 					t.Fatalf("rejected request called CreateUser with %+v", service.commands)
 				}
@@ -136,7 +149,7 @@ func TestCreateUser(t *testing.T) {
 				t.Fatalf("decode response: %v", err)
 			}
 			wantBody := map[string]string{
-				"id": "auth-user-1", "workspace_id": "workspace-1", "username": "mira", "role_id": "default-role",
+				"id": "auth-user-1", "workspace_id": "workspace-1", "username": "mira", "role_id": "",
 			}
 			if !maps.Equal(body, wantBody) {
 				t.Errorf("body = %v, want %v", body, wantBody)

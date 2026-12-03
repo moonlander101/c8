@@ -62,7 +62,7 @@ export const useFetchUserWorkspaces = function (userId: string | null) {
 export const useCreateWorkspace = function () {
   const createWorkspace = async function (data: FormData) {
     try {
-      const response = await client.post(BASE_URL + "/workspaces", data, {
+      const response = await client.post<Workspace>(BASE_URL + "/workspaces", data, {
         headers: {
           "Content-Type": "multipart/form-data",
         },

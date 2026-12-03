@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 const (
 	AccessPublic  = "public"
 	AccessPrivate = "private"
@@ -106,7 +108,26 @@ var AllowedImageTypes = map[string]bool{
 }
 
 type Member struct {
-	UserID      string `json:"user_id"`
-	WorkspaceID string `json:"workspace_id"`
-	Role        string `json:"role"`
+	UserID          string    `json:"user_id"`
+	WorkspaceID     string    `json:"workspace_id"`
+	Role            string    `json:"role"`
+	Status          Status    `json:"-"`
+	AttemptID       string    `json:"-"`
+	AttemptDeadline time.Time `json:"-"`
+}
+
+type Status string
+
+const (
+	StatusPending Status = "pending"
+	StatusActive  Status = "active"
+	StatusFailed  Status = "failed"
+)
+
+func (s Status) IsActive() bool {
+	return s == StatusActive || s == ""
+}
+
+func (m *Member) IsActive() bool {
+	return m != nil && m.Status.IsActive()
 }

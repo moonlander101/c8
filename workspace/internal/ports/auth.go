@@ -22,3 +22,7 @@ type VerifyTokenCmd struct {
 type AuthProvider interface {
 	VerifyToken(ctx context.Context, cmd VerifyTokenCmd) (User, error)
 }
+
+type UsernameProvider interface {
+	GetUsername(ctx context.Context, userID string) (string, error)
+}

@@ -1,13 +1,51 @@
 package adapters
 
 import (
+	"context"
 	"errors"
+	"net/http"
 	"slices"
 	"testing"
 
 	authclient "github.com/moonlander101/c8-auth/pkg/client"
 	"github.com/moonlander101/c8-chat/internal/ports"
 )
+
+func TestMapAuthClientError(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		err  error
+		want error
+	}{
+		{
+			name: "signing key outage",
+			err: &authclient.ClientError{
+				Operation: authclient.OperationFetchJWKS, StatusCode: http.StatusServiceUnavailable, Cause: authclient.ErrAuthFailed,
+			},
+			want: ports.ErrAuthUnavailable,
+		},
+		{
+			name: "signing key request timeout",
+			err:  &authclient.ClientError{Operation: authclient.OperationFetchJWKS, Cause: context.DeadlineExceeded},
+			want: ports.ErrAuthUnavailable,
+		},
+		{
+			name: "rejected token",
+			err: &authclient.ClientError{
+				Operation: authclient.OperationVerifyToken, StatusCode: http.StatusUnauthorized, Cause: authclient.ErrAuthFailed,
+			},
+			want: ports.ErrAuthFailed,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := mapAuthClientError(tt.err); got != tt.want {
+				t.Fatalf("mapAuthClientError() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
 
 func TestMapAuthPrincipal(t *testing.T) {
 	scopes := []string{"chat:users:create"}

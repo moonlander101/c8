@@ -2,9 +2,16 @@ package ports
 
 import (
 	"context"
+	"time"
 
 	"github.com/moonlander101/c8-workspace/internal/domain"
 )
+
+const JoinWorkspaceTimeout = 3 * time.Second
+
+type ChatProfileProvider interface {
+	EnsureWorkspaceProfile(ctx context.Context, workspaceID, userID, username string) error
+}
 
 type CreateWorkspaceCommand struct {
 	Name     string

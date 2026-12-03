@@ -205,17 +205,35 @@ func (r *Repository) GetMessageByID(ctx context.Context, messageID string) (doma
 	return *message.ToDomain(), nil
 }
 
-func (r *Repository) CreateUser(ctx context.Context, user domain.User) error {
+func (r *Repository) EnsureUser(ctx context.Context, user domain.User) (domain.User, bool, error) {
 	collection := r.database.Collection("users")
-
+	filter := bson.D{
+		{Key: "workspace_id", Value: user.WorkspaceID},
+		{Key: "auth_user_id", Value: user.ID},
+	}
 	userRec := UserFromDomain(&user)
 	userRec.ID = bson.NewObjectID().Hex()
 
-	_, err := collection.InsertOne(ctx, userRec)
-	if err != nil {
-		return mapInfraError(err)
+	result, err := collection.UpdateOne(ctx, filter, bson.D{{Key: "$setOnInsert", Value: userRec}},
+		options.UpdateOne().SetUpsert(true))
+	duplicate := mongo.IsDuplicateKeyError(err)
+	if err != nil && !duplicate {
+		return domain.User{}, false, mapInfraError(err)
 	}
-	return nil
+	if err == nil && result.UpsertedCount == 1 {
+		return user, true, nil
+	}
+
+	// A competing request may have created this profile or claimed the username.
+	var existing UserDTO
+	readErr := collection.FindOne(ctx, filter).Decode(&existing)
+	if duplicate && errors.Is(readErr, mongo.ErrNoDocuments) {
+		return domain.User{}, false, domain.ErrUsernameTaken
+	}
+	if readErr != nil {
+		return domain.User{}, false, mapInfraError(readErr)
+	}
+	return *existing.ToDomain(), false, nil
 }
 
 func (r *Repository) ChangeReaction(ctx context.Context, reaction domain.MessageReaction, operation string) (domain.ReactionChange, error) {
@@ -460,16 +478,6 @@ func (r *Repository) GetChatUserByID(ctx context.Context, workspaceID, userID st
 	}
 
 	return *user.ToDomain(), nil
-}
-
-func (r *Repository) GetRoleByName(ctx context.Context, name string) (domain.Role, error) {
-	var role RoleDTO
-	err := r.database.Collection("roles").FindOne(ctx, bson.D{{Key: "name", Value: name}}).Decode(&role)
-	if err != nil {
-		return domain.Role{}, mapInfraError(err)
-	}
-
-	return *role.ToDomain(), nil
 }
 
 func (r *Repository) CreateCategory(ctx context.Context, category domain.Category) error {

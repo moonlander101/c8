@@ -16,7 +16,9 @@ type channelRepositoryStub struct {
 	createChannelErr  error
 	createdChannel    domain.Channel
 	createdUser       domain.User
-	defaultRole       domain.Role
+	existingProfile   *domain.User
+	usernameConflicts int
+	profileAttempts   []domain.User
 	message           domain.Message
 	messageErr        error
 	channelServerID   string
@@ -56,13 +58,16 @@ func (r *channelRepositoryStub) CreateCategory(context.Context, domain.Category)
 	return nil
 }
 
-func (r *channelRepositoryStub) CreateUser(_ context.Context, user domain.User) error {
+func (r *channelRepositoryStub) EnsureUser(_ context.Context, user domain.User) (domain.User, bool, error) {
+	r.profileAttempts = append(r.profileAttempts, user)
+	if r.existingProfile != nil {
+		return *r.existingProfile, false, nil
+	}
+	if len(r.profileAttempts) <= r.usernameConflicts {
+		return domain.User{}, false, domain.ErrUsernameTaken
+	}
 	r.createdUser = user
-	return nil
-}
-
-func (r *channelRepositoryStub) GetRoleByName(context.Context, string) (domain.Role, error) {
-	return r.defaultRole, nil
+	return user, true, nil
 }
 
 func (r *channelRepositoryStub) CreateChannel(_ context.Context, channel domain.Channel) error {
@@ -302,7 +307,7 @@ func TestCreateChannelTrimsName(t *testing.T) {
 func TestCreateUserUsesWorkspaceAndAuthUserID(t *testing.T) {
 	t.Parallel()
 
-	repo := &channelRepositoryStub{defaultRole: domain.Role{ID: "default-role", Name: "default"}}
+	repo := &channelRepositoryStub{}
 	service := NewChatService(repo, nil, nil, nil, nil, nil, nil)
 	result, err := service.CreateUser(context.Background(), ports.CreateUserCommand{
 		WorkspaceID: "workspace-1",
@@ -314,8 +319,8 @@ func TestCreateUserUsesWorkspaceAndAuthUserID(t *testing.T) {
 		t.Fatalf("CreateUser() error = %v", err)
 	}
 
-	want := domain.User{ID: "auth-user-1", WorkspaceID: "workspace-1", Username: "mira", RoleID: "default-role"}
-	if result.User != want || repo.createdUser != want {
+	want := domain.User{ID: "auth-user-1", WorkspaceID: "workspace-1", Username: "mira"}
+	if !result.Created || result.User != want || repo.createdUser != want {
 		t.Fatalf("CreateUser() returned %+v and stored %+v, want %+v", result.User, repo.createdUser, want)
 	}
 }
@@ -342,6 +347,49 @@ func TestCreateUserRequiresWorkspaceAndAuthUserID(t *testing.T) {
 			}
 			if repo.createdUser != (domain.User{}) {
 				t.Fatalf("CreateUser() stored a user for invalid input: %+v", repo.createdUser)
+			}
+		})
+	}
+}
+
+func TestCreateUserReusesWorkspaceProfileAndRetriesNameConflicts(t *testing.T) {
+	t.Parallel()
+	cmd := ports.CreateUserCommand{WorkspaceID: "workspace-1", AuthUserID: "auth-user-1", Username: "mira"}
+
+	t.Run("existing profile preserves edited name", func(t *testing.T) {
+		want := domain.User{ID: cmd.AuthUserID, WorkspaceID: cmd.WorkspaceID, Username: "edited-name"}
+		repo := &channelRepositoryStub{existingProfile: &want}
+		service := NewChatService(repo, nil, nil, nil, nil, nil, nil)
+		result, err := service.CreateUser(context.Background(), cmd)
+		if err != nil || result.Created || result.User != want || len(repo.profileAttempts) != 1 {
+			t.Fatalf("CreateUser() = %+v, %v, attempts = %v", result, err, repo.profileAttempts)
+		}
+	})
+
+	for _, tt := range []struct {
+		name      string
+		conflicts int
+		wantCalls int
+		wantErr   error
+	}{
+		{"falls back to a suffixed name", 1, 2, nil},
+		{"stops after three suffixes", 4, 4, domain.ErrUsernameTaken},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &channelRepositoryStub{usernameConflicts: tt.conflicts}
+			service := NewChatService(repo, nil, nil, nil, nil, nil, nil)
+			result, err := service.CreateUser(context.Background(), cmd)
+			if !errors.Is(err, tt.wantErr) || len(repo.profileAttempts) != tt.wantCalls {
+				t.Fatalf("CreateUser() = %+v, %v, attempts = %v", result, err, repo.profileAttempts)
+			}
+			if repo.profileAttempts[0].Username != cmd.Username {
+				t.Fatal("did not try the original name first")
+			}
+			for _, profile := range repo.profileAttempts[1:] {
+				if profile.ID != cmd.AuthUserID || profile.WorkspaceID != cmd.WorkspaceID ||
+					!strings.HasPrefix(profile.Username, cmd.Username+"_") || len(profile.Username) <= len(cmd.Username)+1 {
+					t.Fatalf("unexpected suffix attempt %+v", profile)
+				}
 			}
 		})
 	}

@@ -34,6 +34,15 @@ func (a *AuthClient) VerifyToken(ctx context.Context, cmd ports.VerifyTokenCmd) 
 	return ports.User{ID: principal.Subject, Type: userType, Scopes: principal.Scopes}, nil
 }
 
+func (a *AuthClient) GetUsername(ctx context.Context, userID string) (string, error) {
+	username, err := a.client.GetUsername(ctx, userID)
+	return username, mapAuthClientError(err)
+}
+
+func (a *AuthClient) ExecuteWithAuth(ctx context.Context, req *http.Request) (*http.Response, error) {
+	return a.client.ExecuteWithAuth(ctx, req)
+}
+
 func mapAuthClientError(err error) error {
 	if err == nil {
 		return nil

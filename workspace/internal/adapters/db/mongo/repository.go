@@ -4,12 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/mongo/readconcern"
+	"go.mongodb.org/mongo-driver/v2/mongo/readpref"
+	"go.mongodb.org/mongo-driver/v2/mongo/writeconcern"
 )
 
 const dbName = "workspace"
@@ -22,21 +26,35 @@ type Repository struct {
 	membersCollection *mongo.Collection
 }
 
-func NewRepository(ctx context.Context, client *mongo.Client) ports.WorkspaceRepository {
+func NewRepository(ctx context.Context, client *mongo.Client) (ports.WorkspaceRepository, error) {
 	db := client.Database(dbName)
-	membersCol := db.Collection(membersCollectionName)
-	membersCol.Indexes().CreateOne(ctx, mongo.IndexModel{
+	// State read-backs must reflect committed writes after an ambiguous timeout.
+	committed := committedCollectionOptions()
+	membersCol := db.Collection(membersCollectionName, committed)
+	workspaces := db.Collection(collectionName, committed)
+	_, err := membersCol.Indexes().CreateOne(ctx, mongo.IndexModel{
 		Keys: bson.D{
 			{Key: "workspace_id", Value: 1},
 			{Key: "user_id", Value: 1},
 		},
 		Options: options.Index().SetUnique(true),
 	})
-
-	return &Repository{
-		collection:        db.Collection(collectionName),
-		membersCollection: membersCol,
+	if err != nil {
+		return nil, classifyInfraErr(err)
 	}
+	return &Repository{
+		collection:        workspaces,
+		membersCollection: membersCol,
+	}, nil
+}
+
+func committedCollectionOptions() *options.CollectionOptionsBuilder {
+	return options.Collection().
+		SetReadPreference(readpref.Primary()).SetReadConcern(readconcern.Majority()).SetWriteConcern(writeconcern.Majority())
+}
+
+func activeStatusFilter() bson.E {
+	return bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{domain.StatusActive, "", nil}}}}
 }
 
 func (r *Repository) Create(ctx context.Context, workspace *domain.Workspace) error {
@@ -118,7 +136,10 @@ func (r *Repository) FindByUserID(ctx context.Context, userID string, limit, ski
 		{{
 			Key: "$match",
 			Value: bson.D{
-				{Key: "members.user_id", Value: userID},
+				{Key: "members", Value: bson.D{{Key: "$elemMatch", Value: bson.D{
+					{Key: "user_id", Value: userID},
+					activeStatusFilter(),
+				}}}},
 			},
 		}},
 		{{
@@ -168,17 +189,65 @@ func (r *Repository) AddMember(ctx context.Context, member *domain.Member) error
 }
 
 func (r *Repository) IsMember(ctx context.Context, workspaceID, userID string) (bool, error) {
+	member, err := r.FindMember(ctx, workspaceID, userID)
+	return member.IsActive(), err
+}
+
+func (r *Repository) FindMember(ctx context.Context, workspaceID, userID string) (*domain.Member, error) {
+	var member memberDTO
 	err := r.membersCollection.FindOne(ctx, bson.D{
 		{Key: "workspace_id", Value: workspaceID},
 		{Key: "user_id", Value: userID},
-	}).Err()
+	}).Decode(&member)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
-			return false, nil
+			return nil, nil
 		}
+		return nil, classifyInfraErr(err)
+	}
+	return member.toDomain(), nil
+}
+
+func (r *Repository) ClaimJoin(ctx context.Context, member domain.Member, now time.Time) (bool, error) {
+	dto := memberToDTO(&member)
+	filter := bson.D{
+		{Key: "workspace_id", Value: member.WorkspaceID},
+		{Key: "user_id", Value: member.UserID},
+		{Key: "$or", Value: bson.A{
+			bson.D{{Key: "status", Value: domain.StatusFailed}},
+			bson.D{
+				{Key: "status", Value: domain.StatusPending},
+				{Key: "join_attempt_deadline", Value: bson.D{{Key: "$lte", Value: now}}},
+			},
+		}},
+	}
+	update := bson.D{
+		{Key: "$setOnInsert", Value: bson.D{{Key: "_id", Value: dto.ID}}},
+		{Key: "$set", Value: bson.D{
+			{Key: "role", Value: member.Role},
+			{Key: "status", Value: domain.StatusPending},
+			{Key: "join_attempt_id", Value: member.AttemptID},
+			{Key: "join_attempt_deadline", Value: member.AttemptDeadline},
+		}},
+	}
+	_, err := r.membersCollection.UpdateOne(ctx, filter, update, options.UpdateOne().SetUpsert(true))
+	if mongo.IsDuplicateKeyError(err) {
+		return false, nil
+	}
+	return err == nil, classifyInfraErr(err)
+}
+
+func (r *Repository) SetJoinStatus(ctx context.Context, member domain.Member, status domain.Status) (bool, error) {
+	result, err := r.membersCollection.UpdateOne(ctx, bson.D{
+		{Key: "workspace_id", Value: member.WorkspaceID},
+		{Key: "user_id", Value: member.UserID},
+		{Key: "status", Value: domain.StatusPending},
+		{Key: "join_attempt_id", Value: member.AttemptID},
+	}, bson.D{{Key: "$set", Value: bson.D{{Key: "status", Value: status}}}})
+	if err != nil {
 		return false, classifyInfraErr(err)
 	}
-	return true, nil
+	return result.MatchedCount == 1, nil
 }
 
 type MediaRepository struct {

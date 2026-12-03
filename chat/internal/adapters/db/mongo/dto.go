@@ -223,15 +223,3 @@ func UserFromDomain(u *domain.User) *UserDTO {
 		RoleID:      u.RoleID,
 	}
 }
-
-type RoleDTO struct {
-	ID   string `bson:"_id"`
-	Name string `bson:"name"`
-}
-
-func (r *RoleDTO) ToDomain() *domain.Role {
-	return &domain.Role{
-		ID:   r.ID,
-		Name: r.Name,
-	}
-}

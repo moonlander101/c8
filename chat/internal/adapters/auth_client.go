@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 
 	authclient "github.com/moonlander101/c8-auth/pkg/client"
@@ -68,11 +69,18 @@ func mapAuthPrincipal(principal authclient.Principal) (ports.AuthPrincipal, erro
 	return ports.AuthPrincipal{ID: principal.Subject, Type: principalType, Scopes: principal.Scopes}, nil
 }
 
-// TODO: Adopt workspace/internal/adapters/auth_client.go's ClientError translation:
-// inspect operation/status/code, preserve causes, and translate to domain
-// sentinels, including transport failures after response headers arrive.
+// TODO: Preserve Auth's specific rejection codes for invalid or expired tokens.
 func mapAuthClientError(err error) error {
+	var upstream *authclient.ClientError
+	var networkError net.Error
+	var operationError *net.OpError
 	switch {
+	case errors.As(err, &upstream) && (upstream.StatusCode >= http.StatusInternalServerError ||
+		upstream.StatusCode == http.StatusTooManyRequests):
+		return ports.ErrAuthUnavailable
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled),
+		errors.As(err, &operationError), errors.As(err, &networkError) && networkError.Timeout():
+		return ports.ErrAuthUnavailable
 	case errors.Is(err, authclient.ErrMissingAuthorization):
 		return ports.ErrMissingAuthorization
 	case errors.Is(err, authclient.ErrInvalidToken):

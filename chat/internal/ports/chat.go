@@ -105,6 +105,7 @@ type CreateUserCommand struct {
 
 type CreateUserResponse struct {
 	domain.User
+	Created bool
 }
 
 type ChatServicePort interface {

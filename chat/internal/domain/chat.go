@@ -109,8 +109,3 @@ type User struct {
 	Username    string
 	RoleID      string
 }
-
-type Role struct {
-	ID   string
-	Name string
-}

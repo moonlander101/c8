@@ -257,7 +257,9 @@ func (h *HTTPHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
+	if result.Created {
+		w.WriteHeader(http.StatusCreated)
+	}
 	json.NewEncoder(w).Encode(CreateUserResponse{
 		WorkspaceID: result.WorkspaceID,
 		ID:          result.ID,
