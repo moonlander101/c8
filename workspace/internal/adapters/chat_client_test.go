@@ -57,3 +57,44 @@ func TestEnsureWorkspaceProfileRetries(t *testing.T) {
 		})
 	}
 }
+
+func TestEnsureWorkspaceProfileRetriesUnconfirmedResponse(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name     string
+		firstErr error
+	}{
+		{"response body lost", nil},
+		{"request timed out", context.DeadlineExceeded},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var firstRequest string
+			calls := 0
+			client := NewChatClient("http://chat.example", func(_ context.Context, req *http.Request) (*http.Response, error) {
+				body, err := io.ReadAll(req.Body)
+				if err != nil {
+					t.Fatal(err)
+				}
+				calls++
+				if calls == 1 {
+					firstRequest = string(body)
+					if tt.firstErr != nil {
+						return nil, tt.firstErr
+					}
+					return &http.Response{StatusCode: http.StatusCreated, Body: http.NoBody}, nil
+				}
+				if string(body) != firstRequest {
+					t.Fatalf("retry changed the Chat request to %s", body)
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader(`{"id":"user-1","workspace_id":"workspace-1"}`)),
+				}, nil
+			})
+			if err := client.EnsureWorkspaceProfile(context.Background(), "workspace-1", "user-1", "mira"); err != nil || calls != 2 {
+				t.Fatalf("EnsureWorkspaceProfile() = %v, attempts = %d", err, calls)
+			}
+		})
+	}
+}

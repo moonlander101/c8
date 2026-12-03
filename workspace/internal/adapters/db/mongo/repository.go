@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
@@ -28,7 +27,6 @@ type Repository struct {
 
 func NewRepository(ctx context.Context, client *mongo.Client) (ports.WorkspaceRepository, error) {
 	db := client.Database(dbName)
-	// State read-backs must reflect committed writes after an ambiguous timeout.
 	committed := committedCollectionOptions()
 	membersCol := db.Collection(membersCollectionName, committed)
 	workspaces := db.Collection(collectionName, committed)
@@ -208,46 +206,36 @@ func (r *Repository) FindMember(ctx context.Context, workspaceID, userID string)
 	return member.toDomain(), nil
 }
 
-func (r *Repository) ClaimJoin(ctx context.Context, member domain.Member, now time.Time) (bool, error) {
+func (r *Repository) ActivateJoin(ctx context.Context, member domain.Member) error {
 	dto := memberToDTO(&member)
 	filter := bson.D{
 		{Key: "workspace_id", Value: member.WorkspaceID},
 		{Key: "user_id", Value: member.UserID},
-		{Key: "$or", Value: bson.A{
-			bson.D{{Key: "status", Value: domain.StatusFailed}},
-			bson.D{
-				{Key: "status", Value: domain.StatusPending},
-				{Key: "join_attempt_deadline", Value: bson.D{{Key: "$lte", Value: now}}},
-			},
+		{Key: "status", Value: bson.D{
+			{Key: "$in", Value: bson.A{domain.StatusPending, domain.StatusFailed}},
 		}},
 	}
 	update := bson.D{
 		{Key: "$setOnInsert", Value: bson.D{{Key: "_id", Value: dto.ID}}},
 		{Key: "$set", Value: bson.D{
 			{Key: "role", Value: member.Role},
-			{Key: "status", Value: domain.StatusPending},
-			{Key: "join_attempt_id", Value: member.AttemptID},
-			{Key: "join_attempt_deadline", Value: member.AttemptDeadline},
+			{Key: "status", Value: domain.StatusActive},
+		}},
+		{Key: "$unset", Value: bson.D{
+			{Key: "join_attempt_id", Value: ""},
+			{Key: "join_attempt_deadline", Value: ""},
 		}},
 	}
 	_, err := r.membersCollection.UpdateOne(ctx, filter, update, options.UpdateOne().SetUpsert(true))
 	if mongo.IsDuplicateKeyError(err) {
-		return false, nil
+		// Another join or a concurrent owner add may have already activated the member.
+		isMember, readErr := r.IsMember(ctx, member.WorkspaceID, member.UserID)
+		if readErr != nil || isMember {
+			return readErr
+		}
+		return fmt.Errorf("%w: %w", domain.ErrRepositoryTransient, err)
 	}
-	return err == nil, classifyInfraErr(err)
-}
-
-func (r *Repository) SetJoinStatus(ctx context.Context, member domain.Member, status domain.Status) (bool, error) {
-	result, err := r.membersCollection.UpdateOne(ctx, bson.D{
-		{Key: "workspace_id", Value: member.WorkspaceID},
-		{Key: "user_id", Value: member.UserID},
-		{Key: "status", Value: domain.StatusPending},
-		{Key: "join_attempt_id", Value: member.AttemptID},
-	}, bson.D{{Key: "$set", Value: bson.D{{Key: "status", Value: status}}}})
-	if err != nil {
-		return false, classifyInfraErr(err)
-	}
-	return result.MatchedCount == 1, nil
+	return classifyInfraErr(err)
 }
 
 type MediaRepository struct {

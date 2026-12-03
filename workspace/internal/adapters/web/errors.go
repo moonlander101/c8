@@ -38,7 +38,6 @@ func classifyError(err error) (int, ErrorResponse) {
 		{domain.ErrInvalidAccess, http.StatusBadRequest, "INVALID_ACCESS"},
 		{domain.ErrInvalidIconURN, http.StatusBadRequest, "INVALID_ICON_URN"},
 		{domain.ErrMemberExists, http.StatusBadRequest, "MEMBER_EXISTS"},
-		{domain.ErrJoinInProgress, http.StatusConflict, "JOIN_IN_PROGRESS"},
 		{domain.ErrJoinUnconfirmed, http.StatusServiceUnavailable, "JOIN_UNCONFIRMED"},
 		{domain.ErrChatUnavailable, http.StatusServiceUnavailable, "CHAT_UNAVAILABLE"},
 		{domain.ErrNameRequired, http.StatusBadRequest, "NAME_REQUIRED"},

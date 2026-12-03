@@ -19,7 +19,6 @@ var (
 	ErrMediaStoreTransient = errors.New("media service unavailable")
 	ErrChatUnavailable     = errors.New("chat service unavailable")
 	ErrChatProvisioning    = errors.New("chat profile could not be provisioned")
-	ErrJoinInProgress      = errors.New("workspace join is already in progress")
 	ErrJoinUnconfirmed     = errors.New("workspace join status could not be confirmed, retry the join")
 
 	ErrInternal              = errors.New("internal server error")

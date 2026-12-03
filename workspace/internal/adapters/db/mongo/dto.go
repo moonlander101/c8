@@ -1,8 +1,6 @@
 package mongo
 
 import (
-	"time"
-
 	"github.com/google/uuid"
 	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
@@ -43,35 +41,29 @@ func toDTO(w *domain.Workspace) *workspaceDTO {
 }
 
 type memberDTO struct {
-	ID              string        `bson:"_id"`
-	WorkspaceID     string        `bson:"workspace_id"`
-	UserID          string        `bson:"user_id"`
-	Role            string        `bson:"role"`
-	Status          domain.Status `bson:"status,omitempty"`
-	AttemptID       string        `bson:"join_attempt_id,omitempty"`
-	AttemptDeadline time.Time     `bson:"join_attempt_deadline,omitempty"`
+	ID          string        `bson:"_id"`
+	WorkspaceID string        `bson:"workspace_id"`
+	UserID      string        `bson:"user_id"`
+	Role        string        `bson:"role"`
+	Status      domain.Status `bson:"status,omitempty"`
 }
 
 func memberToDTO(m *domain.Member) *memberDTO {
 	return &memberDTO{
-		ID:              uuid.New().String(),
-		WorkspaceID:     m.WorkspaceID,
-		UserID:          m.UserID,
-		Role:            m.Role,
-		Status:          m.Status,
-		AttemptID:       m.AttemptID,
-		AttemptDeadline: m.AttemptDeadline,
+		ID:          uuid.New().String(),
+		WorkspaceID: m.WorkspaceID,
+		UserID:      m.UserID,
+		Role:        m.Role,
+		Status:      m.Status,
 	}
 }
 
 func (m *memberDTO) toDomain() *domain.Member {
 	return &domain.Member{
-		WorkspaceID:     m.WorkspaceID,
-		UserID:          m.UserID,
-		Role:            m.Role,
-		Status:          m.Status,
-		AttemptID:       m.AttemptID,
-		AttemptDeadline: m.AttemptDeadline,
+		WorkspaceID: m.WorkspaceID,
+		UserID:      m.UserID,
+		Role:        m.Role,
+		Status:      m.Status,
 	}
 }
 

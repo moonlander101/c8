@@ -1,7 +1,5 @@
 package domain
 
-import "time"
-
 const (
 	AccessPublic  = "public"
 	AccessPrivate = "private"
@@ -108,12 +106,10 @@ var AllowedImageTypes = map[string]bool{
 }
 
 type Member struct {
-	UserID          string    `json:"user_id"`
-	WorkspaceID     string    `json:"workspace_id"`
-	Role            string    `json:"role"`
-	Status          Status    `json:"-"`
-	AttemptID       string    `json:"-"`
-	AttemptDeadline time.Time `json:"-"`
+	UserID      string `json:"user_id"`
+	WorkspaceID string `json:"workspace_id"`
+	Role        string `json:"role"`
+	Status      Status `json:"-"`
 }
 
 type Status string
