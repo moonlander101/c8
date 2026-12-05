@@ -194,6 +194,14 @@ func (r *ReactionUserDTO) ToDomain() domain.ReactionUser {
 	}
 }
 
+type roleDTO struct {
+	ID          string   `bson:"_id"`
+	WorkspaceID string   `bson:"workspace_id"`
+	Key         string   `bson:"key"`
+	Name        string   `bson:"name"`
+	Permissions []string `bson:"permissions"`
+}
+
 type UserDTO struct {
 	ID          string `bson:"_id"`
 	WorkspaceID string `bson:"workspace_id,omitempty"`

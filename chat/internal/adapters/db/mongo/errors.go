@@ -9,6 +9,8 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
+var errOwnerProfileConflict = errors.New("owner profile insert conflicted")
+
 func mapInfraError(err error) error {
 	if err == nil {
 		return nil

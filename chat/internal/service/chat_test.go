@@ -70,6 +70,10 @@ func (r *channelRepositoryStub) EnsureUser(_ context.Context, user domain.User) 
 	return user, true, nil
 }
 
+func (r *channelRepositoryStub) InitializeWorkspace(ctx context.Context, owner domain.User) (domain.User, bool, error) {
+	return r.EnsureUser(ctx, owner)
+}
+
 func (r *channelRepositoryStub) CreateChannel(_ context.Context, channel domain.Channel) error {
 	r.createdChannel = channel
 	return r.createChannelErr
@@ -392,6 +396,32 @@ func TestCreateUserReusesWorkspaceProfileAndRetriesNameConflicts(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestInitializeWorkspaceValidatesOwnerAndRetriesUsernameConflict(t *testing.T) {
+	t.Parallel()
+	repo := &channelRepositoryStub{usernameConflicts: 1}
+	service := NewChatService(repo, nil, nil, nil, nil, nil, nil)
+	ctx := context.Background()
+	cmd := ports.InitializeWorkspaceCommand{WorkspaceID: "workspace-1", OwnerUserID: "owner-1", OwnerUsername: "mira"}
+	for _, invalid := range []ports.InitializeWorkspaceCommand{
+		{WorkspaceID: " ", OwnerUserID: cmd.OwnerUserID, OwnerUsername: cmd.OwnerUsername},
+		{WorkspaceID: cmd.WorkspaceID, OwnerUserID: " ", OwnerUsername: cmd.OwnerUsername},
+		{WorkspaceID: cmd.WorkspaceID, OwnerUserID: cmd.OwnerUserID, OwnerUsername: " "},
+	} {
+		if _, err := service.InitializeWorkspace(ctx, invalid); !errors.Is(err, domain.ErrInvalidInput) {
+			t.Fatalf("invalid initialization returned %v", err)
+		}
+	}
+	if len(repo.profileAttempts) != 0 {
+		t.Fatalf("invalid initialization made %d writes", len(repo.profileAttempts))
+	}
+
+	profile, err := service.InitializeWorkspace(ctx, cmd)
+	if err != nil || profile.ID != cmd.OwnerUserID || profile.WorkspaceID != cmd.WorkspaceID ||
+		!strings.HasPrefix(profile.Username, cmd.OwnerUsername+"_") || len(repo.profileAttempts) != 2 {
+		t.Fatalf("InitializeWorkspace() = %+v, %v, attempts = %+v", profile, err, repo.profileAttempts)
 	}
 }
 

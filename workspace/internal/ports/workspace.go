@@ -9,10 +9,6 @@ import (
 
 const JoinWorkspaceTimeout = 3 * time.Second
 
-type ChatProfileProvider interface {
-	EnsureWorkspaceProfile(ctx context.Context, workspaceID, userID, username string) error
-}
-
 type CreateWorkspaceCommand struct {
 	Name     string
 	Metadata WorkspaceMetadata

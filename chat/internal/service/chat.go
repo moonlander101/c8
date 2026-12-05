@@ -386,33 +386,49 @@ func (s *ChatService) CreateChannel(ctx context.Context, req ports.CreateChannel
 }
 
 func (s *ChatService) CreateUser(ctx context.Context, req ports.CreateUserCommand) (ports.CreateUserResponse, error) {
-	if strings.TrimSpace(req.Username) == "" {
-		return ports.CreateUserResponse{}, fmt.Errorf("%w: username is required", domain.ErrInvalidInput)
-	}
-	if strings.TrimSpace(req.AuthUserID) == "" {
-		return ports.CreateUserResponse{}, fmt.Errorf("%w: auth_user_id is required", domain.ErrInvalidInput)
-	}
-	if strings.TrimSpace(req.WorkspaceID) == "" {
-		return ports.CreateUserResponse{}, fmt.Errorf("%w: workspace_id is required", domain.ErrInvalidInput)
-	}
-
-	profile := domain.User{
+	user, created, err := provisionProfile(ctx, domain.User{
 		ID:          req.AuthUserID,
 		WorkspaceID: req.WorkspaceID,
 		Username:    req.Username,
+	}, s.repo.EnsureUser)
+	return ports.CreateUserResponse{User: user, Created: created}, err
+}
+
+func (s *ChatService) InitializeWorkspace(ctx context.Context, req ports.InitializeWorkspaceCommand) (domain.User, error) {
+	owner, _, err := provisionProfile(ctx, domain.User{
+		ID:          req.OwnerUserID,
+		WorkspaceID: req.WorkspaceID,
+		Username:    req.OwnerUsername,
+	}, s.repo.InitializeWorkspace)
+	return owner, err
+}
+
+func provisionProfile(ctx context.Context, profile domain.User,
+	persist func(context.Context, domain.User) (domain.User, bool, error),
+) (domain.User, bool, error) {
+	if strings.TrimSpace(profile.Username) == "" {
+		return domain.User{}, false, fmt.Errorf("%w: username is required", domain.ErrInvalidInput)
 	}
+	if strings.TrimSpace(profile.ID) == "" {
+		return domain.User{}, false, fmt.Errorf("%w: auth_user_id is required", domain.ErrInvalidInput)
+	}
+	if strings.TrimSpace(profile.WorkspaceID) == "" {
+		return domain.User{}, false, fmt.Errorf("%w: workspace_id is required", domain.ErrInvalidInput)
+	}
+
+	username := profile.Username
 	const maxSuffixAttempts = 3
 	for attempt := 0; attempt <= maxSuffixAttempts; attempt++ {
 		if attempt > 0 {
-			profile.Username = req.Username + "_" + uuid.NewString()[:8]
+			profile.Username = username + "_" + uuid.NewString()[:8]
 		}
-		user, created, err := s.repo.EnsureUser(ctx, profile)
+		user, created, err := persist(ctx, profile)
 		if errors.Is(err, domain.ErrUsernameTaken) {
 			continue
 		}
-		return ports.CreateUserResponse{User: user, Created: created}, err
+		return user, created, err
 	}
-	return ports.CreateUserResponse{}, domain.ErrUsernameTaken
+	return domain.User{}, false, domain.ErrUsernameTaken
 }
 
 func (s *ChatService) CanUserJoinChannel(ctx context.Context, userID string, channelID string) error {

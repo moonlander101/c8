@@ -108,6 +108,12 @@ type CreateUserResponse struct {
 	Created bool
 }
 
+type InitializeWorkspaceCommand struct {
+	WorkspaceID   string
+	OwnerUserID   string
+	OwnerUsername string
+}
+
 type ChatServicePort interface {
 	ListCategories(ctx context.Context, req ListCategoriesQuery) ([]domain.CategoryWithChannels, error)
 	ListMessages(ctx context.Context, req ListMessagesCommand) (ListMessagesResponse, error)
@@ -115,6 +121,7 @@ type ChatServicePort interface {
 	ChangeReaction(ctx context.Context, req ChangeReactionCommand) (ChangeReactionResponse, error)
 	ListReactionUsers(ctx context.Context, req ListReactionUsersCommand) (ListReactionUsersResponse, error)
 	CreateUser(ctx context.Context, req CreateUserCommand) (CreateUserResponse, error)
+	InitializeWorkspace(ctx context.Context, req InitializeWorkspaceCommand) (domain.User, error)
 	CanUserJoinChannel(ctx context.Context, userID string, channelID string) error
 	AuthorizeConnection(ctx context.Context, ticket, serverID string) (AuthUser, error)
 	AuthorizeRequest(ctx context.Context, tokenHeader string) (AuthPrincipal, error)

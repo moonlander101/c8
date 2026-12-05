@@ -3,11 +3,14 @@ package mongo
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/moonlander101/c8-chat/internal/domain"
+	"github.com/moonlander101/c8-chat/internal/ports"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/mongo/writeconcern"
 )
 
 type Repository struct {
@@ -38,6 +41,14 @@ func (r *Repository) EnsureIndexes(ctx context.Context) error {
 		return mapInfraError(err)
 	}
 	if err := users.Indexes().DropOne(ctx, "username_unique"); err != nil && !isIndexNotFound(err) {
+		return mapInfraError(err)
+	}
+
+	_, err = r.database.Collection("roles").Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys:    bson.D{{Key: "workspace_id", Value: 1}, {Key: "key", Value: 1}},
+		Options: options.Index().SetUnique(true),
+	})
+	if err != nil {
 		return mapInfraError(err)
 	}
 
@@ -234,6 +245,92 @@ func (r *Repository) EnsureUser(ctx context.Context, user domain.User) (domain.U
 		return domain.User{}, false, mapInfraError(readErr)
 	}
 	return *existing.ToDomain(), false, nil
+}
+
+func (r *Repository) InitializeWorkspace(ctx context.Context, owner domain.User) (domain.User, bool, error) {
+	session, err := r.client.StartSession()
+	if err != nil {
+		return domain.User{}, false, mapInfraError(err)
+	}
+	defer session.EndSession(ctx)
+
+	roles := r.database.Collection("roles")
+	users := r.database.Collection("users")
+	roleFilter := bson.D{{Key: "workspace_id", Value: owner.WorkspaceID}, {Key: "key", Value: domain.DefaultRoleKey}}
+	ownerFilter := bson.D{{Key: "workspace_id", Value: owner.WorkspaceID}, {Key: "auth_user_id", Value: owner.ID}}
+	defaultRole := roleDTO{
+		ID:          bson.NewObjectID().Hex(),
+		WorkspaceID: owner.WorkspaceID,
+		Key:         domain.DefaultRoleKey,
+		Name:        domain.DefaultRoleName,
+		Permissions: []string{},
+	}
+	type initializationResult struct {
+		profile domain.User
+		created bool
+	}
+
+	var conflict error
+	for range 3 {
+		result, err := session.WithTransaction(ctx, func(txCtx context.Context) (any, error) {
+			var role roleDTO
+			err := roles.FindOneAndUpdate(txCtx, roleFilter,
+				bson.D{{Key: "$setOnInsert", Value: defaultRole}},
+				options.FindOneAndUpdate().SetUpsert(true).SetReturnDocument(options.After),
+			).Decode(&role)
+			if err != nil {
+				return nil, err
+			}
+
+			var profile UserDTO
+			err = users.FindOne(txCtx, ownerFilter).Decode(&profile)
+			if errors.Is(err, mongo.ErrNoDocuments) {
+				profile = *UserFromDomain(&owner)
+				profile.ID = bson.NewObjectID().Hex()
+				profile.RoleID = role.ID
+				_, err := users.InsertOne(txCtx, profile)
+				if mongo.IsDuplicateKeyError(err) {
+					return nil, fmt.Errorf("%w: %w", errOwnerProfileConflict, err)
+				}
+				if err != nil {
+					return nil, err
+				}
+				return initializationResult{profile: *profile.ToDomain(), created: true}, nil
+			}
+			if err != nil {
+				return nil, err
+			}
+			if profile.RoleID == "" {
+				_, err := users.UpdateByID(txCtx, profile.ID, bson.D{
+					{Key: "$set", Value: bson.D{{Key: "role_id", Value: role.ID}}},
+				})
+				if err != nil {
+					return nil, err
+				}
+				profile.RoleID = role.ID
+			}
+			return initializationResult{profile: *profile.ToDomain()}, nil
+		}, options.Transaction().SetWriteConcern(writeconcern.Majority()))
+		if err == nil {
+			initialized := result.(initializationResult)
+			return initialized.profile, initialized.created, nil
+		}
+		if !mongo.IsDuplicateKeyError(err) {
+			return domain.User{}, false, mapInfraError(err)
+		}
+		if errors.Is(err, errOwnerProfileConflict) {
+			// Check outside the aborted transaction whether a concurrent request created this owner.
+			findErr := users.FindOne(ctx, ownerFilter).Err()
+			if errors.Is(findErr, mongo.ErrNoDocuments) {
+				return domain.User{}, false, domain.ErrUsernameTaken
+			}
+			if findErr != nil {
+				return domain.User{}, false, mapInfraError(findErr)
+			}
+		}
+		conflict = err
+	}
+	return domain.User{}, false, fmt.Errorf("%w: %w", ports.ErrRepositoryTransient, conflict)
 }
 
 func (r *Repository) ChangeReaction(ctx context.Context, reaction domain.MessageReaction, operation string) (domain.ReactionChange, error) {

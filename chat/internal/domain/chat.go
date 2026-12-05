@@ -109,3 +109,8 @@ type User struct {
 	Username    string
 	RoleID      string
 }
+
+const (
+	DefaultRoleKey  = "default"
+	DefaultRoleName = "Member"
+)
