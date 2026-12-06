@@ -127,7 +127,7 @@ export function WorkspaceSelector({
       <div className="h-px w-8 bg-border my-2" />
 
       {/* Workspaces Section */}
-      <div className="flex flex-col gap-2 flex-1 overflow-y-auto no-scrollbar py-1 w-full items-center">
+      <div className="custom-scrollbar flex w-full flex-1 flex-col items-center gap-2 overflow-y-auto py-1 [&>*]:shrink-0">
         {isLoading ? (
           <>
             {[1, 2, 3].map((i) => (
@@ -147,36 +147,37 @@ export function WorkspaceSelector({
             const PresetIcon = !isUpload ? ICON_BY_URN[iconRef] : undefined
 
             return (
-              <button
-                key={workspace.id}
-                onClick={() => handleWorkspaceChange(workspace.id)}
-                className={cn(
-                  "relative group flex h-12 w-12 items-center justify-center rounded-[20px] transition-all duration-300",
-                  "hover:rounded-2xl active:scale-95",
-                  isActive ? "rounded-2xl shadow-sm" : ""
-                )}
-                title={workspace.name}
-              >
+              <div key={workspace.id} className="relative flex w-full items-center justify-center">
                 {isActive && (
-                  <div className="absolute -left-3 h-10 w-1 rounded-r-full bg-foreground" />
+                  <div className="absolute left-0 h-10 w-1 rounded-r-full bg-foreground" />
                 )}
-                <div
+                <button
+                  onClick={() => handleWorkspaceChange(workspace.id)}
                   className={cn(
-                    "flex h-12 w-12 items-center justify-center rounded-[20px] transition-all duration-300",
-                    "group-hover:rounded-2xl overflow-hidden",
-                    isActive ? "rounded-2xl shadow-inner opacity-100" : "opacity-80 group-hover:opacity-100"
+                    "relative group flex h-12 w-12 items-center justify-center rounded-[20px] transition-all duration-300",
+                    "hover:rounded-2xl active:scale-95",
+                    isActive ? "rounded-2xl shadow-sm" : ""
                   )}
-                  style={{ backgroundColor: bgColor }}
+                  title={workspace.name}
                 >
-                  {isUpload ? (
-                    <img src={iconRef} alt={workspace.name} className="w-full h-full object-cover" />
-                  ) : PresetIcon ? (
-                    <PresetIcon className="h-6 w-6 text-white" />
-                  ) : (
-                    <span className="text-lg font-semibold text-white">{workspace.name.charAt(0).toUpperCase()}</span>
-                  )}
-                </div>
-              </button>
+                  <div
+                    className={cn(
+                      "flex h-12 w-12 items-center justify-center rounded-[20px] transition-all duration-300",
+                      "group-hover:rounded-2xl overflow-hidden",
+                      isActive ? "rounded-2xl shadow-inner opacity-100" : "opacity-80 group-hover:opacity-100"
+                    )}
+                    style={{ backgroundColor: bgColor }}
+                  >
+                    {isUpload ? (
+                      <img src={iconRef} alt={workspace.name} className="w-full h-full object-cover" />
+                    ) : PresetIcon ? (
+                      <PresetIcon className="h-6 w-6 text-white" />
+                    ) : (
+                      <span className="text-lg font-semibold text-white">{workspace.name.charAt(0).toUpperCase()}</span>
+                    )}
+                  </div>
+                </button>
+              </div>
             )
           })
         )}

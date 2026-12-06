@@ -28,10 +28,11 @@ func main() {
 		return
 	}
 
+	logger := logging.NewLogger(os.Getenv("STAGE"))
 	initTimeout := 30 * time.Second
 
 	ctx, cancel := context.WithTimeout(context.Background(), initTimeout)
-	client, err := mongo.NewClient(ctx, os.Getenv("MONGODB_URI"))
+	client, err := mongo.NewClient(ctx, os.Getenv("MONGODB_URI"), logger)
 	cancel()
 	if err != nil {
 		log.Fatal("Error creating MongoDB client: ", err)
@@ -58,7 +59,6 @@ func main() {
 	if err != nil {
 		log.Fatal("Error initializing media bucket: ", err)
 	}
-	logger := logging.NewLogger(os.Getenv("STAGE"))
 
 	authClient := adapters.NewAuthClient(
 		os.Getenv("AUTH_SERVICE_URL"),
@@ -105,7 +105,8 @@ func main() {
 		}
 	}()
 
-	server := &http.Server{Addr: ":8082", Handler: c.Handler(web.LoggingMiddleware(logger, mux))}
+	handler := c.Handler(web.LoggingMiddleware(logger, web.RecoverMiddleware(logger, mux)))
+	server := &http.Server{Addr: ":8082", Handler: handler}
 	serverErr := make(chan error, 1)
 	go func() { serverErr <- server.ListenAndServe() }()
 	select {

@@ -3,13 +3,16 @@ package mongo
 import (
 	"context"
 	"log"
+	"log/slog"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-func NewClient(ctx context.Context, uri string) (*mongo.Client, error) {
+func NewClient(ctx context.Context, uri string, logger *slog.Logger) (*mongo.Client, error) {
+	logger = logger.With(slog.String("component", "mongo_client"))
+
 	if uri == "" {
 		log.Fatal("You must set your 'MONGODB_URI' environment variable. See\n\t https://docs.mongodb.com/drivers/go/current/usage-examples/")
 	}
@@ -27,7 +30,7 @@ func NewClient(ctx context.Context, uri string) (*mongo.Client, error) {
 	if err := client.Database("admin").RunCommand(ctx, bson.D{{"ping", 1}}).Decode(&result); err != nil {
 		return nil, err
 	}
-	log.Println("Pinged your deployment. You successfully connected to MongoDB!")
+	logger.Info("Pinged your deployment. You successfully connected to MongoDB!")
 
 	return client, nil
 }
