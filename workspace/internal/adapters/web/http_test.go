@@ -67,7 +67,9 @@ func TestCreateWorkspaceReturnsProvisioningLocation(t *testing.T) {
 
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
-	for name, value := range map[string]string{"name": "Team workspace", "icon_urn": domain.IconBuilding} {
+	for name, value := range map[string]string{
+		"name": "Team workspace", "icon_urn": domain.IconBuilding, "icon_background_color": "#3B82F6",
+	} {
 		if err := form.WriteField(name, value); err != nil {
 			t.Fatal(err)
 		}
@@ -89,6 +91,11 @@ func TestCreateWorkspaceReturnsProvisioningLocation(t *testing.T) {
 		accepted.StatusURL != "/workspaces/"+accepted.ID+"/provisioning" || response.Header().Get("Location") != accepted.StatusURL {
 		t.Fatalf("create response = %d %s", response.Code, response.Body.String())
 	}
+	if repo.workspace.Access != domain.AccessPrivate || repo.workspace.OwnerID != "user" ||
+		repo.workspace.Metadata.IconType != domain.IconTypePreset || repo.workspace.Metadata.IconRef != domain.IconBuilding ||
+		repo.workspace.Metadata.IconBackgroundColor != "#3B82F6" {
+		t.Fatalf("created workspace = %+v", repo.workspace)
+	}
 
 	repo.workspace.ProvisioningStatus = domain.StatusActive
 	response = httptest.NewRecorder()
@@ -103,6 +110,98 @@ func TestCreateWorkspaceReturnsProvisioningLocation(t *testing.T) {
 	response = httptest.NewRecorder()
 	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, accepted.StatusURL, nil))
 	assertHTTPError(t, response, http.StatusNotFound, "WORKSPACE_NOT_FOUND")
+}
+
+type settingsHTTPRepository struct {
+	ports.WorkspaceRepository
+	workspace domain.Workspace
+	changes   *domain.WorkspaceSettingsChanges
+}
+
+func (r *settingsHTTPRepository) FindByID(_ context.Context, id string) (*domain.Workspace, error) {
+	if r.workspace.ID != id {
+		return nil, nil
+	}
+	return &r.workspace, nil
+}
+
+func (r *settingsHTTPRepository) UpdateSettings(_ context.Context, _, _ string, changes domain.WorkspaceSettingsChanges, _ []ports.MediaFile) (*domain.Workspace, error) {
+	r.changes = &changes
+	result := r.workspace
+	result.Metadata.Description = *changes.Description
+	result.Metadata.BannerID = *changes.BannerID
+	return &result, nil
+}
+
+func TestUpdateWorkspaceSettingsMultipart(t *testing.T) {
+	for _, tt := range []struct {
+		name, owner string
+		withColor   bool
+		status      int
+		code        string
+	}{
+		{"owner clears fields", "user", false, http.StatusOK, ""},
+		{"non-owner", "someone-else", false, http.StatusForbidden, "FORBIDDEN"},
+		{"empty color without preset", "user", true, http.StatusBadRequest, "ICON_COLOR_REQUIRES_PRESET"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := &settingsHTTPRepository{workspace: domain.Workspace{
+				ID:      "team",
+				OwnerID: tt.owner,
+				Access:  domain.AccessPrivate,
+				Metadata: domain.WorkSpaceMetadata{
+					Description: "Existing description",
+					BannerID:    "existing-banner",
+					IconType:    domain.IconTypePreset,
+					IconRef:     domain.IconBuilding,
+				},
+			}}
+			auth := authProviderStub{}
+			handler := NewHTTPHandler(service.NewWorkspaceService(repo, nil, nil, auth, nil), auth, nil)
+			mux := http.NewServeMux()
+			mux.HandleFunc("PATCH /workspaces/{id}/settings", handler.UpdateWorkspaceSettings)
+
+			var body bytes.Buffer
+			form := multipart.NewWriter(&body)
+			if err := form.WriteField("description", ""); err != nil {
+				t.Fatal(err)
+			}
+			if err := form.WriteField("remove_banner", "true"); err != nil {
+				t.Fatal(err)
+			}
+			if tt.withColor {
+				if err := form.WriteField("icon_background_color", ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := form.Close(); err != nil {
+				t.Fatal(err)
+			}
+			request := httptest.NewRequest(http.MethodPatch, "/workspaces/team/settings", &body)
+			request.Header.Set("Content-Type", form.FormDataContentType())
+			response := httptest.NewRecorder()
+			mux.ServeHTTP(response, request)
+
+			if tt.status != http.StatusOK {
+				assertHTTPError(t, response, tt.status, tt.code)
+				if repo.changes != nil {
+					t.Fatal("settings written after rejection")
+				}
+				return
+			}
+			changes := repo.changes
+			if response.Code != http.StatusOK || changes == nil || changes.Description == nil || *changes.Description != "" ||
+				changes.BannerID == nil || *changes.BannerID != "" || changes.Access != nil || changes.Icon != nil {
+				t.Fatalf("changes = %+v, response = %d %s", changes, response.Code, response.Body.String())
+			}
+			var result WorkspaceSettingsResponse
+			if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil || result.Workspace == nil ||
+				result.Workspace.Metadata["description"] != "" || result.Workspace.Metadata["banner_id"] != nil ||
+				result.Workspace.Metadata["icon_ref"] != domain.IconBuilding || result.Workspace.Access != domain.AccessPrivate {
+				t.Fatalf("workspace settings response = %s, %v", response.Body.String(), err)
+			}
+		})
+	}
 }
 
 func assertHTTPError(t *testing.T, recorder *httptest.ResponseRecorder, status int, code string) {

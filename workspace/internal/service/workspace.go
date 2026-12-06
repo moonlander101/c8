@@ -6,18 +6,9 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/moonlander101/c8-common/upload"
 	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
 )
-
-func validateImageType(data []byte) (string, error) {
-	ext, ok := upload.DetectImageType(data)
-	if !ok || !domain.AllowedImageTypes[ext] {
-		return "", domain.ErrUnsupportedFileType
-	}
-	return ext, nil
-}
 
 type WorkspaceService struct {
 	repo       ports.WorkspaceRepository
@@ -39,55 +30,36 @@ func NewWorkspaceService(repo ports.WorkspaceRepository, mediaRepo ports.MediaRe
 }
 
 func (s *WorkspaceService) CreateWorkspace(ctx context.Context, user ports.User, cmd ports.CreateWorkspaceCommand) (*domain.Workspace, error) {
-	if strings.TrimSpace(cmd.Name) == "" || strings.TrimSpace(user.ID) == "" {
-		return nil, domain.ErrNameRequired
-	}
 	if user.Type == ports.UserTypeServiceAccount {
 		return nil, domain.ErrForbidden
 	}
-	if cmd.Access != domain.AccessPublic && cmd.Access != domain.AccessPrivate {
-		return nil, domain.ErrInvalidAccess
+	access := cmd.Access
+	if access == "" {
+		access = domain.AccessPrivate
 	}
-	if cmd.Metadata.Icon == nil && cmd.Metadata.IconURN == "" {
+
+	workspace, err := domain.NewPendingWorkspace(uuid.NewString(), cmd.Name, user.ID, access)
+	if err != nil {
+		return nil, err
+	}
+	if cmd.Icon == nil {
 		return nil, domain.ErrIconRequired
 	}
-	if cmd.Metadata.Icon != nil && cmd.Metadata.IconURN != "" {
-		return nil, domain.ErrIconMutuallyExclusive
-	}
-	if cmd.Metadata.IconURN != "" && !domain.IsValidIcon(cmd.Metadata.IconURN) {
-		return nil, domain.ErrInvalidIconURN
+	icon, err := workspaceIcon(*cmd.Icon)
+	if err != nil {
+		return nil, err
 	}
 
-	metadata := domain.WorkSpaceMetadata{
-		Description: cmd.Metadata.Description,
-		Categories:  cmd.Metadata.Categories,
+	workspace.Metadata = domain.WorkSpaceMetadata{
+		Description:         cmd.Description,
+		Categories:          cmd.Categories,
+		IconType:            icon.Type,
+		IconRef:             icon.Ref,
+		IconBackgroundColor: icon.BackgroundColor,
 	}
-	if cmd.Metadata.Icon != nil {
-		metadata.IconType = domain.IconTypeUpload
-	} else {
-		metadata.IconType = domain.IconTypePreset
-		metadata.IconRef = cmd.Metadata.IconURN
-		metadata.IconBackgroundColor = cmd.Metadata.IconBackgroundColor
-	}
-
-	uploads := []struct {
-		file      *ports.WorkspaceFile
-		prefix    string
-		reference *string
-		extension string
-	}{
-		{file: cmd.Metadata.Banner, prefix: "workspace_banners_", reference: &metadata.BannerID},
-		{file: cmd.Metadata.Icon, prefix: "workspace_icons_", reference: &metadata.IconRef},
-	}
-	for i := range uploads {
-		if uploads[i].file == nil {
-			continue
-		}
-		extension, err := validateImageType(uploads[i].file.Data)
-		if err != nil {
-			return nil, err
-		}
-		uploads[i].extension = extension
+	uploads, err := workspaceImageUploads(cmd.Banner, cmd.Icon.Upload, &workspace.Metadata.BannerID, &workspace.Metadata.IconRef)
+	if err != nil {
+		return nil, err
 	}
 	ownerUsername, err := s.usernames.GetUsername(ctx, user.ID)
 	if err != nil {
@@ -97,30 +69,11 @@ func (s *WorkspaceService) CreateWorkspace(ctx context.Context, user ports.User,
 		return nil, domain.ErrAuthProvider
 	}
 
-	workspaceID := uuid.NewString()
-	var media []ports.MediaFile
-	const bucket = "workspace-metadata"
-	for _, upload := range uploads {
-		if upload.file == nil {
-			continue
-		}
-		path, err := s.mediaStore.UploadMedia(ctx, bucket, upload.file.Data, upload.prefix+uuid.NewString()+upload.extension)
-		if err != nil {
-			return nil, err
-		}
-		id := uuid.NewString()
-		*upload.reference = id
-		media = append(media, ports.MediaFile{ID: id, Bucket: bucket, Path: path, Type: upload.extension, WorkspaceID: workspaceID})
+	media, err := s.uploadWorkspaceImages(ctx, workspace.ID, uploads)
+	if err != nil {
+		return nil, err
 	}
 
-	workspace := &domain.Workspace{
-		ID:                 workspaceID,
-		Name:               cmd.Name,
-		Metadata:           metadata,
-		OwnerID:            user.ID,
-		Access:             cmd.Access,
-		ProvisioningStatus: domain.StatusPending,
-	}
 	if err := s.repo.CreatePending(ctx, workspace, ownerUsername, media); err != nil {
 		return nil, err
 	}
@@ -239,8 +192,7 @@ func (s *WorkspaceService) GetMediaURL(ctx context.Context, user ports.User, med
 }
 
 func (s *WorkspaceService) GetAllPublicWorkspaces(ctx context.Context, user ports.User, query ports.PaginatedQuery) ([]*domain.Workspace, error) {
-	limit := query.PageSize
-	skip := query.Page * query.PageSize
+	limit, skip := workspacePage(query)
 
 	workspaces, err := s.repo.GetAllPublic(ctx, limit, skip)
 	if err != nil {
@@ -255,8 +207,7 @@ func (s *WorkspaceService) GetWorkspacesByUserID(ctx context.Context, user ports
 		return nil, domain.ErrForbidden
 	}
 
-	limit := query.PageSize
-	skip := query.Page * query.PageSize
+	limit, skip := workspacePage(query)
 
 	workspaces, err := s.repo.FindByUserID(ctx, targetUserID, limit, skip)
 	if err != nil {
@@ -264,6 +215,14 @@ func (s *WorkspaceService) GetWorkspacesByUserID(ctx context.Context, user ports
 	}
 
 	return workspaces, nil
+}
+
+func workspacePage(query ports.PaginatedQuery) (limit, skip int64) {
+	limit = query.PageSize
+	if limit <= 0 || limit > 100 {
+		limit = 10
+	}
+	return limit, max(query.Page, 0) * limit
 }
 
 func (s *WorkspaceService) IsMember(ctx context.Context, user ports.User, workspaceID, userID string) (bool, error) {

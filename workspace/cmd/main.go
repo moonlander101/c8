@@ -75,6 +75,7 @@ func main() {
 	mux.HandleFunc("GET /workspaces", httpHandler.GetAllPublicWorkspaces)
 	mux.HandleFunc("GET /workspaces/user", httpHandler.GetUserWorkspaces)
 	mux.HandleFunc("GET /workspaces/{id}", httpHandler.GetWorkspaceByID)
+	mux.HandleFunc("PATCH /workspaces/{id}/settings", httpHandler.UpdateWorkspaceSettings)
 	mux.HandleFunc("GET /workspaces/{id}/provisioning", httpHandler.GetProvisioningStatus)
 	mux.HandleFunc("GET /workspaces/{id}/membership", httpHandler.CheckMembership)
 	mux.HandleFunc("GET /workspaces/{id}/details", httpHandler.GetWorkspaceDetails)
@@ -83,9 +84,10 @@ func main() {
 
 	c := cors.New(cors.Options{
 		AllowedOrigins:   []string{os.Getenv("FRONTEND_URL")},
+		AllowedMethods:   []string{http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPatch},
 		AllowCredentials: true,
 		AllowedHeaders:   []string{"*"},
-		Debug:            os.Getenv("STAGE") != "production",
+		Debug:            os.Getenv("DEBUG_CORS") == "true",
 	})
 
 	runCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

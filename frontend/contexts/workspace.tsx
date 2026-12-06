@@ -20,7 +20,7 @@ export function WorkspaceProvider({
   const [selectedWorkspace, setSelectedWorkspace] = useState<Workspace | null>(workspace)
 
   return (
-    <WorkspaceContext.Provider value={{ workspace: selectedWorkspace, setSelectedWorkspace }}>
+    <WorkspaceContext.Provider value={{ workspace: workspace ?? selectedWorkspace, setSelectedWorkspace }}>
       {children}
     </WorkspaceContext.Provider>
   )

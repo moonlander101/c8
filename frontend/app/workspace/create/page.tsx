@@ -10,12 +10,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { PRESET_ICONS } from "@/lib/icons";
-
-const COLORS = [
-  "#3B82F6", "#EF4444", "#10B981", "#F59E0B", 
-  "#8B5CF6", "#EC4899", "#06B6D4", "#6366F1"
-];
+import { PRESET_ICONS, WORKSPACE_ICON_COLORS } from "@/lib/icons";
 
 export default function CreateWorkspacePage() {
   return (
@@ -46,7 +41,7 @@ function CreateWorkspaceForm() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [access, setAccess] = useState<"private" | "public">("private");
-  const [iconBgColor, setIconBgColor] = useState(COLORS[0]);
+  const [iconBgColor, setIconBgColor] = useState(WORKSPACE_ICON_COLORS[0].value);
   
   const [iconFile, setIconFile] = useState<File | null>(null);
   const [iconPreview, setIconPreview] = useState<string | null>(null);
@@ -371,10 +366,12 @@ function CreateWorkspaceForm() {
                 <div className="space-y-3">
                   <label className="text-sm font-medium text-muted-foreground px-1">Accent Color</label>
                   <div className={cn("flex flex-wrap gap-3", iconFile && "opacity-40 pointer-events-none grayscale-[50%]")}>
-                    {COLORS.map((c) => (
+                    {WORKSPACE_ICON_COLORS.map(({ value: c, name }) => (
                       <button
                         key={c}
                         type="button"
+                        aria-label={name}
+                        aria-pressed={iconBgColor === c}
                         onClick={() => setIconBgColor(c)}
                         disabled={!!iconFile}
                         className={cn(

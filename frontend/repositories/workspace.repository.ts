@@ -142,3 +142,39 @@ export const useJoinWorkspace = function () {
     },
   })
 }
+
+export function useUpdateWorkspaceSettings(workspaceId: string) {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (data: FormData) => {
+      try {
+        const response = await client.patch<{ workspace: Workspace; banner_ref: string }>(
+          BASE_URL + "/workspaces/" + encodeURIComponent(workspaceId) + "/settings",
+          data,
+          { headers: { "Content-Type": "multipart/form-data" } },
+        )
+        return response.data
+      } catch (err) {
+        throwApiError(err)
+      }
+    },
+    onSuccess: async ({ workspace, banner_ref }) => {
+      const memberListKey = ["fetchUserWorkspaces", workspace.owner_id]
+      const detailsKey = ["fetchWorkspaceDetails", workspace.id]
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: memberListKey }),
+        queryClient.cancelQueries({ queryKey: detailsKey }),
+      ])
+      queryClient.setQueryData<Workspace[]>(memberListKey, (current) =>
+        current?.map((item) => item.id === workspace.id ? workspace : item),
+      )
+      queryClient.setQueryData<WorkspaceDetails>(detailsKey, { id: workspace.id, banner_ref })
+      if (!banner_ref && workspace.metadata.banner_id) {
+        void queryClient.invalidateQueries({ queryKey: detailsKey })
+      }
+      void queryClient.invalidateQueries({ queryKey: memberListKey })
+      void queryClient.invalidateQueries({ queryKey: ["fetchWorkspaces"] })
+    },
+  })
+}

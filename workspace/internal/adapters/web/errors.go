@@ -43,6 +43,7 @@ func classifyError(err error) (int, ErrorResponse) {
 		{domain.ErrNameRequired, http.StatusBadRequest, "NAME_REQUIRED"},
 		{domain.ErrIconMutuallyExclusive, http.StatusBadRequest, "ICON_MUTUALLY_EXCLUSIVE"},
 		{domain.ErrIconRequired, http.StatusBadRequest, "ICON_REQUIRED"},
+		{domain.ErrIconColorNeedsPreset, http.StatusBadRequest, "ICON_COLOR_REQUIRES_PRESET"},
 		{domain.ErrRepositoryTransient, http.StatusServiceUnavailable, "REPOSITORY_UNAVAILABLE"},
 		{domain.ErrAuthUnavailable, http.StatusServiceUnavailable, "AUTH_UNAVAILABLE"},
 		{domain.ErrMediaStoreTransient, http.StatusServiceUnavailable, "MEDIA_UNAVAILABLE"},

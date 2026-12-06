@@ -37,4 +37,5 @@ var (
 	ErrNameRequired          = errors.New("name and owner_id are required")
 	ErrIconMutuallyExclusive = errors.New("icon image and icon_urn are mutually exclusive")
 	ErrIconRequired          = errors.New("either icon image or icon_urn is required")
+	ErrIconColorNeedsPreset  = errors.New("icon background color requires a preset icon")
 )

@@ -5,6 +5,17 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
+export const WORKSPACE_ICON_COLORS = [
+  { value: "#3B82F6", name: "Blue" },
+  { value: "#EF4444", name: "Red" },
+  { value: "#10B981", name: "Green" },
+  { value: "#F59E0B", name: "Amber" },
+  { value: "#8B5CF6", name: "Violet" },
+  { value: "#EC4899", name: "Pink" },
+  { value: "#06B6D4", name: "Cyan" },
+  { value: "#6366F1", name: "Indigo" },
+] satisfies { value: string; name: string }[]
+
 export const PRESET_ICONS: { urn: string; label: string; Icon: LucideIcon }[] = [
   { urn: "urn:icon:building", label: "Building", Icon: Building2 },
   { urn: "urn:icon:spark", label: "Spark", Icon: Zap },

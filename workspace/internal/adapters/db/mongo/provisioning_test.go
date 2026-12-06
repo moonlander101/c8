@@ -1,9 +1,7 @@
 package mongo
 
 import (
-	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
@@ -11,36 +9,10 @@ import (
 	"github.com/moonlander101/c8-workspace/internal/ports"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 func TestWorkspaceProvisioningMongo(t *testing.T) {
-	uri := os.Getenv("C8_WORKSPACE_TEST_MONGO_URI")
-	if uri == "" {
-		t.Skip("set C8_WORKSPACE_TEST_MONGO_URI to run against a MongoDB replica set")
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	client, err := mongo.Connect(options.Client().ApplyURI(uri))
-	if err != nil {
-		t.Fatal(err)
-	}
-	db := client.Database("c8-workspace-test-" + bson.NewObjectID().Hex())
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := db.Drop(ctx); err != nil {
-			t.Error(err)
-		}
-		if err := client.Disconnect(ctx); err != nil {
-			t.Error(err)
-		}
-	})
-	repo := &Repository{
-		client: client, collection: db.Collection(collectionName, committedCollectionOptions()),
-		membersCollection: db.Collection(membersCollectionName, committedCollectionOptions()),
-		mediaCollection:   db.Collection(mediaCollectionName),
-	}
+	ctx, repo := newMongoTestRepository(t)
 	legacy := workspaceDTO{ID: "legacy", Access: domain.AccessPublic, OwnerID: "owner"}
 	if _, err := repo.collection.InsertOne(ctx, legacy); err != nil {
 		t.Fatal(err)

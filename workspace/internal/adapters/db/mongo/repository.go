@@ -81,6 +81,55 @@ func (r *Repository) FindByID(ctx context.Context, id string) (*domain.Workspace
 	return toDomain(&dto), nil
 }
 
+func (r *Repository) UpdateSettings(ctx context.Context, workspaceID, ownerID string, changes domain.WorkspaceSettingsChanges, media []ports.MediaFile) (*domain.Workspace, error) {
+	set := bson.D{}
+	if changes.Description != nil {
+		set = append(set, bson.E{Key: "metadata.description", Value: *changes.Description})
+	}
+	if changes.Access != nil {
+		set = append(set, bson.E{Key: "access", Value: *changes.Access})
+	}
+	if changes.BannerID != nil {
+		set = append(set, bson.E{Key: "metadata.banner_id", Value: *changes.BannerID})
+	}
+	if changes.Icon != nil {
+		set = append(set,
+			bson.E{Key: "metadata.icon_ref", Value: changes.Icon.Ref},
+			bson.E{Key: "metadata.icon_type", Value: changes.Icon.Type},
+			bson.E{Key: "metadata.background_color", Value: changes.Icon.BackgroundColor},
+		)
+	}
+
+	session, err := r.client.StartSession()
+	if err != nil {
+		return nil, classifyInfraErr(err)
+	}
+	defer session.EndSession(ctx)
+
+	filter := bson.D{{Key: "_id", Value: workspaceID}, {Key: "owner_id", Value: ownerID}, activeWorkspaceFilter()}
+	result, err := session.WithTransaction(ctx, func(txCtx context.Context) (any, error) {
+		var dto workspaceDTO
+		err := r.collection.FindOneAndUpdate(txCtx, filter, bson.D{{Key: "$set", Value: set}},
+			options.FindOneAndUpdate().SetReturnDocument(options.After)).Decode(&dto)
+		if err != nil {
+			return nil, err
+		}
+		for i := range media {
+			if _, err := r.mediaCollection.InsertOne(txCtx, mediaFileToDTO(&media[i])); err != nil {
+				return nil, err
+			}
+		}
+		return toDomain(&dto), nil
+	}, options.Transaction().SetWriteConcern(writeconcern.Majority()))
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, domain.ErrWorkspaceNotFound
+	}
+	if err != nil {
+		return nil, classifyInfraErr(err)
+	}
+	return result.(*domain.Workspace), nil
+}
+
 func (r *Repository) FindAll(ctx context.Context) ([]*domain.Workspace, error) {
 	cursor, err := r.collection.Find(ctx, bson.D{activeWorkspaceFilter()})
 	if err != nil {
@@ -209,35 +258,76 @@ func (r *Repository) FindMember(ctx context.Context, workspaceID, userID string)
 }
 
 func (r *Repository) ActivateJoin(ctx context.Context, member domain.Member) error {
-	dto := memberToDTO(&member)
-	filter := bson.D{
-		{Key: "workspace_id", Value: member.WorkspaceID},
-		{Key: "user_id", Value: member.UserID},
-		{Key: "status", Value: bson.D{
-			{Key: "$in", Value: bson.A{domain.StatusPending, domain.StatusFailed}},
-		}},
+	session, err := r.client.StartSession()
+	if err != nil {
+		return classifyInfraErr(err)
 	}
-	update := bson.D{
-		{Key: "$setOnInsert", Value: bson.D{{Key: "_id", Value: dto.ID}}},
-		{Key: "$set", Value: bson.D{
-			{Key: "role", Value: member.Role},
-			{Key: "status", Value: domain.StatusActive},
-		}},
-		{Key: "$unset", Value: bson.D{
-			{Key: "join_attempt_id", Value: ""},
-			{Key: "join_attempt_deadline", Value: ""},
-		}},
-	}
-	_, err := r.membersCollection.UpdateOne(ctx, filter, update, options.UpdateOne().SetUpsert(true))
-	if mongo.IsDuplicateKeyError(err) {
-		// Another join or a concurrent owner add may have already activated the member.
-		isMember, readErr := r.IsMember(ctx, member.WorkspaceID, member.UserID)
-		if readErr != nil || isMember {
-			return readErr
+	defer session.EndSession(ctx)
+
+	membershipID := memberToDTO(&member).ID
+	_, err = session.WithTransaction(ctx, func(txCtx context.Context) (any, error) {
+		var workspace workspaceDTO
+		// Write the workspace document so visibility changes and join activation contend on the same lock.
+		err := r.collection.FindOneAndUpdate(txCtx,
+			bson.D{{Key: "_id", Value: member.WorkspaceID}, activeWorkspaceFilter()},
+			bson.D{{Key: "$inc", Value: bson.D{{Key: "join_revision", Value: 1}}}},
+			options.FindOneAndUpdate().
+				SetProjection(bson.D{{Key: "access", Value: 1}}).
+				SetReturnDocument(options.After),
+		).Decode(&workspace)
+		if err != nil {
+			return nil, err
 		}
-		return fmt.Errorf("%w: %w", domain.ErrRepositoryTransient, err)
+		if workspace.Access != domain.AccessPublic {
+			return nil, domain.ErrWorkspaceNotPublic
+		}
+
+		membershipFilter := bson.D{
+			{Key: "workspace_id", Value: member.WorkspaceID},
+			{Key: "user_id", Value: member.UserID},
+			{Key: "status", Value: bson.D{
+				{Key: "$in", Value: bson.A{domain.StatusPending, domain.StatusFailed}},
+			}},
+		}
+		activateMembership := bson.D{
+			{Key: "$setOnInsert", Value: bson.D{{Key: "_id", Value: membershipID}}},
+			{Key: "$set", Value: bson.D{
+				{Key: "role", Value: member.Role},
+				{Key: "status", Value: domain.StatusActive},
+			}},
+			{Key: "$unset", Value: bson.D{
+				{Key: "join_attempt_id", Value: ""},
+				{Key: "join_attempt_deadline", Value: ""},
+			}},
+		}
+		_, err = r.membersCollection.UpdateOne(txCtx, membershipFilter, activateMembership, options.UpdateOne().SetUpsert(true))
+		return nil, err
+	}, options.Transaction().SetReadConcern(readconcern.Snapshot()).SetWriteConcern(writeconcern.Majority()))
+
+	var joinErr error
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, mongo.ErrNoDocuments):
+		return domain.ErrWorkspaceNotFound
+	case errors.Is(err, domain.ErrWorkspaceNotPublic):
+		joinErr = err
+	case mongo.IsDuplicateKeyError(err):
+		joinErr = fmt.Errorf("%w: %w", domain.ErrRepositoryTransient, err)
+	default:
+		return classifyInfraErr(err)
 	}
-	return classifyInfraErr(err)
+
+	// A concurrent join or owner add may have already activated the member.
+	// TODO: Add request-level idempotency so retries can replay the original join result.
+	isMember, readErr := r.IsMember(ctx, member.WorkspaceID, member.UserID)
+	if readErr != nil {
+		return readErr
+	}
+	if isMember {
+		return nil
+	}
+	return joinErr
 }
 
 type MediaRepository struct {

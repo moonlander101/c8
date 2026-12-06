@@ -1,5 +1,7 @@
 package domain
 
+import "strings"
+
 const (
 	AccessPublic  = "public"
 	AccessPrivate = "private"
@@ -12,6 +14,29 @@ type Workspace struct {
 	OwnerID            string            `json:"owner_id" bson:"owner_id"`
 	Access             string            `json:"access" bson:"access"`
 	ProvisioningStatus Status            `json:"-" bson:"provisioning_status,omitempty"`
+}
+
+func NewPendingWorkspace(id, name, ownerID, access string) (*Workspace, error) {
+	if strings.TrimSpace(name) == "" || strings.TrimSpace(ownerID) == "" {
+		return nil, ErrNameRequired
+	}
+	if err := ValidateWorkspaceAccess(access); err != nil {
+		return nil, err
+	}
+	return &Workspace{
+		ID:                 id,
+		Name:               name,
+		OwnerID:            ownerID,
+		Access:             access,
+		ProvisioningStatus: StatusPending,
+	}, nil
+}
+
+func ValidateWorkspaceAccess(access string) error {
+	if access != AccessPublic && access != AccessPrivate {
+		return ErrInvalidAccess
+	}
+	return nil
 }
 
 const (
@@ -87,6 +112,21 @@ func IsValidIcon(urn string) bool {
 	return ValidIcons[urn]
 }
 
+func ValidateWorkspaceIcon(hasUpload bool, presetURN string, hasBackgroundColor bool) error {
+	switch {
+	case hasUpload && presetURN != "":
+		return ErrIconMutuallyExclusive
+	case hasBackgroundColor && presetURN == "":
+		return ErrIconColorNeedsPreset
+	case !hasUpload && presetURN == "":
+		return ErrIconRequired
+	case presetURN != "" && !IsValidIcon(presetURN):
+		return ErrInvalidIconURN
+	default:
+		return nil
+	}
+}
+
 type WorkSpaceMetadata struct {
 	Description         string   `json:"description" bson:"description"`
 	BannerID            string   `json:"banner_id" bson:"banner_id"`
@@ -94,6 +134,21 @@ type WorkSpaceMetadata struct {
 	IconType            string   `json:"icon_type" bson:"icon_type"`
 	IconBackgroundColor string   `json:"background_color" bson:"background_color"`
 	Categories          []string `json:"categories" bson:"categories"`
+}
+
+// WorkspaceSettingsChanges includes only fields supplied by the edit.
+// An empty description or banner ID clears that field.
+type WorkspaceSettingsChanges struct {
+	Description *string
+	Access      *string
+	BannerID    *string
+	Icon        *WorkspaceIcon
+}
+
+type WorkspaceIcon struct {
+	Ref             string
+	Type            string
+	BackgroundColor string
 }
 
 const (

@@ -1,22 +1,20 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import type { LucideIcon } from "lucide-react"
-import { Hash, Menu, Shield, UserRound } from "lucide-react"
+import { Hash, Menu, Settings, Shield, UserRound } from "lucide-react"
+import { useParams } from "next/navigation"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/hooks/use-auth"
+import { useWorkspace } from "@/contexts/workspace"
 import { Button } from "@/components/ui/button"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+import { AppSidebar } from "@/components/workspace/app-sidebar"
 import { ChannelsPanel } from "@/components/settings/channels-panel"
+import { GeneralPanel } from "@/components/settings/general-panel"
 import { ProfilePanel } from "@/components/settings/profile-panel"
 import { RolesPanel } from "@/components/settings/roles-panel"
 
-type SettingsSectionId = "channels" | "roles" | "profile"
+type SettingsSectionId = "general" | "channels" | "roles" | "profile"
 
 type SettingsItem = {
   id: SettingsSectionId
@@ -45,17 +43,24 @@ const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   },
 ] as const
 
+const WORKSPACE_GROUP: SettingsGroup = {
+  label: "Workspace",
+  items: [{ id: "general", label: "General", icon: Settings }],
+}
+
 function SettingsNavigation({
+  groups,
   activeSection,
   onSectionChange,
 }: {
+  groups: readonly SettingsGroup[]
   activeSection: SettingsSectionId
   onSectionChange: (section: SettingsSectionId) => void
 }) {
   return (
-    <nav aria-label="Workspace settings" className="flex flex-1 flex-col overflow-y-auto px-3 py-3">
-      {SETTINGS_GROUPS.map((group) => (
-        <div key={group.label} className="pb-5">
+    <nav aria-label="Workspace settings" className="flex flex-col gap-5">
+      {groups.map((group) => (
+        <div key={group.label}>
           <p className="mb-2 px-2 text-xs font-medium uppercase tracking-wider text-muted-foreground/80">
             {group.label}
           </p>
@@ -90,65 +95,33 @@ function SettingsNavigation({
   )
 }
 
-function SettingsSidebar({
-  activeSection,
-  onSectionChange,
-}: {
-  activeSection: SettingsSectionId
-  onSectionChange: (section: SettingsSectionId) => void
-}) {
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="px-5 pt-6 pb-3">
-        <h1 className="truncate text-base font-bold">Workspace settings</h1>
-      </div>
-      <SettingsNavigation activeSection={activeSection} onSectionChange={onSectionChange} />
-    </div>
-  )
-}
-
-function SettingsPanel({ section }: { section: SettingsSectionId }) {
-  if (section === "roles") return <RolesPanel />
-  if (section === "profile") return <ProfilePanel />
-  return <ChannelsPanel />
-}
-
 export default function WorkspaceSettingsPage() {
-  const [activeSection, setActiveSection] = useState<SettingsSectionId>("channels")
+  const workspace = useWorkspace()
+  const { userId } = useAuth()
+  const { id } = useParams<{ id: string }>()
+  const ownedWorkspace = userId && workspace?.id === id && workspace.owner_id === userId ? workspace : null
+  const [selectedSection, setSelectedSection] = useState<SettingsSectionId | null>(null)
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false)
 
-  const activeItem = useMemo(
-    () =>
-      SETTINGS_GROUPS.flatMap((group) => group.items).find(
-        (item) => item.id === activeSection,
-      ),
-    [activeSection],
-  )
+  const groups = ownedWorkspace ? [WORKSPACE_GROUP, ...SETTINGS_GROUPS] : SETTINGS_GROUPS
+  const activeSection = selectedSection === "general" && !ownedWorkspace
+    ? "channels"
+    : selectedSection ?? (ownedWorkspace ? "general" : "channels")
+  const activeItem = groups.flatMap((group) => group.items).find((item) => item.id === activeSection)
 
   const handleSectionChange = (section: SettingsSectionId) => {
-    setActiveSection(section)
+    setSelectedSection(section)
     setMobileNavigationOpen(false)
   }
 
   return (
     <div className="flex h-full min-h-0 w-full overflow-hidden bg-background">
-      <aside className="hidden w-64 shrink-0 border-r border-border md:block">
-        <SettingsSidebar activeSection={activeSection} onSectionChange={handleSectionChange} />
-      </aside>
-
-      <Sheet open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
-        <SheetContent
-          side="left"
-          className="w-72 max-w-[86vw] gap-0 bg-muted/20 p-0 dark:bg-black/20"
-          showCloseButton={false}
-        >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Workspace settings</SheetTitle>
-            <SheetDescription>Choose a settings page.</SheetDescription>
-          </SheetHeader>
-          <SettingsSidebar activeSection={activeSection} onSectionChange={handleSectionChange} />
-        </SheetContent>
-      </Sheet>
+      <AppSidebar
+        title="Workspace settings"
+        mobile={{ open: mobileNavigationOpen, onOpenChange: setMobileNavigationOpen }}
+      >
+        <SettingsNavigation groups={groups} activeSection={activeSection} onSectionChange={handleSectionChange} />
+      </AppSidebar>
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 md:hidden">
@@ -166,7 +139,14 @@ export default function WorkspaceSettingsPage() {
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <SettingsPanel section={activeSection} />
+          {ownedWorkspace && (
+            <div hidden={activeSection !== "general"}>
+              <GeneralPanel key={ownedWorkspace.id} workspace={ownedWorkspace} />
+            </div>
+          )}
+          {activeSection === "channels" && <ChannelsPanel />}
+          {activeSection === "roles" && <RolesPanel />}
+          {activeSection === "profile" && <ProfilePanel />}
         </div>
       </main>
     </div>

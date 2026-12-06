@@ -100,6 +100,11 @@ type WorkspaceDetailsResponse struct {
 	BannerRef string `json:"banner_ref"`
 }
 
+type WorkspaceSettingsResponse struct {
+	Workspace *GetWorkspaceResponse `json:"workspace"`
+	BannerRef string                `json:"banner_ref"`
+}
+
 type WorkspaceProvisioningResponse struct {
 	ID                 string        `json:"id"`
 	ProvisioningStatus domain.Status `json:"provisioning_status"`

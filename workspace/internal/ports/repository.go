@@ -11,6 +11,7 @@ import (
 
 type WorkspaceRepository interface {
 	CreatePending(ctx context.Context, workspace *domain.Workspace, ownerUsername string, media []MediaFile) error
+	UpdateSettings(ctx context.Context, workspaceID, ownerID string, changes domain.WorkspaceSettingsChanges, media []MediaFile) (*domain.Workspace, error)
 	FindProvisioningStatus(ctx context.Context, workspaceID, ownerID string) (domain.Status, error)
 	ClaimProvisioning(ctx context.Context, now, leaseUntil time.Time) (*ProvisioningClaim, error)
 	FinishProvisioning(ctx context.Context, claim ProvisioningClaim, status domain.Status, nextAttempt time.Time) error

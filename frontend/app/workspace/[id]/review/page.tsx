@@ -11,6 +11,7 @@ import {
   FileCode2,
   AlertCircle
 } from "lucide-react"
+import { AppSidebar } from "@/components/workspace/app-sidebar"
 
 const PULL_REQUESTS = [
   {
@@ -63,19 +64,16 @@ export default function ReviewPage() {
   return (
     <div className="flex h-full w-full bg-background overflow-hidden selection:bg-primary/20">
       
-      {/* Left Sidebar - PR List */}
-      <div className="w-80 border-r border-border flex flex-col bg-muted/10 shrink-0">
-        <div className="p-4 border-b border-border flex items-center justify-between">
-          <h2 className="font-semibold text-sm flex items-center gap-2">
-            <GitPullRequest className="w-4 h-4" />
-            Active Reviews
-          </h2>
-          <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground font-medium">
+      <AppSidebar
+        title="Active Reviews"
+        icon={<GitPullRequest className="size-4 shrink-0" />}
+        actions={
+          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
             12 Open
           </span>
-        </div>
-        
-        <div className="flex-1 overflow-y-auto p-2 space-y-1">
+        }
+      >
+        <div className="space-y-1">
           {PULL_REQUESTS.map((pr) => (
             <div 
               key={pr.id} 
@@ -118,7 +116,7 @@ export default function ReviewPage() {
             </div>
           ))}
         </div>
-      </div>
+      </AppSidebar>
 
       {/* Main Content - PR Detail & Diff */}
       <div className="flex-1 flex flex-col min-w-0 bg-background">

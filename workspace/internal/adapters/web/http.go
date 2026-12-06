@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/moonlander101/c8-common/upload"
 	"github.com/moonlander101/c8-workspace/internal/domain"
@@ -47,44 +48,28 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	bannerFile, err := upload.ReadOptionalFile(r, "banner")
+	banner, err := readWorkspaceImage(r, "banner")
 	if err != nil {
 		writeError(w, r.Context(), fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
 		return
 	}
 
-	var banner *ports.WorkspaceFile
-	if bannerFile != nil {
-		banner = &ports.WorkspaceFile{Name: bannerFile.Name, Data: bannerFile.Data}
-	}
-
-	iconFile, err := upload.ReadOptionalFile(r, "icon")
+	icon, err := readWorkspaceIcon(r, r.Form)
 	if err != nil {
 		writeError(w, r.Context(), fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
 		return
 	}
 
-	var icon *ports.WorkspaceFile
-	if iconFile != nil {
-		icon = &ports.WorkspaceFile{Name: iconFile.Name, Data: iconFile.Data}
+	cmd := ports.CreateWorkspaceCommand{
+		Name:        r.FormValue("name"),
+		Description: r.FormValue("description"),
+		Access:      r.FormValue("access"),
+		Categories:  r.Form["categories"],
+		Banner:      banner,
+		Icon:        icon,
 	}
 
-	access := r.FormValue("access")
-	iconURN := r.FormValue("icon_urn")
-
-	cmd, err := ports.NewCreateWorkspaceCommand(
-		r.FormValue("name"), user.ID, access,
-		r.FormValue("description"), iconURN,
-		r.FormValue("icon_background_color"),
-		r.Form["categories"],
-		banner, icon,
-	)
-	if err != nil {
-		writeError(w, r.Context(), err, h.logger)
-		return
-	}
-
-	result, err := h.workspaceService.CreateWorkspace(r.Context(), user, *cmd)
+	result, err := h.workspaceService.CreateWorkspace(r.Context(), user, cmd)
 	if err != nil {
 		writeError(w, r.Context(), err, h.logger)
 		return
@@ -114,6 +99,93 @@ func (h *HTTPHandler) GetProvisioningStatus(w http.ResponseWriter, r *http.Reque
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(WorkspaceProvisioningResponse{ID: id, ProvisioningStatus: status})
+}
+
+func (h *HTTPHandler) UpdateWorkspaceSettings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	user, err := h.authProvider.VerifyToken(ctx, ports.VerifyTokenCmd{TokenHeader: r.Header.Get("Authorization")})
+	if err != nil {
+		writeError(w, ctx, err, h.logger)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, upload.MaxImageUploadBytes)
+	if err := r.ParseMultipartForm(upload.MaxImageUploadBytes); err != nil {
+		writeError(w, ctx, fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
+		return
+	}
+
+	banner, err := readWorkspaceImage(r, "banner")
+	if err != nil {
+		writeError(w, ctx, fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
+		return
+	}
+	icon, err := readWorkspaceIcon(r, r.PostForm)
+	if err != nil {
+		writeError(w, ctx, fmt.Errorf("%w: %w", domain.ErrInvalidInput, err), h.logger)
+		return
+	}
+
+	cmd := ports.UpdateWorkspaceSettingsCommand{
+		Banner: banner,
+		Icon:   icon,
+	}
+	if values := r.PostForm["description"]; len(values) > 0 {
+		cmd.Description = &values[0]
+	}
+	if values := r.PostForm["access"]; len(values) > 0 {
+		cmd.Access = &values[0]
+	}
+	if values := r.PostForm["remove_banner"]; len(values) > 0 {
+		cmd.RemoveBanner, err = strconv.ParseBool(values[0])
+		if err != nil {
+			writeError(w, ctx, domain.ErrInvalidInput, h.logger)
+			return
+		}
+	}
+	workspace, err := h.workspaceService.UpdateWorkspaceSettings(ctx, user, r.PathValue("id"), cmd)
+	if err != nil {
+		writeError(w, ctx, err, h.logger)
+		return
+	}
+
+	iconURLs := h.resolveIconURLs(ctx, user, []*domain.Workspace{workspace})
+	var bannerRef string
+	if workspace.Metadata.BannerID != "" {
+		bannerRef, err = h.workspaceService.GetMediaURL(ctx, user, workspace.Metadata.BannerID)
+		if err != nil {
+			h.logger.WarnContext(ctx, "failed to resolve workspace banner URL", slog.Any("err", err), slog.String("workspace_id", workspace.ID))
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(WorkspaceSettingsResponse{
+		Workspace: ToGetWorkspaceResponse(workspace, iconURLs),
+		BannerRef: bannerRef,
+	})
+}
+
+func readWorkspaceImage(r *http.Request, field string) (*ports.WorkspaceFile, error) {
+	file, err := upload.ReadOptionalFile(r, field)
+	if err != nil || file == nil {
+		return nil, err
+	}
+	return &ports.WorkspaceFile{Name: file.Name, Data: file.Data}, nil
+}
+
+func readWorkspaceIcon(r *http.Request, values url.Values) (*ports.WorkspaceIconInput, error) {
+	file, err := readWorkspaceImage(r, "icon")
+	if err != nil {
+		return nil, err
+	}
+	colors := values["icon_background_color"]
+	if file == nil && !values.Has("icon_urn") && len(colors) == 0 {
+		return nil, nil
+	}
+	icon := &ports.WorkspaceIconInput{Upload: file, PresetURN: values.Get("icon_urn")}
+	if len(colors) > 0 {
+		icon.BackgroundColor = &colors[0]
+	}
+	return icon, nil
 }
 
 func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {
@@ -176,10 +248,10 @@ func (h *HTTPHandler) GetAllPublicWorkspaces(w http.ResponseWriter, r *http.Requ
 	}
 	pageSize, err := strconv.Atoi(r.URL.Query().Get("page_size"))
 	if err != nil {
-		pageSize = 10
+		pageSize = 0
 	}
 
-	query := ports.NewPaginatedQuery(int64(page), int64(pageSize))
+	query := ports.PaginatedQuery{Page: int64(page), PageSize: int64(pageSize)}
 	workspaces, err := h.workspaceService.GetAllPublicWorkspaces(r.Context(), user, query)
 	if err != nil {
 		writeError(w, r.Context(), err, h.logger)
@@ -212,10 +284,10 @@ func (h *HTTPHandler) GetUserWorkspaces(w http.ResponseWriter, r *http.Request) 
 	}
 	pageSize, err := strconv.Atoi(r.URL.Query().Get("page_size"))
 	if err != nil {
-		pageSize = 10
+		pageSize = 0
 	}
 
-	query := ports.NewPaginatedQuery(int64(page), int64(pageSize))
+	query := ports.PaginatedQuery{Page: int64(page), PageSize: int64(pageSize)}
 	workspaces, err := h.workspaceService.GetWorkspacesByUserID(r.Context(), user, userID, query)
 	if err != nil {
 		writeError(w, r.Context(), err, h.logger)
@@ -285,7 +357,7 @@ func (h *HTTPHandler) AddMember(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HTTPHandler) JoinWorkspace(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), ports.JoinWorkspaceTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	user, err := h.authProvider.VerifyToken(ctx, ports.VerifyTokenCmd{
 		TokenHeader: r.Header.Get("Authorization"),

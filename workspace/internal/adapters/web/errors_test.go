@@ -40,6 +40,7 @@ func TestErrorResponses(t *testing.T) {
 		{domain.ErrNameRequired, 400, "NAME_REQUIRED"},
 		{domain.ErrIconMutuallyExclusive, 400, "ICON_MUTUALLY_EXCLUSIVE"},
 		{domain.ErrIconRequired, 400, "ICON_REQUIRED"},
+		{domain.ErrIconColorNeedsPreset, 400, "ICON_COLOR_REQUIRES_PRESET"},
 		{domain.ErrRepositoryTransient, 503, "REPOSITORY_UNAVAILABLE"},
 		{domain.ErrAuthUnavailable, 503, "AUTH_UNAVAILABLE"},
 		{domain.ErrMediaStoreTransient, 503, "MEDIA_UNAVAILABLE"},
