@@ -7,11 +7,15 @@
 
 Collabor8 is a workspace for software teams to talk through changes, write up decisions, and read pull requests together. I'm building it to learn how the collaboration tools I use work under the hood.
 
+![Collabor8 Chat showing channel categories, a sample design review conversation, and emoji reactions](docs/assets/collabor8-chat.png)
+
 ## What works today
 
 Chat is the first app. Each workspace has channels where teammates can send messages in real time, share images, and react to each other's posts.
 
 With one account, you can create a workspace for your team and join others as a member. Owners choose whether their workspace is public or private. Anyone with an account can find and join a public workspace.
+
+![Workspace setup showing a custom icon, a cover image, accent colors, and private and public access options](docs/assets/collabor8-workspace-setup.png)
 
 ## What's planned
 
