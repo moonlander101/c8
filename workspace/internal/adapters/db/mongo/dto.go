@@ -1,17 +1,22 @@
 package mongo
 
 import (
+	"time"
+
 	"github.com/google/uuid"
 	"github.com/moonlander101/c8-workspace/internal/domain"
 	"github.com/moonlander101/c8-workspace/internal/ports"
 )
 
 type workspaceDTO struct {
-	ID       string               `bson:"_id"`
-	Name     string               `bson:"name"`
-	OwnerID  string               `bson:"owner_id"`
-	Metadata workspaceMetadataDTO `bson:"metadata"`
-	Access   string               `bson:"access"`
+	ID                        string               `bson:"_id"`
+	Name                      string               `bson:"name"`
+	OwnerID                   string               `bson:"owner_id"`
+	Metadata                  workspaceMetadataDTO `bson:"metadata"`
+	Access                    string               `bson:"access"`
+	ProvisioningStatus        domain.Status        `bson:"provisioning_status,omitempty"`
+	ProvisioningOwnerUsername string               `bson:"provisioning_owner_username,omitempty"`
+	ProvisioningNextAttemptAt time.Time            `bson:"provisioning_next_attempt_at,omitempty"`
 }
 
 type workspaceMetadataDTO struct {
@@ -36,7 +41,8 @@ func toDTO(w *domain.Workspace) *workspaceDTO {
 			IconBackgroundColor: w.Metadata.IconBackgroundColor,
 			Categories:          w.Metadata.Categories,
 		},
-		Access: w.Access,
+		Access:             w.Access,
+		ProvisioningStatus: w.ProvisioningStatus,
 	}
 }
 
@@ -108,6 +114,7 @@ func toDomain(dto *workspaceDTO) *domain.Workspace {
 			IconBackgroundColor: dto.Metadata.IconBackgroundColor,
 			Categories:          dto.Metadata.Categories,
 		},
-		Access: dto.Access,
+		Access:             dto.Access,
+		ProvisioningStatus: dto.ProvisioningStatus,
 	}
 }

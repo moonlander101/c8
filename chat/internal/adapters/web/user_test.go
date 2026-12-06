@@ -15,11 +15,12 @@ import (
 
 type createUserServiceStub struct {
 	ports.ChatServicePort
-	principal     ports.AuthPrincipal
-	authErr       error
-	created       bool
-	authorization string
-	commands      []ports.CreateUserCommand
+	principal       ports.AuthPrincipal
+	authErr         error
+	created         bool
+	authorization   string
+	commands        []ports.CreateUserCommand
+	initializations []ports.InitializeWorkspaceCommand
 }
 
 func (s *createUserServiceStub) AuthorizeRequest(_ context.Context, authorization string) (ports.AuthPrincipal, error) {
@@ -33,6 +34,51 @@ func (s *createUserServiceStub) CreateUser(_ context.Context, cmd ports.CreateUs
 		User:    domain.User{ID: cmd.AuthUserID, WorkspaceID: cmd.WorkspaceID, Username: cmd.Username},
 		Created: s.created,
 	}, nil
+}
+
+func (s *createUserServiceStub) InitializeWorkspace(_ context.Context, cmd ports.InitializeWorkspaceCommand) (domain.User, error) {
+	s.initializations = append(s.initializations, cmd)
+	return domain.User{ID: cmd.OwnerUserID, WorkspaceID: cmd.WorkspaceID, Username: cmd.OwnerUsername, RoleID: "role"}, nil
+}
+
+func TestInitializeWorkspaceRequiresScopedServiceAccount(t *testing.T) {
+	const validBody = `{"owner_user_id":"owner","owner_username":"mira"}`
+	for _, tt := range []struct {
+		name      string
+		principal ports.AuthPrincipal
+		body      string
+		status    int
+	}{
+		{"user with scope", ports.AuthPrincipal{Type: ports.AuthPrincipalTypeUser, Scopes: []string{"chat:workspaces:initialize"}}, "{}", http.StatusForbidden},
+		{"user with Chat wildcard", ports.AuthPrincipal{Type: ports.AuthPrincipalTypeUser, Scopes: []string{"chat:*"}}, validBody, http.StatusForbidden},
+		{"service account without scope", ports.AuthPrincipal{Type: ports.AuthPrincipalTypeServiceAccount}, "{}", http.StatusForbidden},
+		{"service account with unrelated wildcard", ports.AuthPrincipal{Type: ports.AuthPrincipalTypeServiceAccount, Scopes: []string{"auth:*"}}, validBody, http.StatusForbidden},
+		{"scoped service account", ports.AuthPrincipal{Type: ports.AuthPrincipalTypeServiceAccount, Scopes: []string{"chat:workspaces:initialize"}}, validBody, http.StatusOK},
+		{"service account with Chat wildcard", ports.AuthPrincipal{Type: ports.AuthPrincipalTypeServiceAccount, Scopes: []string{"chat:*"}}, validBody, http.StatusOK},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			service := &createUserServiceStub{principal: tt.principal}
+			request := httptest.NewRequest(http.MethodPost, "/internal/workspaces/space/initialize", strings.NewReader(tt.body))
+			request.SetPathValue("id", "space")
+			response := httptest.NewRecorder()
+			NewHTTPHandler(service, nil).InitializeWorkspace(response, request)
+			if response.Code != tt.status {
+				t.Fatalf("response = %d %s", response.Code, response.Body.String())
+			}
+			if tt.status != http.StatusOK {
+				if len(service.initializations) != 0 {
+					t.Fatal("unauthorized request called the service")
+				}
+				return
+			}
+			want := ports.InitializeWorkspaceCommand{WorkspaceID: "space", OwnerUserID: "owner", OwnerUsername: "mira"}
+			var profile CreateUserResponse
+			if len(service.initializations) != 1 || service.initializations[0] != want ||
+				json.Unmarshal(response.Body.Bytes(), &profile) != nil || profile.ID != "owner" || profile.WorkspaceID != "space" || profile.RoleID != "role" {
+				t.Fatalf("initialization = %+v, response = %s", service.initializations, response.Body.String())
+			}
+		})
+	}
 }
 
 func TestCreateUser(t *testing.T) {

@@ -21,8 +21,10 @@ const membersCollectionName = "workspace_members"
 const mediaCollectionName = "workspace_media"
 
 type Repository struct {
+	client            *mongo.Client
 	collection        *mongo.Collection
 	membersCollection *mongo.Collection
+	mediaCollection   *mongo.Collection
 }
 
 func NewRepository(ctx context.Context, client *mongo.Client) (ports.WorkspaceRepository, error) {
@@ -40,9 +42,17 @@ func NewRepository(ctx context.Context, client *mongo.Client) (ports.WorkspaceRe
 	if err != nil {
 		return nil, classifyInfraErr(err)
 	}
+	_, err = workspaces.Indexes().CreateOne(ctx, mongo.IndexModel{
+		Keys: bson.D{{Key: "provisioning_status", Value: 1}, {Key: "provisioning_next_attempt_at", Value: 1}},
+	})
+	if err != nil {
+		return nil, classifyInfraErr(err)
+	}
 	return &Repository{
+		client:            client,
 		collection:        workspaces,
 		membersCollection: membersCol,
+		mediaCollection:   db.Collection(mediaCollectionName),
 	}, nil
 }
 
@@ -55,22 +65,13 @@ func activeStatusFilter() bson.E {
 	return bson.E{Key: "status", Value: bson.D{{Key: "$in", Value: bson.A{domain.StatusActive, "", nil}}}}
 }
 
-func (r *Repository) Create(ctx context.Context, workspace *domain.Workspace) error {
-	_, err := r.collection.InsertOne(ctx, toDTO(workspace))
-	if err != nil {
-		return classifyInfraErr(err)
-	}
-	_, err = r.membersCollection.InsertOne(ctx, memberToDTO(&domain.Member{
-		UserID:      workspace.OwnerID,
-		WorkspaceID: workspace.ID,
-		Role:        domain.RoleOwner,
-	}))
-	return classifyInfraErr(err)
+func activeWorkspaceFilter() bson.E {
+	return bson.E{Key: "provisioning_status", Value: bson.D{{Key: "$in", Value: bson.A{domain.StatusActive, "", nil}}}}
 }
 
 func (r *Repository) FindByID(ctx context.Context, id string) (*domain.Workspace, error) {
 	var dto workspaceDTO
-	err := r.collection.FindOne(ctx, bson.M{"_id": id}).Decode(&dto)
+	err := r.collection.FindOne(ctx, bson.D{{Key: "_id", Value: id}, activeWorkspaceFilter()}).Decode(&dto)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, nil
@@ -81,7 +82,7 @@ func (r *Repository) FindByID(ctx context.Context, id string) (*domain.Workspace
 }
 
 func (r *Repository) FindAll(ctx context.Context) ([]*domain.Workspace, error) {
-	cursor, err := r.collection.Find(ctx, bson.M{})
+	cursor, err := r.collection.Find(ctx, bson.D{activeWorkspaceFilter()})
 	if err != nil {
 		return nil, classifyInfraErr(err)
 	}
@@ -101,7 +102,7 @@ func (r *Repository) FindAll(ctx context.Context) ([]*domain.Workspace, error) {
 }
 
 func (r *Repository) GetAllPublic(ctx context.Context, limit, skip int64) ([]*domain.Workspace, error) {
-	cursor, err := r.collection.Find(ctx, bson.D{{Key: "access", Value: "public"}}, options.Find().SetLimit(limit).SetSkip(skip))
+	cursor, err := r.collection.Find(ctx, bson.D{{Key: "access", Value: domain.AccessPublic}, activeWorkspaceFilter()}, options.Find().SetLimit(limit).SetSkip(skip))
 	if err != nil {
 		return nil, classifyInfraErr(err)
 	}
@@ -122,6 +123,7 @@ func (r *Repository) GetAllPublic(ctx context.Context, limit, skip int64) ([]*do
 
 func (r *Repository) FindByUserID(ctx context.Context, userID string, limit, skip int64) ([]*domain.Workspace, error) {
 	pipeline := mongo.Pipeline{
+		{{Key: "$match", Value: bson.D{activeWorkspaceFilter()}}},
 		{{
 			Key: "$lookup",
 			Value: bson.D{

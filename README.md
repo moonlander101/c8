@@ -24,3 +24,13 @@ With one account, you can create a workspace for your team and join others as a 
 The Go backend uses hexagonal architecture, also called ports and adapters. Auth, Workspace, and Chat each keep their domain types in `internal/domain` and their use cases in `internal/service`. The interfaces in `internal/ports` describe what callers can do and what the service needs from outside. Each service's `cmd/main.go` connects the service to its adapters.
 
 For example, Chat's HTTP handler calls the service to create a message. The service saves it through a repository port and publishes an event through an event port. MongoDB and Redis adapters handle those operations at runtime, and service tests can supply stubs for both.
+
+## Workspace provisioning setup
+
+Workspace's service account needs either `chat:workspaces:initialize` or `chat:*`. To create credentials with the narrower scope for local development, run this from the Auth module and put the resulting credentials in Workspace's local `CLIENT_ID` and `SECRET` settings.
+
+```sh
+go run ./cmd/create-service-account --name workspace --scopes chat:workspaces:initialize
+```
+
+Deploy the scoped Chat endpoint and configure the Workspace credentials before rolling out the worker. Drain old Workspace instances before the new instances accept creates, and release the frontend with the new `202 Accepted` response.

@@ -89,6 +89,7 @@ type WorkspaceDetailsResult struct {
 
 type WorkspaceService interface {
 	CreateWorkspace(ctx context.Context, user User, cmd CreateWorkspaceCommand) (*domain.Workspace, error)
+	GetProvisioningStatus(ctx context.Context, user User, workspaceID string) (domain.Status, error)
 	GetWorkspace(ctx context.Context, id string) (*domain.Workspace, error)
 	GetWorkspaceDetails(ctx context.Context, user User, workspaceID string) (*WorkspaceDetailsResult, error)
 	GetAllPublicWorkspaces(ctx context.Context, user User, query PaginatedQuery) ([]*domain.Workspace, error)

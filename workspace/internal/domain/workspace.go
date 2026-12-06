@@ -6,11 +6,12 @@ const (
 )
 
 type Workspace struct {
-	ID       string            `json:"id" bson:"_id"`
-	Name     string            `json:"name" bson:"name"`
-	Metadata WorkSpaceMetadata `json:"metadata" bson:"metadata"`
-	OwnerID  string            `json:"owner_id" bson:"owner_id"`
-	Access   string            `json:"access" bson:"access"`
+	ID                 string            `json:"id" bson:"_id"`
+	Name               string            `json:"name" bson:"name"`
+	Metadata           WorkSpaceMetadata `json:"metadata" bson:"metadata"`
+	OwnerID            string            `json:"owner_id" bson:"owner_id"`
+	Access             string            `json:"access" bson:"access"`
+	ProvisioningStatus Status            `json:"-" bson:"provisioning_status,omitempty"`
 }
 
 const (

@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/moonlander101/c8-common/media"
@@ -72,6 +75,7 @@ func main() {
 	mux.HandleFunc("GET /workspaces", httpHandler.GetAllPublicWorkspaces)
 	mux.HandleFunc("GET /workspaces/user", httpHandler.GetUserWorkspaces)
 	mux.HandleFunc("GET /workspaces/{id}", httpHandler.GetWorkspaceByID)
+	mux.HandleFunc("GET /workspaces/{id}/provisioning", httpHandler.GetProvisioningStatus)
 	mux.HandleFunc("GET /workspaces/{id}/membership", httpHandler.CheckMembership)
 	mux.HandleFunc("GET /workspaces/{id}/details", httpHandler.GetWorkspaceDetails)
 	mux.HandleFunc("POST /workspaces/join/{id}", httpHandler.JoinWorkspace)
@@ -84,9 +88,36 @@ func main() {
 		Debug:            os.Getenv("STAGE") != "production",
 	})
 
-	handler := c.Handler(web.LoggingMiddleware(logger, mux))
-	err = http.ListenAndServe(":8082", handler)
-	if err != nil {
-		log.Fatal("Server Stopped: ", err)
+	runCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		for runCtx.Err() == nil {
+			if err := workspaceService.ProvisionNextWorkspace(runCtx); err != nil && runCtx.Err() == nil {
+				logger.ErrorContext(runCtx, "workspace provisioning attempt failed", "err", err)
+			}
+			select {
+			case <-runCtx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+
+	server := &http.Server{Addr: ":8082", Handler: c.Handler(web.LoggingMiddleware(logger, mux))}
+	serverErr := make(chan error, 1)
+	go func() { serverErr <- server.ListenAndServe() }()
+	select {
+	case err := <-serverErr:
+		if !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal("Server Stopped: ", err)
+		}
+	case <-runCtx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			logger.Error("workspace server shutdown failed", "err", err)
+		}
 	}
 }

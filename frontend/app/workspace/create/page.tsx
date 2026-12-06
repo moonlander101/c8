@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, FormEvent, useRef, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useCreateWorkspace } from "@/repositories/workspace.repository";
+import { Suspense, useState, FormEvent, useRef, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCreateWorkspace, useWorkspaceProvisioning } from "@/repositories/workspace.repository";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
@@ -18,9 +18,29 @@ const COLORS = [
 ];
 
 export default function CreateWorkspacePage() {
+  return (
+    <Suspense fallback={<p className="p-6 text-sm text-muted-foreground" role="status">Loading workspace setup…</p>}>
+      <CreateWorkspaceForm />
+    </Suspense>
+  );
+}
+
+function CreateWorkspaceForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const { mutate: createWorkspace, isPending } = useCreateWorkspace();
+  const { mutate: createWorkspace, isPending, data: accepted, reset: resetCreateWorkspace } = useCreateWorkspace();
+  const provisioningID = searchParams.get("provisioning") || accepted?.id || null;
+  const { data: provisioning, statusUnavailable } = useWorkspaceProvisioning(provisioningID);
+  const provisioningStatus = provisioning?.provisioning_status;
+
+  useEffect(() => {
+    if (!provisioningID || provisioningStatus !== "active") return;
+    toast.success("Workspace created", { id: provisioningID });
+    void queryClient.invalidateQueries({ queryKey: ["fetchUserWorkspaces"] });
+    void queryClient.invalidateQueries({ queryKey: ["fetchWorkspaces"] });
+    router.replace(`/workspace/${encodeURIComponent(provisioningID)}`);
+  }, [provisioningID, provisioningStatus, queryClient, router]);
 
   const [step, setStep] = useState(1);
   const [name, setName] = useState("");
@@ -90,6 +110,7 @@ export default function CreateWorkspacePage() {
 
   const handleSubmit = (e?: FormEvent) => {
     if (e) e.preventDefault();
+    if (isPending || provisioningID) return;
     if (step !== 3) {
       nextStep();
       return;
@@ -115,9 +136,7 @@ export default function CreateWorkspacePage() {
 
     createWorkspace(formData, {
       onSuccess: (data) => {
-        toast.success("Workspace created");
-        queryClient.invalidateQueries({ queryKey: ["fetchUserWorkspaces"] });
-        router.push(`/workspace/${data.id}`);
+        router.replace(`/workspace/create?provisioning=${encodeURIComponent(data.id)}`);
       },
       onError: (error) => {
         const message = typeof error === "object" && error !== null &&
@@ -136,6 +155,37 @@ export default function CreateWorkspacePage() {
       if (bannerPreview) URL.revokeObjectURL(bannerPreview);
     };
   }, [iconPreview, bannerPreview]);
+
+  if (provisioningID) {
+    const failed = provisioningStatus === "failed" || statusUnavailable;
+    return (
+      <main className="grid min-h-svh place-items-center bg-background px-6 text-foreground">
+        <section className="w-full max-w-md space-y-5 border-l-2 border-primary pl-6">
+          <div role={failed ? "alert" : "status"}>
+            <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight">
+              {!failed && <Loader2 aria-hidden="true" className="size-5 text-primary motion-safe:animate-spin" />}
+              {provisioningStatus === "failed" ? "Workspace setup failed" : statusUnavailable ? "Workspace status unavailable" : "Setting up your workspace"}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {provisioningStatus === "failed"
+                ? "Chat couldn’t be set up for this workspace. You can return to the form and try again."
+                : statusUnavailable
+                  ? "Check that you’re signed in to the account that created this workspace."
+                  : "We’ll open it once Chat is ready."}
+            </p>
+          </div>
+          {failed && (
+            <Button variant="outline" onClick={() => {
+              resetCreateWorkspace();
+              router.replace("/workspace/create");
+            }}>
+              Back to workspace creation
+            </Button>
+          )}
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen w-full bg-background text-foreground overflow-hidden relative flex flex-col md:flex-row selection:bg-primary/40">

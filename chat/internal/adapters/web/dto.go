@@ -455,6 +455,11 @@ type CreateUserRequest struct {
 	Username    string `json:"username"`
 }
 
+type InitializeWorkspaceRequest struct {
+	OwnerUserID   string `json:"owner_user_id"`
+	OwnerUsername string `json:"owner_username"`
+}
+
 type CreateUserResponse struct {
 	WorkspaceID string `json:"workspace_id"`
 	ID          string `json:"id"`

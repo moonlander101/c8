@@ -7,6 +7,7 @@ import (
 	"log"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/moonlander101/c8-common/upload"
@@ -89,9 +90,30 @@ func (h *HTTPHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	statusURL := "/workspaces/" + url.PathEscape(result.ID) + "/provisioning"
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(ToGetWorkspaceResponse(result, h.resolveIconURLs(r.Context(), user, []*domain.Workspace{result})))
+	w.Header().Set("Location", statusURL)
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(WorkspaceProvisioningResponse{
+		ID: result.ID, ProvisioningStatus: result.ProvisioningStatus, StatusURL: statusURL,
+	})
+}
+
+func (h *HTTPHandler) GetProvisioningStatus(w http.ResponseWriter, r *http.Request) {
+	user, err := h.authProvider.VerifyToken(r.Context(), ports.VerifyTokenCmd{TokenHeader: r.Header.Get("Authorization")})
+	if err != nil {
+		writeError(w, r.Context(), err, h.logger)
+		return
+	}
+	id := r.PathValue("id")
+	status, err := h.workspaceService.GetProvisioningStatus(r.Context(), user, id)
+	if err != nil {
+		writeError(w, r.Context(), err, h.logger)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(WorkspaceProvisioningResponse{ID: id, ProvisioningStatus: status})
 }
 
 func (h *HTTPHandler) GetWorkspaceByID(w http.ResponseWriter, r *http.Request) {

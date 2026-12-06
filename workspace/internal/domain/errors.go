@@ -15,11 +15,12 @@ var (
 	ErrRepository          = errors.New("repository error")
 	ErrRepositoryTransient = errors.New("transient repository error")
 
-	ErrMediaStore          = errors.New("media store error")
-	ErrMediaStoreTransient = errors.New("media service unavailable")
-	ErrChatUnavailable     = errors.New("chat service unavailable")
-	ErrChatProvisioning    = errors.New("chat profile could not be provisioned")
-	ErrJoinUnconfirmed     = errors.New("workspace join status could not be confirmed, retry the join")
+	ErrMediaStore                 = errors.New("media store error")
+	ErrMediaStoreTransient        = errors.New("media service unavailable")
+	ErrChatUnavailable            = errors.New("chat service unavailable")
+	ErrChatProvisioning           = errors.New("chat profile could not be provisioned")
+	ErrChatInitializationRejected = errors.New("chat rejected workspace initialization")
+	ErrJoinUnconfirmed            = errors.New("workspace join status could not be confirmed, retry the join")
 
 	ErrInternal              = errors.New("internal server error")
 	ErrWorkspaceNotFound     = errors.New("workspace not found")

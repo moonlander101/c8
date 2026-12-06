@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/moonlander101/c8-chat/internal/ports"
@@ -265,6 +266,42 @@ func (h *HTTPHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		ID:          result.ID,
 		Username:    result.Username,
 		RoleID:      result.RoleID,
+	})
+}
+
+func (h *HTTPHandler) InitializeWorkspace(w http.ResponseWriter, r *http.Request) {
+	principal, err := h.service.AuthorizeRequest(r.Context(), r.Header.Get("Authorization"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	canInitialize := slices.Contains(principal.Scopes, "chat:workspaces:initialize") || slices.Contains(principal.Scopes, "chat:*")
+	if principal.Type != ports.AuthPrincipalTypeServiceAccount || !canInitialize {
+		writeJSON(w, "workspace initialization scope required", http.StatusForbidden)
+		return
+	}
+
+	var req InitializeWorkspaceRequest
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	if decoder.Decode(&req) != nil || decoder.Decode(&struct{}{}) != io.EOF {
+		writeJSON(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	owner, err := h.service.InitializeWorkspace(r.Context(), ports.InitializeWorkspaceCommand{
+		WorkspaceID:   r.PathValue("id"),
+		OwnerUserID:   req.OwnerUserID,
+		OwnerUsername: req.OwnerUsername,
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(CreateUserResponse{
+		WorkspaceID: owner.WorkspaceID,
+		ID:          owner.ID,
+		Username:    owner.Username,
+		RoleID:      owner.RoleID,
 	})
 }
 

@@ -2,6 +2,7 @@ package adapters
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -11,6 +12,40 @@ import (
 
 	"github.com/moonlander101/c8-workspace/internal/domain"
 )
+
+func TestInitializeWorkspaceConfirmsOwnerProfile(t *testing.T) {
+	const expectedProfile = `{"id":"owner","workspace_id":"space","role_id":"role"}`
+	for _, tt := range []struct {
+		name   string
+		status int
+		body   string
+		err    error
+	}{
+		{"confirmed", http.StatusOK, expectedProfile, nil},
+		{"missing role", http.StatusOK, `{"id":"owner","workspace_id":"space"}`, domain.ErrChatUnavailable},
+		{"wrong workspace", http.StatusOK, `{"id":"owner","workspace_id":"other","role_id":"role"}`, domain.ErrChatUnavailable},
+		{"lost response", http.StatusOK, "", domain.ErrChatUnavailable},
+		{"temporarily forbidden", http.StatusForbidden, "", domain.ErrChatUnavailable},
+		{"Chat unavailable", http.StatusServiceUnavailable, "", domain.ErrChatUnavailable},
+		{"rejected", http.StatusConflict, "", domain.ErrChatInitializationRejected},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := NewChatClient("http://chat.example", func(ctx context.Context, req *http.Request) (*http.Response, error) {
+				var body map[string]string
+				err := json.NewDecoder(req.Body).Decode(&body)
+				if err != nil || req.Method != http.MethodPost || req.Context() != ctx ||
+					req.URL.Path != "/internal/workspaces/space/initialize" ||
+					body["owner_user_id"] != "owner" || body["owner_username"] != "mira" {
+					t.Fatalf("request = %s %s %+v, err = %v", req.Method, req.URL, body, err)
+				}
+				return &http.Response{StatusCode: tt.status, Body: io.NopCloser(strings.NewReader(tt.body))}, nil
+			})
+			if err := client.InitializeWorkspace(t.Context(), "space", "owner", "mira"); !errors.Is(err, tt.err) {
+				t.Fatalf("initialization error = %v, want %v", err, tt.err)
+			}
+		})
+	}
+}
 
 func TestEnsureWorkspaceProfileRetries(t *testing.T) {
 	t.Parallel()

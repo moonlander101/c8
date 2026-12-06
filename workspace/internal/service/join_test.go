@@ -33,12 +33,6 @@ func (f joinUsernameStub) GetUsername(ctx context.Context, userID string) (strin
 	return f(ctx, userID)
 }
 
-type joinChatStub func(context.Context, string, string, string) error
-
-func (f joinChatStub) EnsureWorkspaceProfile(ctx context.Context, workspaceID, userID, username string) error {
-	return f(ctx, workspaceID, userID, username)
-}
-
 func TestJoinWorkspaceActivatesOnlyAfterChatConfirms(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {
@@ -72,13 +66,13 @@ func TestJoinWorkspaceActivatesOnlyAfterChatConfirms(t *testing.T) {
 				}
 				return "mira", nil
 			})
-			chat := joinChatStub(func(_ context.Context, workspaceID, userID, username string) error {
+			chat := chatClientStub{ensureProfile: func(_ context.Context, workspaceID, userID, username string) error {
 				if workspaceID != "workspace-1" || userID != "user-1" || username != "mira" {
 					t.Fatalf("unexpected Chat request %q %q %q", workspaceID, userID, username)
 				}
 				chatCalls++
 				return tt.chatErr
-			})
+			}}
 			service := NewWorkspaceService(repo, nil, nil, auth, chat)
 			user := ports.User{ID: "user-1", Type: ports.UserTypeUser}
 			err := service.JoinWorkspace(context.Background(), user, "workspace-1")
@@ -122,13 +116,13 @@ func TestJoinWorkspaceRetriesAfterUnconfirmedActivation(t *testing.T) {
 			}
 			chatCalls := 0
 			auth := joinUsernameStub(func(context.Context, string) (string, error) { return "mira", nil })
-			chat := joinChatStub(func(_ context.Context, workspaceID, userID, _ string) error {
+			chat := chatClientStub{ensureProfile: func(_ context.Context, workspaceID, userID, _ string) error {
 				chatCalls++
 				if workspaceID != "workspace-1" || userID != "user-1" {
 					t.Fatalf("unexpected profile key %q %q", workspaceID, userID)
 				}
 				return nil
-			})
+			}}
 			user := ports.User{ID: "user-1"}
 			service := NewWorkspaceService(repo, nil, nil, auth, chat)
 			err := service.JoinWorkspace(context.Background(), user, "workspace-1")

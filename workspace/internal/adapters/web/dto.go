@@ -100,6 +100,12 @@ type WorkspaceDetailsResponse struct {
 	BannerRef string `json:"banner_ref"`
 }
 
+type WorkspaceProvisioningResponse struct {
+	ID                 string        `json:"id"`
+	ProvisioningStatus domain.Status `json:"provisioning_status"`
+	StatusURL          string        `json:"status_url,omitempty"`
+}
+
 type MembershipResponse struct {
 	IsMember bool `json:"is_member"`
 }

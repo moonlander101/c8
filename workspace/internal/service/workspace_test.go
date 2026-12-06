@@ -9,6 +9,19 @@ import (
 	"github.com/moonlander101/c8-workspace/internal/ports"
 )
 
+type chatClientStub struct {
+	ensureProfile       func(context.Context, string, string, string) error
+	initializeWorkspace func(context.Context, string, string, string) error
+}
+
+func (s chatClientStub) EnsureWorkspaceProfile(ctx context.Context, workspaceID, userID, username string) error {
+	return s.ensureProfile(ctx, workspaceID, userID, username)
+}
+
+func (s chatClientStub) InitializeWorkspace(ctx context.Context, workspaceID, ownerID, ownerUsername string) error {
+	return s.initializeWorkspace(ctx, workspaceID, ownerID, ownerUsername)
+}
+
 type workspaceRepositoryStub struct {
 	ports.WorkspaceRepository
 	workspace *domain.Workspace

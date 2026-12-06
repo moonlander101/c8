@@ -1,7 +1,7 @@
 import client from "@/lib/api"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import axios from "axios"
-import { Workspace, WorkspaceDetails } from "@/types/workspace"
+import { Workspace, WorkspaceDetails, WorkspaceProvisioning } from "@/types/workspace"
 import type { ApiError } from "@/types/api"
 
 const BASE_URL = "http://localhost:8082"
@@ -62,7 +62,7 @@ export const useFetchUserWorkspaces = function (userId: string | null) {
 export const useCreateWorkspace = function () {
   const createWorkspace = async function (data: FormData) {
     try {
-      const response = await client.post<Workspace>(BASE_URL + "/workspaces", data, {
+      const response = await client.post<WorkspaceProvisioning & { status_url: string }>(BASE_URL + "/workspaces", data, {
         headers: {
           "Content-Type": "multipart/form-data",
         },
@@ -75,7 +75,33 @@ export const useCreateWorkspace = function () {
 
   return useMutation({
     mutationFn: createWorkspace,
+    retry: false,
   })
+}
+
+function provisioningStatusUnavailable(error: unknown) {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined
+  return status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429
+}
+
+export function useWorkspaceProvisioning(workspaceID: string | null) {
+  const query = useQuery({
+    queryKey: ["workspaceProvisioning", workspaceID],
+    enabled: Boolean(workspaceID),
+    queryFn: async ({ signal }) => {
+      const response = await client.get<WorkspaceProvisioning>(
+        BASE_URL + "/workspaces/" + encodeURIComponent(workspaceID ?? "") + "/provisioning",
+        { signal },
+      )
+      return response.data
+    },
+    retry: false,
+    refetchInterval: ({ state }) => {
+      if (provisioningStatusUnavailable(state.error)) return false
+      return !state.data || state.data.provisioning_status === "pending" ? 2000 : false
+    },
+  })
+  return { ...query, statusUnavailable: provisioningStatusUnavailable(query.error) }
 }
 
 export const useFetchWorkspaceDetails = function (workspaceId: string | null) {

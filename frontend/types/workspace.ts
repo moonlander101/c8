@@ -22,6 +22,11 @@ export type WorkspaceDetails = {
   banner_ref: string
 }
 
+export type WorkspaceProvisioning = {
+  id: string
+  provisioning_status: "pending" | "active" | "failed"
+}
+
 export const APPS = {
   "chat" : {
     id: "chat",

@@ -9,6 +9,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -28,6 +29,49 @@ type ChatClient struct {
 
 func NewChatClient(baseURL string, execute func(context.Context, *http.Request) (*http.Response, error)) *ChatClient {
 	return &ChatClient{baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"), execute: execute}
+}
+
+func (c *ChatClient) InitializeWorkspace(ctx context.Context, workspaceID, ownerID, ownerUsername string) error {
+	if c.baseURL == "" {
+		return fmt.Errorf("%w: CHAT_SERVICE_URL is required", domain.ErrChatUnavailable)
+	}
+	body, err := json.Marshal(map[string]string{"owner_user_id": ownerID, "owner_username": ownerUsername})
+	if err != nil {
+		return fmt.Errorf("%w: %w", domain.ErrChatUnavailable, err)
+	}
+	endpoint := c.baseURL + "/internal/workspaces/" + url.PathEscape(workspaceID) + "/initialize"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%w: %w", domain.ErrChatUnavailable, err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	res, err := c.execute(ctx, req)
+	if err != nil {
+		return fmt.Errorf("%w: %w", domain.ErrChatUnavailable, err)
+	}
+	defer res.Body.Close()
+
+	if res.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
+		if res.StatusCode == http.StatusBadRequest || res.StatusCode == http.StatusConflict {
+			return fmt.Errorf("%w: status %d", domain.ErrChatInitializationRejected, res.StatusCode)
+		}
+		return fmt.Errorf("%w: initialization returned status %d", domain.ErrChatUnavailable, res.StatusCode)
+	}
+	var profile struct {
+		OwnerID     string `json:"id"`
+		WorkspaceID string `json:"workspace_id"`
+		RoleID      string `json:"role_id"`
+	}
+	decoder := json.NewDecoder(io.LimitReader(res.Body, 4096))
+	if err := decoder.Decode(&profile); err != nil {
+		return fmt.Errorf("%w: initialization response: %w", domain.ErrChatUnavailable, err)
+	}
+	if decoder.Decode(&struct{}{}) != io.EOF || profile.OwnerID != ownerID ||
+		profile.WorkspaceID != workspaceID || strings.TrimSpace(profile.RoleID) == "" {
+		return fmt.Errorf("%w: unconfirmed workspace initialization", domain.ErrChatUnavailable)
+	}
+	return nil
 }
 
 func (c *ChatClient) EnsureWorkspaceProfile(ctx context.Context, workspaceID, userID, username string) error {

@@ -35,6 +35,76 @@ func (missingWorkspaceRepository) FindByID(context.Context, string) (*domain.Wor
 	return nil, nil
 }
 
+type provisioningHTTPRepository struct {
+	ports.WorkspaceRepository
+	workspace *domain.Workspace
+	username  string
+}
+
+func (r *provisioningHTTPRepository) CreatePending(_ context.Context, workspace *domain.Workspace, username string, _ []ports.MediaFile) error {
+	r.workspace, r.username = workspace, username
+	return nil
+}
+
+func (r *provisioningHTTPRepository) FindProvisioningStatus(_ context.Context, workspaceID, ownerID string) (domain.Status, error) {
+	if r.workspace == nil || workspaceID != r.workspace.ID || ownerID != r.workspace.OwnerID {
+		return "", domain.ErrWorkspaceNotFound
+	}
+	return r.workspace.ProvisioningStatus, nil
+}
+
+func (authProviderStub) GetUsername(context.Context, string) (string, error) {
+	return "mira", nil
+}
+
+func TestCreateWorkspaceReturnsProvisioningLocation(t *testing.T) {
+	repo := &provisioningHTTPRepository{}
+	auth := authProviderStub{}
+	handler := NewHTTPHandler(service.NewWorkspaceService(repo, nil, nil, auth, nil), auth, nil)
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /workspaces", handler.CreateWorkspace)
+	mux.HandleFunc("GET /workspaces/{id}/provisioning", handler.GetProvisioningStatus)
+
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	for name, value := range map[string]string{"name": "Team workspace", "icon_urn": domain.IconBuilding} {
+		if err := form.WriteField(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := form.Close(); err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/workspaces", &body)
+	request.Header.Set("Content-Type", form.FormDataContentType())
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+
+	var accepted WorkspaceProvisioningResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &accepted); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != http.StatusAccepted || repo.workspace == nil || repo.username != "mira" ||
+		accepted.ID != repo.workspace.ID || accepted.ProvisioningStatus != domain.StatusPending ||
+		accepted.StatusURL != "/workspaces/"+accepted.ID+"/provisioning" || response.Header().Get("Location") != accepted.StatusURL {
+		t.Fatalf("create response = %d %s", response.Code, response.Body.String())
+	}
+
+	repo.workspace.ProvisioningStatus = domain.StatusActive
+	response = httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, accepted.StatusURL, nil))
+	var status WorkspaceProvisioningResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &status); err != nil || response.Code != http.StatusOK ||
+		status.ProvisioningStatus != domain.StatusActive || status.ID != accepted.ID || response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("status response = %d %s, %v", response.Code, response.Body.String(), err)
+	}
+
+	repo.workspace.OwnerID = "other-user"
+	response = httptest.NewRecorder()
+	mux.ServeHTTP(response, httptest.NewRequest(http.MethodGet, accepted.StatusURL, nil))
+	assertHTTPError(t, response, http.StatusNotFound, "WORKSPACE_NOT_FOUND")
+}
+
 func assertHTTPError(t *testing.T, recorder *httptest.ResponseRecorder, status int, code string) {
 	t.Helper()
 	var response ErrorResponse
